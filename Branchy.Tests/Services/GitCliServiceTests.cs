@@ -216,5 +216,15 @@ public sealed class GitCliServiceTests : IDisposable
         version.Should().BeGreaterThanOrEqualTo(Repository.MinimumGitVersion);
     }
 
+    [Theory]
+    [InlineData("remote.origin.promisor", "true", true)]
+    [InlineData("remote.origin.url", "C:/remote", false)]
+    public async Task IsPartialCloneAsync_WithARemoteSetting_IsTrueOnlyForAPromisor(string key, string value, bool isPartialClone)
+    {
+        _repository.RunGit(["config", key, value]);
+
+        (await _git.IsPartialCloneAsync(_repository.Path)).Should().Be(isPartialClone);
+    }
+
     private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
 }
