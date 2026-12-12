@@ -53,6 +53,21 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public async Task GetDiffAsync_WhileAWriteRuns_ReturnsWithoutWaiting()
+    {
+        var repository = await OpenAsync();
+        var holdPush = HoldNextCommand();
+        _git.Diff = "diff";
+        var push = repository.PushAsync();
+
+        var diff = await repository.GetDiffAsync(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false), CancellationToken.None);
+        holdPush.SetResult();
+        await push;
+
+        diff.Should().Be("diff");
+    }
+
+    [Fact]
     public async Task UnstageAsync_WithARename_UnstagesBothPaths()
     {
         var repository = await OpenAsync();

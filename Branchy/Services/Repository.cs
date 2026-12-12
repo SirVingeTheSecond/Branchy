@@ -4,8 +4,9 @@ namespace Branchy.Services;
 
 /// <summary>
 /// One open repository.
-/// Every git command for it waits until the previous one has finished.
+/// Every git command that writes waits until the previous one has finished.
 /// Two git processes therefore never write the index at the same time.
+/// Reads such as a diff do not wait.
 /// After each command it reads the areas the command changed before the next command starts.
 /// </summary>
 public sealed class Repository
@@ -93,20 +94,12 @@ public sealed class Repository
     /// </summary>
     public Task RefreshAsync() => RunAsync(AreasChangedBy.Refresh, () => Task.CompletedTask);
 
-    public async Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken)
-    {
-        await _commandLock.WaitAsync(cancellationToken);
-        try
-        {
-            return change.IsStaged
-                ? await _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
-                : await _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
-        }
-        finally
-        {
-            _commandLock.Release();
-        }
-    }
+    // A diff takes no lock in the repository.
+    // A slow push therefore never delays it.
+    public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
+        change.IsStaged
+            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
+            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
 
     private async Task RunAsync(RepositoryArea changes, Func<Task> command)
     {
