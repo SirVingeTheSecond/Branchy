@@ -21,6 +21,8 @@ public partial class MainWindow : Window
         PositionChanged += (_, _) => RememberNormalBounds();
         Resized += (_, _) => RememberNormalBounds();
         Closing += (_, _) => SaveWindowState();
+        Activated += (_, _) => SetWindowActive(true);
+        Deactivated += (_, _) => SetWindowActive(false);
     }
 
     public required ISettingsService Settings { get; init; }
@@ -73,6 +75,8 @@ public partial class MainWindow : Window
             (int)_normalSize.Height,
             WindowState == WindowState.Maximized));
     }
+
+    private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
 
     // Avalonia has no command binding for a double tap.
     private void OnBranchDoubleTapped(object? sender, TappedEventArgs args)

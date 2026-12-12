@@ -7,14 +7,12 @@ namespace Branchy.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private const string UntrustedRepositoryMessage =
-        "Git does not trust the owner of this repository. Click \"Trust Repository\" to add it to safe.directory.";
-
     private readonly IGitService _git;
     private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly IAsyncRelayCommand[] _openingCommands;
+    private bool _isWindowActive = true;
 
     public MainWindowViewModel(
         IGitService git,
@@ -77,6 +75,12 @@ public partial class MainWindowViewModel : ViewModelBase
         Workspace?.Dispose();
     }
 
+    public void SetWindowActive(bool isActive)
+    {
+        _isWindowActive = isActive;
+        Workspace?.SetWindowActive(isActive);
+    }
+
     partial void OnWorkspaceChanged(WorkspaceViewModel? oldValue, WorkspaceViewModel? newValue)
     {
         if (oldValue is not null)
@@ -87,6 +91,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (newValue is not null)
         {
             newValue.Repository.IsBusyChanged += OnRepositoryBusyChanged;
+            newValue.SetWindowActive(_isWindowActive);
         }
     }
 
@@ -152,7 +157,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (GitException exception) when (exception.UntrustedRepositoryPath is not null)
         {
             UntrustedRepositoryPath = exception.UntrustedRepositoryPath;
-            ErrorBanner.Show(UntrustedRepositoryMessage);
+            ErrorBanner.Show("Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.");
             return;
         }
 

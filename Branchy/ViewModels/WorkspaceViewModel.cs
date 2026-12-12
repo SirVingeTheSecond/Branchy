@@ -7,12 +7,14 @@ namespace Branchy.ViewModels;
 public class WorkspaceViewModel : ViewModelBase
 {
     private readonly IFileWatcherService _fileWatcher;
+    private readonly BackgroundRefresher _backgroundRefresher;
 
     public WorkspaceViewModel(Repository repository, IFileWatcherService fileWatcher, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         Repository = repository;
         _fileWatcher = fileWatcher;
+        _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), TimeProvider.System);
         Changes = new ChangesViewModel(repository, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
@@ -58,6 +60,7 @@ public class WorkspaceViewModel : ViewModelBase
     {
         _fileWatcher.Stop();
         _fileWatcher.Changed -= OnFilesChanged;
+        _backgroundRefresher.Dispose();
         Repository.SnapshotChanged -= OnSnapshotChanged;
         Repository.IsBusyChanged -= OnRepositoryBusyChanged;
         Changes.PropertyChanged -= OnChangesPropertyChanged;
@@ -67,7 +70,9 @@ public class WorkspaceViewModel : ViewModelBase
         CommitMessage.Dispose();
     }
 
-    private void OnFilesChanged() => RefreshCommand.Execute(null);
+    public void SetWindowActive(bool isActive) => _backgroundRefresher.SetWindowActive(isActive);
+
+    private void OnFilesChanged() => _backgroundRefresher.Request();
 
     // Branchy reads the areas its own command changed before the command counts as finished.
     // The watcher therefore ignores changes for that time.

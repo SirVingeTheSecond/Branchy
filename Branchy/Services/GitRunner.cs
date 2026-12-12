@@ -116,8 +116,7 @@ public class GitRunner
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
-        // Standard input is closed at once when there is nothing to write.
-        // Git then sees the end of its input instead of waiting for it.
+        // Standard input is always closed so that git never waits for it.
         if (command.StandardInput is not null)
         {
             await process.StandardInput.WriteAsync(command.StandardInput.AsMemory(), cancellationToken);
