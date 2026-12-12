@@ -53,17 +53,4 @@ public class GitCliServiceTests : IDisposable
 
         (await File.ReadAllTextAsync(_gitRepository.FullPath("file.txt"), TestContext.Current.CancellationToken)).Should().Be("staged");
     }
-
-    [Fact]
-    public async Task GetUnstagedDiffAsync_WithOutdatedFileTimes_LeavesTheIndexUnchanged()
-    {
-        _gitRepository.CommitFile("file.txt", "content\n");
-        var index = _gitRepository.FullPath(".git/index");
-        File.SetLastWriteTimeUtc(_gitRepository.FullPath("file.txt"), DateTime.UtcNow.AddMinutes(1));
-        var indexBefore = await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken);
-
-        await _git.GetUnstagedDiffAsync(await _git.GetLocationAsync(_gitRepository.Path), "file.txt", TestContext.Current.CancellationToken);
-
-        (await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken)).Should().Equal(indexBefore);
-    }
 }

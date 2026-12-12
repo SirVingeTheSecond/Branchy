@@ -80,6 +80,8 @@ public class FakeGitService : IGitService
 
     public Task CommitAsync(string workingTree, string message) => RecordAsync($"commit {message}");
 
+    public Task RefreshIndexAsync(string workingTree) => Task.CompletedTask;
+
     public Task AddSafeDirectoryAsync(string repositoryPath) => RecordAsync($"trust {repositoryPath}");
 
     private async Task RecordAsync(string command)

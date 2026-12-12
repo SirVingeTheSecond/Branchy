@@ -70,7 +70,15 @@ public class WorkspaceViewModel : ViewModelBase
         CommitMessage.Dispose();
     }
 
-    public void SetWindowActive(bool isActive) => _backgroundRefresher.SetWindowActive(isActive);
+    public void SetWindowActive(bool isActive)
+    {
+        if (isActive && !_backgroundRefresher.IsWindowActive)
+        {
+            Repository.RefreshIndexOnNextRefresh();
+        }
+
+        _backgroundRefresher.SetWindowActive(isActive);
+    }
 
     private void OnFilesChanged() => _backgroundRefresher.Request();
 

@@ -120,6 +120,14 @@ public partial class GitCliService : IGitService
     public Task CommitAsync(string workingTree, string message) =>
         WriteAsync(workingTree, ["commit", "--file=-"], standardInput: message);
 
+    // A status skips a file whose time saved in the index still matches.
+    // A status with "--no-optional-locks" never saves new times.
+    // "-q" and "--unmerged" keep the refresh from failing on a changed or conflicted file.
+    // It tries the index lock once and skips the retries of WriteAsync.
+    // The caller goes ahead without the new times when the lock is taken.
+    public Task RefreshIndexAsync(string workingTree) =>
+        _runner.RunAsync(new GitCommand(workingTree, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
+
     // Git refuses to run inside a repository it does not trust yet.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
         WriteAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);

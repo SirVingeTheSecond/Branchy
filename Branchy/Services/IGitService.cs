@@ -38,5 +38,7 @@ public interface IGitService
 
     Task CommitAsync(string workingTree, string message);
 
+    Task RefreshIndexAsync(string workingTree);
+
     Task AddSafeDirectoryAsync(string repositoryPath);
 }

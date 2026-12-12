@@ -11,6 +11,10 @@ public class Repository
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
 
+    // 1 when the next refresh saves file times first.
+    // An int because Interlocked has no exchange for a bool.
+    private int _refreshIndexOnNextRefresh;
+
     private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
         _git = git;
@@ -38,6 +42,7 @@ public class Repository
         }
 
         var location = await git.GetLocationAsync(folder);
+        await RefreshIndexUnlessLockedAsync(git, location.WorkingTree);
         var snapshot = await ReadSnapshotAsync(git, location.WorkingTree);
         return new Repository(git, location, snapshot);
     }
@@ -66,7 +71,12 @@ public class Repository
 
     public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Location.WorkingTree));
 
-    public Task RefreshAsync() => ReadAsync(RepositoryAreas.All);
+    public void RefreshIndexOnNextRefresh() => Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 1);
+
+    public Task RefreshAsync() =>
+        Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 0) == 1
+            ? RunAsync(AreasChangedBy.RefreshIndex, () => RefreshIndexUnlessLockedAsync(_git, Location.WorkingTree))
+            : ReadAsync(RepositoryAreas.All);
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
@@ -152,6 +162,19 @@ public class Repository
             await ReadAsync(areas);
         }
         catch (Exception exception) when (exception is GitException or TimeoutException or FormatException)
+        {
+        }
+    }
+
+    // Saving file times only makes later reads faster.
+    // When another git keeps the index locked the reads go ahead without it.
+    private static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
+    {
+        try
+        {
+            await git.RefreshIndexAsync(path);
+        }
+        catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
         {
         }
     }
