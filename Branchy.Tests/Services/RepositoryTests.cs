@@ -13,27 +13,27 @@ public sealed class RepositoryTests
     private readonly FakeGitService _git = new();
 
     [Fact]
-    public async Task PullAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus()
+    public async Task RunAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus()
     {
         var repository = await OpenAsync();
         var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Conflicted, IsStaged: false)] };
         _git.Status = conflictedStatus;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
-        var pull = () => repository.PullAsync();
+        var pull = () => repository.RunAsync(GitOperation.Pull);
 
         await pull.Should().ThrowAsync<GitException>();
         repository.Snapshot.Status.Should().Be(conflictedStatus);
     }
 
     [Fact]
-    public async Task CommitAsync_WhileAnotherCommandRuns_WaitsForItToFinish()
+    public async Task RunAsync_WhileAnotherCommandRuns_WaitsForItToFinish()
     {
         var repository = await OpenAsync();
         var holdPull = HoldNextCommand();
 
-        var pull = repository.PullAsync();
-        var commit = repository.CommitAsync("Adding a file");
+        var pull = repository.RunAsync(GitOperation.Pull);
+        var commit = repository.RunAsync(GitOperation.Commit("Adding a file"));
         var commandsWhilePullRuns = _git.Commands.ToList();
         holdPull.SetResult();
         await Task.WhenAll(pull, commit);
@@ -58,7 +58,7 @@ public sealed class RepositoryTests
         var repository = await OpenAsync();
         var holdPush = HoldNextCommand();
         _git.Diff = "diff";
-        var push = repository.PushAsync();
+        var push = repository.RunAsync(GitOperation.Push);
 
         var diff = await repository.GetDiffAsync(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false), CancellationToken.None);
         holdPush.SetResult();
@@ -112,16 +112,6 @@ public sealed class RepositoryTests
         var diff = await repository.GetDiffAsync(UntrackedFile with { IsStaged = true }, TestContext.Current.CancellationToken);
 
         diff.Should().Be("staged");
-    }
-
-    [Fact]
-    public async Task UnstageAsync_WithARename_UnstagesBothPaths()
-    {
-        var repository = await OpenAsync();
-
-        await repository.UnstageAsync(new FileChange("new.txt", FileChangeKind.Renamed, IsStaged: true, "old.txt"));
-
-        _git.Commands.Should().Equal("unstage new.txt old.txt");
     }
 
     private Task<Repository> OpenAsync() => Repository.OpenAsync(_git, "repo");

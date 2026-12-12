@@ -26,8 +26,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Commit = new CommitViewModel(repository, errorBanner);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
-        PullCommand = CreateCommand(repository.PullAsync);
-        PushCommand = CreateCommand(repository.PushAsync);
+        PullCommand = CreateCommand(() => repository.RunAsync(GitOperation.Pull));
+        PushCommand = CreateCommand(() => repository.RunAsync(GitOperation.Push));
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;

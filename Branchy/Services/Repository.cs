@@ -28,9 +28,8 @@ public sealed class Repository
     private readonly LatestRead _branchesRead = new();
     private readonly Lock _snapshotLock = new();
 
-    // 1 when the next refresh saves file times first.
-    // An int because Interlocked has no exchange for a bool.
-    private int _refreshIndexOnNextRefresh;
+    // The window sets it and the next refresh clears it, both on the UI thread.
+    private bool _refreshIndexOnNextRefresh;
 
     private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
     {
@@ -75,63 +74,22 @@ public sealed class Repository
         }
 
         var folders = await git.GetFoldersAsync(folder);
-        await RefreshIndexUnlessLockedAsync(git, folders.WorkingTree);
+        await GitOperation.RefreshIndexUnlessLockedAsync(git, folders.WorkingTree);
         var snapshot = await ReadSnapshotAsync(git, folders.WorkingTree);
         return new Repository(git, folders, snapshot);
     }
 
-    public Task StageAsync(FileChange change) =>
-        RunAsync(AreasChangedBy.Stage, () => _git.StageAsync(Path, change.Path));
-
-    public Task UnstageAsync(FileChange change) =>
-        RunAsync(AreasChangedBy.Unstage, () => _git.UnstageAsync(Path, PathsOf(change)));
-
-    public Task StageAllAsync() => RunAsync(AreasChangedBy.StageAll, () => _git.StageAllAsync(Path));
-
-    public Task UnstageAllAsync() => RunAsync(AreasChangedBy.UnstageAll, () => _git.UnstageAllAsync(Path));
-
-    public Task DiscardAsync(FileChange change) =>
-        RunAsync(AreasChangedBy.Discard, () => change.Kind == FileChangeKind.Untracked
-            ? _git.DeleteUntrackedAsync(Path, change.Path)
-            : _git.RestoreAsync(Path, change.Path));
-
-    public Task CommitAsync(string message) => RunAsync(AreasChangedBy.Commit, () => _git.CommitAsync(Path, message));
-
-    public Task SwitchAsync(string localBranchName) =>
-        RunAsync(AreasChangedBy.Switch, () => _git.SwitchAsync(Path, localBranchName));
-
-    public Task PullAsync() => RunAsync(AreasChangedBy.Pull, () => _git.PullAsync(Path));
-
-    public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Path));
-
     /// <summary>
-    /// Lets the next refresh save file times in the index before it reads.
-    /// A build or another tool can have touched many files while Branchy was in the background.
+    /// Runs the operation after the previous write has finished, then reads the areas it changed.
+    /// A failed operation still reads them before its failure is thrown.
     /// </summary>
-    public void RefreshIndexOnNextRefresh() => Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 1);
-
-    /// <summary>
-    /// Reads every area again after a change made outside Branchy.
-    /// </summary>
-    public Task RefreshAsync() =>
-        Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 0) == 1
-            ? RunAsync(AreasChangedBy.RefreshIndex, () => RefreshIndexUnlessLockedAsync(_git, Path))
-            : ReadAsync(RepositoryArea.All);
-
-    // A diff takes no lock in the repository.
-    // A slow push therefore never delays it.
-    public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
-        change.IsStaged
-            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
-            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
-
-    private async Task RunAsync(RepositoryArea changes, Func<Task> command)
+    public async Task RunAsync(GitOperation operation)
     {
         await _commandLock.WaitAsync();
         SetBusy(true);
         try
         {
-            await RunThenPublishAsync(changes, command);
+            await RunThenPublishAsync(operation);
         }
         finally
         {
@@ -140,27 +98,45 @@ public sealed class Repository
         }
     }
 
-    private async Task RunThenPublishAsync(RepositoryArea changes, Func<Task> command)
+    /// <summary>
+    /// Lets the next refresh save file times in the index before it reads.
+    /// A build or another tool can have touched many files while Branchy was in the background.
+    /// </summary>
+    public void RefreshIndexOnNextRefresh() => _refreshIndexOnNextRefresh = true;
+
+    /// <summary>
+    /// Reads every area again after a change made outside Branchy.
+    /// </summary>
+    public Task RefreshAsync()
+    {
+        var refreshIndex = _refreshIndexOnNextRefresh;
+        _refreshIndexOnNextRefresh = false;
+        return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadAsync(RepositoryArea.All);
+    }
+
+    // A diff takes no lock in the repository.
+    // A slow push therefore never delays it.
+    public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
+        change.IsStaged
+            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
+            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
+
+    private async Task RunThenPublishAsync(GitOperation operation)
     {
         try
         {
-            await command();
+            await operation.Run(_git, Path);
         }
         catch
         {
             // A failed command can still have changed the repository.
             // A pull that stops on a conflict is one example.
-            await ReadKeepingCommandFailureAsync(changes);
+            await ReadIgnoringFailureAsync(operation.Changes);
             throw;
         }
 
-        await ReadAsync(changes);
+        await ReadAsync(operation.Changes);
     }
-
-    // A staged rename is unstaged from both of its paths.
-    // Unstaging only the new path would leave the deletion of the old one staged.
-    private static IReadOnlyList<string> PathsOf(FileChange change) =>
-        change.OriginalPath is null ? [change.Path] : [change.Path, change.OriginalPath];
 
     private void SetBusy(bool isBusy)
     {
@@ -203,26 +179,13 @@ public sealed class Repository
 
     // The command's own failure is the one to report.
     // A failure of the read after it is therefore dropped.
-    private async Task ReadKeepingCommandFailureAsync(RepositoryArea areas)
+    private async Task ReadIgnoringFailureAsync(RepositoryArea areas)
     {
         try
         {
             await ReadAsync(areas);
         }
         catch (GitException)
-        {
-        }
-    }
-
-    // Saving file times only makes later reads faster.
-    // When another git keeps the index locked the reads go ahead without it.
-    private static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
-    {
-        try
-        {
-            await git.RefreshIndexAsync(path);
-        }
-        catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
         {
         }
     }

@@ -20,11 +20,11 @@ public sealed class ChangesViewModel : ViewModelBase
         : base(errorBanner)
     {
         _repository = repository;
-        StageCommand = CreateCommand(() => repository.StageAsync(_selectedUnstagedChange!.Change), () => _selectedUnstagedChange is not null);
-        UnstageCommand = CreateCommand(() => repository.UnstageAsync(_selectedStagedChange!.Change), () => _selectedStagedChange is not null);
-        DiscardCommand = CreateCommand(() => repository.DiscardAsync(_selectedUnstagedChange!.Change), () => _selectedUnstagedChange is not null);
-        StageAllCommand = CreateCommand(repository.StageAllAsync);
-        UnstageAllCommand = CreateCommand(repository.UnstageAllAsync);
+        StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
+        UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(_selectedStagedChange!.Change)), () => _selectedStagedChange is not null);
+        DiscardCommand = CreateCommand(() => repository.RunAsync(GitOperation.Discard(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
+        StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll));
+        UnstageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.UnstageAll));
 
         Update();
         repository.SnapshotChanged += Update;
