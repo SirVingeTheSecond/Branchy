@@ -1,8 +1,206 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Branchy.ViewModels"
+        xmlns:converters="clr-namespace:Branchy.Converters"
         x:Class="Branchy.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
         Title="Branchy"
         Width="1200"
         Height="720"
         MinWidth="800"
-        MinHeight="500" />
+        MinHeight="500">
+
+  <DockPanel>
+
+    <Border DockPanel.Dock="Top"
+            DataContext="{Binding ErrorBanner}"
+            x:DataType="vm:ErrorBannerViewModel"
+            IsVisible="{Binding HasMessage}"
+            Background="{DynamicResource ErrorSoftBrush}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right"
+                Classes="icon"
+                Command="{Binding DismissCommand}"
+                ToolTip.Tip="Dismiss">
+          <PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12" Foreground="{DynamicResource ErrorBrush}" />
+        </Button>
+        <TextBlock Text="{Binding Message}"
+                   Foreground="{DynamicResource ErrorBrush}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource PanelPadding}" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Classes="panel" Margin="8,8,8,0">
+      <DockPanel>
+        <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" MinHeight="2" Height="2" IsVisible="{Binding IsBusy}" />
+        <Button DockPanel.Dock="Right"
+                Classes="icon"
+                Margin="0,0,8,0"
+                Command="{Binding ToggleThemeCommand}"
+                ToolTip.Tip="Switch between the light and the dark theme">
+          <PathIcon Data="{StaticResource ContrastIcon}" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </Button>
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PanelSpacing}" Margin="{StaticResource PanelPadding}">
+          <TextBox Width="420"
+                   Text="{Binding PathInput}"
+                   PlaceholderText="Repository folder, then Enter">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Content="Browse" Command="{Binding BrowseCommand}" />
+          <Button Content="Trust Repository"
+                  Command="{Binding TrustRepositoryCommand}"
+                  ToolTip.Tip="Add this folder to safe.directory in your global git config"
+                  IsVisible="{Binding CanTrustRepository}" />
+          <StackPanel Orientation="Horizontal"
+                      Spacing="{StaticResource PanelSpacing}"
+                      DataContext="{Binding Workspace}"
+                      x:DataType="vm:WorkspaceViewModel"
+                      IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" HotKey="F5" />
+            <Button Content="Pull" Command="{Binding PullCommand}" />
+            <Button Content="Push" Command="{Binding PushCommand}" />
+            <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Panel Margin="8">
+      <TextBlock Classes="placeholder"
+                 Text="Open a repository with Browse, or type its folder and press Enter."
+                 IsVisible="{Binding Workspace, Converter={x:Static ObjectConverters.IsNull}}" />
+
+      <Grid DataContext="{Binding Workspace}"
+            x:DataType="vm:WorkspaceViewModel"
+            IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+            ColumnDefinitions="280,*"
+            ColumnSpacing="{StaticResource PanelSpacing}">
+
+        <Grid RowDefinitions="*,*" RowSpacing="{StaticResource PanelSpacing}">
+
+          <Border Classes="panel" DataContext="{Binding Branches}" x:DataType="vm:BranchesViewModel">
+            <ScrollViewer>
+              <StackPanel>
+                <Expander Header="LOCAL" IsExpanded="True" IsVisible="{Binding HasLocalBranches}">
+                  <ItemsControl ItemsSource="{Binding LocalBranches}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:BranchViewModel">
+                        <Border Background="Transparent" Padding="12,4" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
+                          <DockPanel>
+                            <Ellipse DockPanel.Dock="Right" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
+                            <TextBlock Text="{Binding LocalName}" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
+                <Expander Header="REMOTE" IsExpanded="True" IsVisible="{Binding HasRemoteBranches}">
+                  <ItemsControl ItemsSource="{Binding RemoteBranches}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:BranchViewModel">
+                        <Border Background="Transparent" Padding="12,4" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
+                          <TextBlock Text="{Binding LocalName}" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+
+          <Border Grid.Row="1" Classes="panel" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
+            <Border.Resources>
+              <DataTemplate x:Key="FileChangeTemplate" x:DataType="vm:FileChangeViewModel">
+                <DockPanel>
+                  <Border DockPanel.Dock="Left"
+                          Background="{Binding Kind, Converter={x:Static converters:FileChangeKindToBrushConverter.Instance}}"
+                          CornerRadius="2"
+                          MinWidth="20"
+                          Padding="4,1"
+                          VerticalAlignment="Center">
+                    <TextBlock Text="{Binding KindLetter}" Foreground="White" FontSize="{StaticResource SmallFontSize}" FontWeight="Bold" HorizontalAlignment="Center" />
+                  </Border>
+                  <StackPanel Margin="8,0,0,0">
+                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Folder}"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="{StaticResource SmallFontSize}"
+                               TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding HasFolder}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </Border.Resources>
+
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="title" Text="Changes" />
+              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,1,0,0" Padding="8">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <Button Content="Stage" Command="{Binding StageCommand}" />
+                  <Button Content="Unstage" Command="{Binding UnstageCommand}" />
+                  <Button Content="Discard" Command="{Binding DiscardCommand}" Foreground="{DynamicResource ErrorBrush}" ToolTip.Tip="Throw away the unstaged changes to this file" />
+                </StackPanel>
+              </Border>
+              <Panel>
+                <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
+                <ScrollViewer IsVisible="{Binding !IsClean}">
+                  <StackPanel>
+                    <StackPanel IsVisible="{Binding HasStagedChanges}">
+                      <DockPanel Margin="12,4">
+                        <Button DockPanel.Dock="Right" Content="Unstage All" Command="{Binding UnstageAllCommand}" />
+                        <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='STAGED ({0})'}" />
+                      </DockPanel>
+                      <ListBox ItemsSource="{Binding StagedChanges}"
+                               SelectedItem="{Binding SelectedStagedChange}"
+                               ItemTemplate="{StaticResource FileChangeTemplate}" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding HasUnstagedChanges}">
+                      <DockPanel Margin="12,4">
+                        <Button DockPanel.Dock="Right" Content="Stage All" Command="{Binding StageAllCommand}" />
+                        <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='UNSTAGED ({0})'}" />
+                      </DockPanel>
+                      <ListBox ItemsSource="{Binding UnstagedChanges}"
+                               SelectedItem="{Binding SelectedUnstagedChange}"
+                               ItemTemplate="{StaticResource FileChangeTemplate}" />
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Panel>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="{StaticResource PanelSpacing}">
+
+          <Border Classes="panel" DataContext="{Binding Diff}" x:DataType="vm:DiffViewModel">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="title" Text="Diff" />
+              <Panel>
+                <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
+                <ScrollViewer IsVisible="{Binding HasSelection}" HorizontalScrollBarVisibility="Auto" Padding="12,0,12,12">
+                  <SelectableTextBlock Text="{Binding DiffText}"
+                                       FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
+                                       FontSize="{StaticResource DiffFontSize}"
+                                       TextWrapping="NoWrap" />
+                </ScrollViewer>
+              </Panel>
+            </DockPanel>
+          </Border>
+
+          <Border Grid.Row="1" Classes="panel" Padding="{StaticResource PanelPadding}" DataContext="{Binding Commit}" x:DataType="vm:CommitViewModel">
+            <StackPanel Spacing="{StaticResource PanelSpacing}">
+              <TextBox AcceptsReturn="True" Height="60" PlaceholderText="Commit message" Text="{Binding Message}" />
+              <Button Content="Commit" HorizontalAlignment="Right" Command="{Binding CommitCommand}" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</Window>

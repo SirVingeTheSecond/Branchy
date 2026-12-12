@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The colors change with the theme. -->
+  <!-- The brushes below refer to them through DynamicResource and follow a theme switch. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="Surface0">#ECE9D8</Color>
+      <Color x:Key="Surface1">#FFFFFF</Color>
+      <Color x:Key="Surface2">#D3E5FA</Color>
+      <Color x:Key="Outline">#ACA899</Color>
+      <Color x:Key="TextPrimary">#000000</Color>
+      <Color x:Key="TextSecondary">#33333D</Color>
+      <Color x:Key="TextMuted">#6D6D6D</Color>
+      <Color x:Key="Accent">#245EDB</Color>
+      <Color x:Key="AccentSoft">#C1D2EE</Color>
+      <Color x:Key="Error">#C00000</Color>
+      <Color x:Key="ErrorSoft">#FBE7E7</Color>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="Surface0">#3B3B3B</Color>
+      <Color x:Key="Surface1">#4A4A4A</Color>
+      <Color x:Key="Surface2">#3E5C86</Color>
+      <Color x:Key="Outline">#6E6E63</Color>
+      <Color x:Key="TextPrimary">#F0F0F0</Color>
+      <Color x:Key="TextSecondary">#C9C9C9</Color>
+      <Color x:Key="TextMuted">#9A9A9A</Color>
+      <Color x:Key="Accent">#4A90E2</Color>
+      <Color x:Key="AccentSoft">#2A3F5F</Color>
+      <Color x:Key="Error">#E06060</Color>
+      <Color x:Key="ErrorSoft">#3A2626</Color>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <SolidColorBrush x:Key="Surface0Brush" Color="{DynamicResource Surface0}" />
+  <SolidColorBrush x:Key="Surface1Brush" Color="{DynamicResource Surface1}" />
+  <SolidColorBrush x:Key="Surface2Brush" Color="{DynamicResource Surface2}" />
+  <SolidColorBrush x:Key="OutlineBrush" Color="{DynamicResource Outline}" />
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="{DynamicResource TextPrimary}" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="{DynamicResource TextSecondary}" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="{DynamicResource TextMuted}" />
+  <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource Accent}" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="{DynamicResource AccentSoft}" />
+  <SolidColorBrush x:Key="ErrorBrush" Color="{DynamicResource Error}" />
+  <SolidColorBrush x:Key="ErrorSoftBrush" Color="{DynamicResource ErrorSoft}" />
+
+  <Thickness x:Key="PanelPadding">12</Thickness>
+  <x:Double x:Key="PanelSpacing">8</x:Double>
+  <x:Double x:Key="SmallFontSize">11</x:Double>
+  <x:Double x:Key="DiffFontSize">12</x:Double>
+
+  <!-- 24 by 24 view box. -->
+  <StreamGeometry x:Key="CloseIcon">M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12Z</StreamGeometry>
+  <StreamGeometry x:Key="ContrastIcon">M12,2 A10,10 0 0 1 12,22 Z</StreamGeometry>
+</ResourceDictionary>
