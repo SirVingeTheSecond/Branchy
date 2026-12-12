@@ -208,5 +208,13 @@ public sealed class GitCliServiceTests : IDisposable
         branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false));
     }
 
+    [Fact]
+    public async Task GetVersionAsync_WithTheGitOnThePath_ReturnsAtLeastTheMinimum()
+    {
+        var version = await _git.GetVersionAsync();
+
+        version.Should().BeGreaterThanOrEqualTo(Repository.MinimumGitVersion);
+    }
+
     private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
 }

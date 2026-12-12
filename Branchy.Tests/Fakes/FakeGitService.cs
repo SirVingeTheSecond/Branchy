@@ -18,6 +18,8 @@ public sealed class FakeGitService : IGitService
 
     public string StagedDiff { get; set; } = string.Empty;
 
+    public Version Version { get; set; } = new(2, 56, 1);
+
     public List<string> Commands { get; } = [];
 
     public Exception? NextFailure { get; set; }
@@ -25,6 +27,8 @@ public sealed class FakeGitService : IGitService
     public TaskCompletionSource? HoldNextCommand { get; set; }
 
     public TaskCompletionSource<string>? HoldNextDiff { get; set; }
+
+    public Task<Version> GetVersionAsync() => Task.FromResult(Version);
 
     public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturn(folder);
 

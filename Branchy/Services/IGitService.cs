@@ -9,6 +9,11 @@ namespace Branchy.Services;
 public interface IGitService
 {
     /// <summary>
+    /// Returns the version of the git on the PATH, such as 2.56.1 for "git version 2.56.1.windows.2".
+    /// </summary>
+    Task<Version> GetVersionAsync();
+
+    /// <summary>
     /// Returns the root folder of the working tree that contains the folder.
     /// </summary>
     Task<string> GetRepositoryRootAsync(string folder);

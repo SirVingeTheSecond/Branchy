@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using Branchy.Models;
 
 namespace Branchy.Services;
@@ -9,7 +10,7 @@ namespace Branchy.Services;
 /// Runs the git executable on the PATH in one process per call.
 /// The environment of each process keeps git from waiting for input nobody can give.
 /// </summary>
-public sealed class GitCliService : IGitService
+public sealed partial class GitCliService : IGitService
 {
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
@@ -40,6 +41,17 @@ public sealed class GitCliService : IGitService
         ["LC_ALL"] = "C.UTF-8",
         ["LANGUAGE"] = "en"
     };
+
+    // The version does not depend on a repository.
+    // Git therefore runs in the temporary folder.
+    public async Task<Version> GetVersionAsync()
+    {
+        var output = await ReadAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
+        var match = VersionPattern().Match(output);
+        return match.Success
+            ? new Version(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value))
+            : throw new FormatException($"Unexpected output of git --version: {output}");
+    }
 
     public async Task<string> GetRepositoryRootAsync(string folder)
     {
@@ -259,6 +271,9 @@ public sealed class GitCliService : IGitService
             // The process exited between the cancellation and the kill.
         }
     }
+
+    [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]
+    private static partial Regex VersionPattern();
 
     private sealed record GitResult(int ExitCode, string Output, string Error);
 }

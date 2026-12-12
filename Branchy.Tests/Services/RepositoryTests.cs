@@ -41,6 +41,16 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public async Task OpenAsync_WithAGitOlderThanTheMinimum_RefusesToOpen()
+    {
+        _git.Version = new Version(2, 40, 1);
+
+        var open = OpenAsync;
+
+        await open.Should().ThrowAsync<NotSupportedException>();
+    }
+
+    [Fact]
     public async Task UnstageAsync_WithARename_UnstagesBothPaths()
     {
         var repository = await OpenAsync();
