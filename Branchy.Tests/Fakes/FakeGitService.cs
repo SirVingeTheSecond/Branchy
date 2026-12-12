@@ -1,0 +1,99 @@
+using Branchy.Models;
+using Branchy.Services;
+
+namespace Branchy.Tests.Fakes;
+
+/// <summary>
+/// Returns the status a test sets and records the commands it receives.
+/// A test can make the next command fail or hold it until the test releases it.
+/// It can hold the next diff in the same way.
+/// </summary>
+public class FakeGitService : IGitService
+{
+    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, IsRemote: false);
+
+    public RepositoryStatus Status { get; set; } = new(new BranchStatus("main", 0, 0), []);
+
+    public string Diff { get; set; } = string.Empty;
+
+    public List<string> Commands { get; } = [];
+
+    public Exception? NextFailure { get; set; }
+
+    public TaskCompletionSource? NextCommandHold { get; set; }
+
+    public TaskCompletionSource<string>? NextDiffHold { get; set; }
+
+    public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturnAsync(folder);
+
+    public Task<RepositoryStatus> GetStatusAsync(string workingTree)
+    {
+        return Task.FromResult(Status);
+    }
+
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree) =>
+        Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
+
+    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+        HeldOrCurrentDiffAsync(cancellationToken);
+
+    public Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+        Task.FromResult(string.Empty);
+
+    public Task PullAsync(string workingTree) => RecordAsync("pull");
+
+    public Task PushAsync(string workingTree) => RecordAsync("push");
+
+    public Task SwitchAsync(string workingTree, string localBranchName) => RecordAsync($"switch {localBranchName}");
+
+    public Task StageAsync(string workingTree, string relativePath) => RecordAsync($"stage {relativePath}");
+
+    public Task UnstageAsync(string workingTree, IReadOnlyList<string> relativePaths) =>
+        RecordAsync($"unstage {string.Join(' ', relativePaths)}");
+
+    public Task StageAllAsync(string workingTree) => RecordAsync("stage all");
+
+    public Task UnstageAllAsync(string workingTree) => RecordAsync("unstage all");
+
+    public Task RestoreAsync(string workingTree, string relativePath) => RecordAsync($"restore {relativePath}");
+
+    public Task DeleteUntrackedAsync(string workingTree, string relativePath) => RecordAsync($"delete {relativePath}");
+
+    public Task CommitAsync(string workingTree, string message) => RecordAsync($"commit {message}");
+
+    public Task AddSafeDirectoryAsync(string repositoryPath) => RecordAsync($"trust {repositoryPath}");
+
+    private async Task RecordAsync(string command)
+    {
+        Commands.Add(command);
+        if (NextCommandHold is { } hold)
+        {
+            NextCommandHold = null;
+            await hold.Task;
+        }
+
+        await FailOrReturnAsync(command);
+    }
+
+    private Task<string> FailOrReturnAsync(string result)
+    {
+        if (NextFailure is { } failure)
+        {
+            NextFailure = null;
+            return Task.FromException<string>(failure);
+        }
+
+        return Task.FromResult(result);
+    }
+
+    private Task<string> HeldOrCurrentDiffAsync(CancellationToken cancellationToken)
+    {
+        if (NextDiffHold is not { } hold)
+        {
+            return Task.FromResult(Diff);
+        }
+
+        NextDiffHold = null;
+        return hold.Task.WaitAsync(cancellationToken);
+    }
+}
