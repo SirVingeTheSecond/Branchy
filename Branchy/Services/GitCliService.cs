@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using Branchy.Models;
 
 namespace Branchy.Services;
 
-public class GitCliService : IGitService
+public partial class GitCliService : IGitService
 {
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
@@ -36,6 +37,17 @@ public class GitCliService : IGitService
         ["LC_ALL"] = "C.UTF-8",
         ["LANGUAGE"] = "en"
     };
+
+    // The version does not depend on a repository.
+    // Git therefore runs in the temporary folder.
+    public async Task<Version> GetVersionAsync()
+    {
+        var output = await ReadOutputAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
+        var match = VersionPattern().Match(output);
+        return match.Success
+            ? new Version(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value))
+            : throw new FormatException($"Unexpected output of git --version: {output}");
+    }
 
     public async Task<string> GetRepositoryRootAsync(string folder)
     {
@@ -243,6 +255,9 @@ public class GitCliService : IGitService
             // The process exited between the cancellation and the kill.
         }
     }
+
+    [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]
+    private static partial Regex VersionPattern();
 
     private record GitResult(int ExitCode, string StandardOutput, string StandardError);
 }

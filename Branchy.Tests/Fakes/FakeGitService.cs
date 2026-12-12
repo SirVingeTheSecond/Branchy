@@ -10,6 +10,7 @@ namespace Branchy.Tests.Fakes;
 /// </summary>
 public class FakeGitService : IGitService
 {
+    private static readonly Version GitVersion = new(2, 56, 1);
     private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, IsRemote: false);
 
     public RepositoryStatus Status { get; set; } = new(new BranchStatus("main", 0, 0), []);
@@ -23,6 +24,8 @@ public class FakeGitService : IGitService
     public TaskCompletionSource? NextCommandHold { get; set; }
 
     public TaskCompletionSource<string>? NextDiffHold { get; set; }
+
+    public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
 
     public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturnAsync(folder);
 

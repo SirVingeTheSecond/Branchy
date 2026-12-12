@@ -4,6 +4,8 @@ namespace Branchy.Services;
 
 public class Repository
 {
+    public static readonly Version MinimumGitVersion = new(2, 41);
+
     private readonly IGitService _git;
     private readonly SemaphoreSlim _commandLock = new(1, 1);
 
@@ -26,6 +28,12 @@ public class Repository
 
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
+        var version = await git.GetVersionAsync();
+        if (version < MinimumGitVersion)
+        {
+            throw new NotSupportedException($"Branchy needs git {MinimumGitVersion} or newer. The git on the PATH is {version}.");
+        }
+
         var root = await git.GetRepositoryRootAsync(folder);
         var snapshot = await ReadSnapshotAsync(git, root);
         return new Repository(git, root, snapshot);
