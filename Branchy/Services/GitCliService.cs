@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -16,6 +17,11 @@ public partial class GitCliService : IGitService
 
     // "rev-parse --verify --quiet" exits with 1 when HEAD does not exist yet.
     private const int MissingObjectExitCode = 1;
+
+    // "config --get-regexp" exits with 1 when no setting matches.
+    private const int NoMatchingConfigExitCode = 1;
+
+    private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
     private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -82,13 +88,36 @@ public partial class GitCliService : IGitService
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
-    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
-        ReadOutputAsync(workingTree, ["diff-files", "-p", .. DiffPrefixes, "--", relativePath], cancellationToken);
+    public async Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+        await ReadOutputAsync(
+            workingTree,
+            ["diff-files", "-p", .. DiffPrefixes, "--", relativePath],
+            cancellationToken,
+            timeout: await DiffTimeoutAsync(workingTree));
 
     public async Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await ReadHeadTreeAsync(workingTree, cancellationToken);
-        return await ReadOutputAsync(workingTree, ["diff-index", "--cached", "-p", .. DiffPrefixes, headTree, "--", relativePath], cancellationToken);
+        return await ReadOutputAsync(
+            workingTree,
+            ["diff-index", "--cached", "-p", .. DiffPrefixes, headTree, "--", relativePath],
+            cancellationToken,
+            timeout: await DiffTimeoutAsync(workingTree));
+    }
+
+    public async Task<bool> IsPartialCloneAsync(string workingTree)
+    {
+        var promisors = await WithReadTimeoutAsync(
+            "config",
+            ReadTimeout,
+            token => RunProcessAsync(workingTree, ["config", "--get-regexp", @"^remote\..*\.promisor$"], standardInput: null, token),
+            CancellationToken.None);
+        return promisors.ExitCode switch
+        {
+            0 => true,
+            NoMatchingConfigExitCode => false,
+            _ => throw new GitException(promisors.StandardError, promisors.StandardOutput)
+        };
     }
 
     // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
@@ -131,12 +160,18 @@ public partial class GitCliService : IGitService
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
         RunAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
 
+    // A diff in a partial clone may download the file and gets no timeout.
+    // The answer is asked once per repository.
+    private async Task<TimeSpan> DiffTimeoutAsync(string workingTree) =>
+        await _partialClones.GetOrAdd(workingTree, IsPartialCloneAsync) ? Timeout.InfiniteTimeSpan : ReadTimeout;
+
     // Before the first commit HEAD has no tree.
     // The staged files are then compared with the empty tree, whose id git computes for the repository's hash.
     private static async Task<string> ReadHeadTreeAsync(string workingTree, CancellationToken cancellationToken)
     {
         var head = await WithReadTimeoutAsync(
             "rev-parse",
+            ReadTimeout,
             token => RunProcessAsync(workingTree, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], standardInput: null, token),
             cancellationToken);
         if (head.ExitCode == 0)
@@ -157,26 +192,29 @@ public partial class GitCliService : IGitService
         string workingDirectory,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken,
-        string? standardInput = null) =>
+        string? standardInput = null,
+        TimeSpan? timeout = null) =>
         WithReadTimeoutAsync(
             arguments[0],
+            timeout ?? ReadTimeout,
             token => RunAsync(workingDirectory, arguments, standardInput, token),
             cancellationToken);
 
     private static async Task<T> WithReadTimeoutAsync<T>(
         string command,
+        TimeSpan timeout,
         Func<CancellationToken, Task<T>> read,
         CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(ReadTimeout);
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(timeout);
         try
         {
-            return await read(timeout.Token);
+            return await read(timeoutSource.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"git {command} did not finish within {ReadTimeout.TotalSeconds} seconds.");
+            throw new TimeoutException($"git {command} did not finish within {timeout.TotalSeconds} seconds.");
         }
     }
 
