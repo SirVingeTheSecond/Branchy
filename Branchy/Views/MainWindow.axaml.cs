@@ -1,11 +1,86 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Branchy.Models;
+using Branchy.Services;
+using Branchy.ViewModels;
 
 namespace Branchy.Views;
 
 public partial class MainWindow : Window
 {
+    private PixelPoint _normalPosition;
+    private Size _normalSize;
+
+    // The settings come through a required property because Avalonia's XAML loader needs a constructor without parameters.
     public MainWindow()
     {
         InitializeComponent();
+
+        Opened += (_, _) => RestoreWindowState();
+        PositionChanged += (_, _) => RememberNormalBounds();
+        Resized += (_, _) => RememberNormalBounds();
+        Closing += (_, _) => SaveWindowState();
+    }
+
+    public required ISettingsService Settings { get; init; }
+
+    private void RememberNormalBounds()
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+    }
+
+    private void RestoreWindowState()
+    {
+        var state = Settings.GetWindowState();
+        if (state is not null && state.Width >= MinWidth && state.Height >= MinHeight)
+        {
+            Width = state.Width;
+            Height = state.Height;
+
+            // A position on a screen that is no longer connected would put the window out of sight.
+            var position = new PixelPoint(state.X, state.Y);
+            if (Screens.All.Any(screen => screen.WorkingArea.Contains(position)))
+            {
+                Position = position;
+            }
+
+            if (state.IsMaximized)
+            {
+                WindowState = WindowState.Maximized;
+            }
+        }
+
+        _normalPosition = Position;
+        _normalSize = new Size(Width, Height);
+    }
+
+    private void SaveWindowState()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            return;
+        }
+
+        Settings.SetWindowState(new SavedWindowState(
+            _normalPosition.X,
+            _normalPosition.Y,
+            (int)_normalSize.Width,
+            (int)_normalSize.Height,
+            WindowState == WindowState.Maximized));
+    }
+
+    // Avalonia has no command binding for a double tap.
+    private void OnBranchDoubleTapped(object? sender, TappedEventArgs args)
+    {
+        if (sender is Control { DataContext: BranchViewModel branch }
+            && DataContext is MainWindowViewModel { Workspace: { } workspace })
+        {
+            workspace.Branches.SwitchCommand.Execute(branch);
+        }
     }
 }
