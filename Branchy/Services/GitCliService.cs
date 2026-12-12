@@ -15,6 +15,13 @@ public sealed partial class GitCliService : IGitService
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
+    // Each delay doubles the one before.
+    // Six retries from 50 milliseconds wait about three seconds in all.
+    private const int LockRetries = 6;
+    private static readonly TimeSpan FirstLockRetryDelay = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan[] LockRetryDelays =
+        [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
+
     private readonly GitRunner _runner = new();
     private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
@@ -162,8 +169,24 @@ public sealed partial class GitCliService : IGitService
             },
             cancellationToken);
 
-    private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
-        _runner.RunAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput });
+    private async Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null)
+    {
+        var command = new GitCommand(workingDirectory, arguments) { StandardInput = standardInput };
+        foreach (var delay in LockRetryDelays)
+        {
+            try
+            {
+                await _runner.RunAsync(command);
+                return;
+            }
+            catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
+            {
+                await Task.Delay(delay);
+            }
+        }
+
+        await _runner.RunAsync(command);
+    }
 
     [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]
     private static partial Regex VersionPattern();

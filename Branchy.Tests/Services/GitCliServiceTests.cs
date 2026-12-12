@@ -65,6 +65,22 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StageAsync_WhileAnotherProcessBrieflyHoldsTheIndexLock_StagesAfterTheLockIsGone()
+    {
+        _repository.CommitFile("file.txt", "before");
+        _repository.WriteFile("file.txt", "after");
+        var lockFile = _repository.FullPath(".git/index.lock");
+        await File.WriteAllTextAsync(lockFile, string.Empty, TestContext.Current.CancellationToken);
+
+        var stage = _git.StageAsync(_repository.Path, "file.txt");
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        File.Delete(lockFile);
+        await stage;
+
+        _repository.RunGit(["diff", "--cached", "--name-only"]).Trim().Should().Be("file.txt");
+    }
+
+    [Fact]
     public async Task UnstageAsync_BeforeTheFirstCommit_UnstagesTheFile()
     {
         _repository.WriteFile("file.txt", "content");
