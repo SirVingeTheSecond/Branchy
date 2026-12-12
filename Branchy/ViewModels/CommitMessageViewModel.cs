@@ -12,7 +12,7 @@ public partial class CommitMessageViewModel : ViewModelBase
         CommitCommand = CreateCommand(
             async () =>
             {
-                await repository.CommitAsync(Message);
+                await repository.RunAsync(GitOperation.Commit(Message));
                 Message = string.Empty;
             },
             () => !string.IsNullOrWhiteSpace(Message));

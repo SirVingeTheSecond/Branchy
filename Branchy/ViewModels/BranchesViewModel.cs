@@ -14,7 +14,7 @@ public class BranchesViewModel : ViewModelBase
     {
         _repository = repository;
         SwitchCommand = CreateCommand<BranchViewModel>(branch =>
-            branch.Branch.IsCurrent ? Task.CompletedTask : repository.SwitchAsync(branch.Branch.LocalName));
+            branch.Branch.IsCurrent ? Task.CompletedTask : repository.RunAsync(GitOperation.Switch(branch.Branch.LocalName)));
 
         OnSnapshotChanged();
         repository.SnapshotChanged += OnSnapshotChanged;

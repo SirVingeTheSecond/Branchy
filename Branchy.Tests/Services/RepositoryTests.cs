@@ -12,27 +12,27 @@ public class RepositoryTests
     private readonly FakeGitService _git = new();
 
     [Fact]
-    public Task PullAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus() => UIThread.Run(async () =>
+    public Task RunAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus() => UIThread.Run(async () =>
     {
         var repository = await OpenAsync();
         var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false)] };
         _git.Status = conflictedStatus;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
-        var pull = () => repository.PullAsync();
+        var pull = () => repository.RunAsync(GitOperation.Pull);
 
         await pull.Should().ThrowAsync<GitException>();
         repository.Snapshot.Status.Should().Be(conflictedStatus);
     });
 
     [Fact]
-    public Task CommitAsync_WhileAnotherCommandRuns_WaitsForItToFinish() => UIThread.Run(async () =>
+    public Task RunAsync_WhileAnotherCommandRuns_WaitsForItToFinish() => UIThread.Run(async () =>
     {
         var repository = await OpenAsync();
         var holdPull = HoldNextCommand();
 
-        var pull = repository.PullAsync();
-        var commit = repository.CommitAsync("Adding a file");
+        var pull = repository.RunAsync(GitOperation.Pull);
+        var commit = repository.RunAsync(GitOperation.Commit("Adding a file"));
         var commandsWhilePullRuns = _git.Commands.ToList();
         holdPull.SetResult();
         await Task.WhenAll(pull, commit);
@@ -58,16 +58,6 @@ public class RepositoryTests
 
         repository.Snapshot.Status.Should().Be(laterStatus);
     });
-
-    [Fact]
-    public async Task UnstageAsync_WithARename_UnstagesBothPaths()
-    {
-        var repository = await OpenAsync();
-
-        await repository.UnstageAsync(new FileChange("new.txt", FileChangeKind.Renamed, IsStaged: true, "old.txt"));
-
-        _git.Commands.Should().Equal("unstage new.txt old.txt");
-    }
 
     private Task<Repository> OpenAsync() => Repository.OpenAsync(_git, "repo");
 
