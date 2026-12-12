@@ -20,7 +20,7 @@ public sealed class InheritedEnvironmentTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var name in GitCliService.InheritedVariablesToRemove)
+        foreach (var name in GitRunner.InheritedVariablesToRemove)
         {
             Environment.SetEnvironmentVariable(name, null);
         }
