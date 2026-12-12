@@ -23,6 +23,10 @@ public sealed partial class GitCliService : IGitService
 
     private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+    // A git hook or a terminal that starts Branchy can leave these set.
+    // Git would then read another repository or index than the one Branchy opened.
+    internal static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+
     private static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
     {
         // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
@@ -223,6 +227,11 @@ public sealed partial class GitCliService : IGitService
         foreach (var argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);
+        }
+
+        foreach (var name in InheritedVariablesToRemove)
+        {
+            startInfo.Environment.Remove(name);
         }
 
         foreach (var (name, value) in Environment)
