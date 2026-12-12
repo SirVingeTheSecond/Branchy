@@ -3,7 +3,7 @@ using Branchy.Models;
 namespace Branchy.Services;
 
 /// <summary>
-/// Parses <c>git branch --all</c> with <see cref="Format"/>.
+/// Parses <c>git for-each-ref</c> over local and remote branches with <see cref="Format"/>.
 /// Each line has the short name, the current marker, the full name and the name without the remote.
 /// A NUL byte separates them because a branch name can contain any other separator such as "|".
 /// </summary>

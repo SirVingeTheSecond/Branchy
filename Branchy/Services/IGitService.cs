@@ -1,0 +1,73 @@
+using Branchy.Models;
+
+namespace Branchy.Services;
+
+/// <summary>
+/// The git commands Branchy runs.
+/// Every method throws a <see cref="GitException"/> when git fails.
+/// </summary>
+public interface IGitService
+{
+    /// <summary>
+    /// Returns the root folder of the working tree that contains the folder.
+    /// </summary>
+    Task<string> GetRepositoryRootAsync(string folder);
+
+    Task<RepositoryStatus> GetStatusAsync(string repositoryPath);
+
+    /// <summary>
+    /// Returns the local and the remote branches.
+    /// </summary>
+    Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath);
+
+    /// <summary>
+    /// Returns the diff of the working tree file against the index.
+    /// </summary>
+    Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the diff of the file in the index against HEAD.
+    /// </summary>
+    Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Pulls into the current branch.
+    /// A diverged branch is merged unless the user's git config asks for a rebase.
+    /// </summary>
+    Task PullAsync(string repositoryPath);
+
+    /// <summary>
+    /// Pushes the current branch and sets its upstream on the default remote when it has none.
+    /// </summary>
+    Task PushAsync(string repositoryPath);
+
+    /// <summary>
+    /// Switches to the local branch.
+    /// A name that only a remote has creates a local branch that tracks the remote one.
+    /// </summary>
+    Task SwitchAsync(string repositoryPath, string localBranchName);
+
+    Task StageAsync(string repositoryPath, string relativePath);
+
+    Task UnstageAsync(string repositoryPath, IReadOnlyList<string> relativePaths);
+
+    Task StageAllAsync(string repositoryPath);
+
+    Task UnstageAllAsync(string repositoryPath);
+
+    /// <summary>
+    /// Restores the working tree file from the index.
+    /// Staged changes to the file are kept.
+    /// </summary>
+    Task RestoreAsync(string repositoryPath, string relativePath);
+
+    Task DeleteUntrackedAsync(string repositoryPath, string relativePath);
+
+    Task CommitAsync(string repositoryPath, string message);
+
+    /// <summary>
+    /// Adds the path to safe.directory in the user's global git config.
+    /// Git then stops refusing the repository of another user with "detected dubious ownership".
+    /// </summary>
+    Task AddSafeDirectoryAsync(string repositoryPath);
+}
