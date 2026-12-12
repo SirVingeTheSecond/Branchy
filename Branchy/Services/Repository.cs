@@ -51,6 +51,8 @@ public sealed class Repository
 
     public event Action? IsBusyChanged;
 
+    public event Action? ProgressChanged;
+
     /// <summary>
     /// The newest status and branches.
     /// </summary>
@@ -60,6 +62,12 @@ public sealed class Repository
     /// Whether at least one git command that writes runs.
     /// </summary>
     public bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// The operation that started last and the newest step git reported for it.
+    /// Null when no operation runs.
+    /// </summary>
+    public OperationProgress? Progress { get; private set; }
 
     /// <summary>
     /// Opens the repository that contains the folder.
@@ -93,13 +101,33 @@ public sealed class Repository
             await semaphore.WaitAsync();
         }
 
+        // Only a remote operation shows progress.
+        // The remote lock lets one run at a time.
+        // An index command that runs beside it therefore never replaces its progress.
+        var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperations(1);
+        if (showsProgress)
+        {
+            SetProgress(new OperationProgress(operation.Name, Step: null));
+        }
+
+        // Git reports steps on the thread that reads its output.
+        // They are posted to the thread that started the operation, the UI thread in the app.
+        // The end of the operation is posted after them and clears the progress last.
+        var startingContext = SynchronizationContext.Current;
         try
         {
-            await RunThenPublishAsync(operation);
+            await RunThenPublishAsync(
+                operation,
+                step => startingContext.PostOrRun(() => SetProgress(new OperationProgress(operation.Name, step))));
         }
         finally
         {
+            if (showsProgress)
+            {
+                SetProgress(null);
+            }
+
             ChangeRunningOperations(-1);
             foreach (var semaphore in locks)
             {
@@ -131,11 +159,11 @@ public sealed class Repository
             ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
             : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
 
-    private async Task RunThenPublishAsync(GitOperation operation)
+    private async Task RunThenPublishAsync(GitOperation operation, Action<GitProgress> onProgress)
     {
         try
         {
-            await operation.Run(_git, Path);
+            await operation.Run(_git, Path, onProgress);
         }
         catch
         {
@@ -164,6 +192,12 @@ public sealed class Repository
         }
 
         return locks;
+    }
+
+    private void SetProgress(OperationProgress? progress)
+    {
+        Progress = progress;
+        ProgressChanged?.Invoke();
     }
 
     // A push and an index write can start and finish on different threads at the same moment.

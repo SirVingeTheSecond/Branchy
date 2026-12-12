@@ -96,11 +96,12 @@ public sealed partial class GitCliService : IGitService
     }
 
     // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
-    public Task PullAsync(string repositoryPath) =>
-        WriteAsync(repositoryPath, ["pull", "--ff"]);
+    // Git prints progress only to a terminal unless "--progress" asks for it.
+    public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress) =>
+        WriteRemoteAsync(repositoryPath, ["pull", "--ff", "--progress"], onProgress);
 
-    public Task PushAsync(string repositoryPath) =>
-        WriteAsync(repositoryPath, ["-c", "push.autoSetupRemote=true", "push"]);
+    public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress) =>
+        WriteRemoteAsync(repositoryPath, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
@@ -184,9 +185,26 @@ public sealed partial class GitCliService : IGitService
             },
             cancellationToken);
 
-    private async Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null)
+    private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
+        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput });
+
+    private Task WriteRemoteAsync(string workingDirectory, IReadOnlyList<string> arguments, Action<GitProgress> onProgress) =>
+        WriteAsync(new GitCommand(workingDirectory, arguments)
+        {
+            OnErrorLine = line =>
+            {
+                if (GitProgressParser.Parse(line) is { } step)
+                {
+                    onProgress(step);
+                }
+            }
+        });
+
+    // A git command in a terminal or an editor's git integration can hold the index lock for a moment.
+    // Git tries the lock once and fails.
+    // Branchy tries again after each delay in LockRetryDelays.
+    private async Task WriteAsync(GitCommand command)
     {
-        var command = new GitCommand(workingDirectory, arguments) { StandardInput = standardInput };
         foreach (var delay in LockRetryDelays)
         {
             try

@@ -156,14 +156,7 @@ public sealed class FileWatcherService : IFileWatcherService
             }
         }
 
-        if (_creatorContext is null)
-        {
-            Changed?.Invoke();
-        }
-        else
-        {
-            _creatorContext.Post(_ => Changed?.Invoke(), null);
-        }
+        _creatorContext.PostOrRun(() => Changed?.Invoke());
     }
 
     // Reads do not need the lock.

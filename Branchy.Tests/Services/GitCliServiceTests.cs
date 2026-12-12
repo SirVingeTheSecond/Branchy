@@ -143,9 +143,22 @@ public sealed class GitCliServiceTests : IDisposable
         _repository.RunGit(["remote", "add", "origin", remote.Path]);
         _repository.CommitFile("file.txt", "content");
 
-        await _git.PushAsync(_repository.Path);
+        await _git.PushAsync(_repository.Path, _ => { });
 
         Upstream().Should().Be("origin/main");
+    }
+
+    [Fact]
+    public async Task PushAsync_WithObjectsToSend_ReportsWritingThemToTheEnd()
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        var steps = new List<GitProgress>();
+
+        await _git.PushAsync(_repository.Path, steps.Add);
+
+        steps.Should().Contain(new GitProgress("Writing objects", 100));
     }
 
     [Fact]
@@ -154,14 +167,14 @@ public sealed class GitCliServiceTests : IDisposable
         using var remote = new TempGitRepository(isBare: true);
         _repository.RunGit(["remote", "add", "origin", remote.Path]);
         _repository.CommitFile("file.txt", "content");
-        await _git.PushAsync(_repository.Path);
+        await _git.PushAsync(_repository.Path, _ => { });
         using var otherClone = new TempGitRepository();
         otherClone.RunGit(["pull", remote.Path, "main"]);
         otherClone.CommitFile("theirs.txt", "content");
         otherClone.RunGit(["push", remote.Path, "HEAD:main"]);
         _repository.CommitFile("ours.txt", "content");
 
-        await _git.PullAsync(_repository.Path);
+        await _git.PullAsync(_repository.Path, _ => { });
 
         var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Branch.Should().Be(new BranchStatus("main", AheadBy: 2, BehindBy: 0));

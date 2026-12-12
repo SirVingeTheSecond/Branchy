@@ -64,6 +64,7 @@
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
             <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
           </StackPanel>
         </StackPanel>
       </DockPanel>

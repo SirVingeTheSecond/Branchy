@@ -74,6 +74,24 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public async Task RunAsync_WithAPushThatReportsAStep_KeepsTheStepThroughAStageUntilThePushEnds()
+    {
+        var repository = await OpenAsync();
+        var step = new GitProgress("Writing objects", 50);
+        _git.NextProgress = step;
+        var holdPush = HoldNextCommand();
+
+        var push = repository.RunAsync(GitOperation.Push);
+        await repository.RunAsync(GitOperation.Stage(UntrackedFile));
+        var progressWhilePushRuns = repository.Progress;
+        holdPush.SetResult();
+        await push;
+
+        progressWhilePushRuns.Should().Be(new OperationProgress(GitOperation.Push.Name, step));
+        repository.Progress.Should().BeNull();
+    }
+
+    [Fact]
     public async Task OpenAsync_WithAGitOlderThanTheMinimum_RefusesToOpen()
     {
         _git.Version = new Version(2, 40, 1);

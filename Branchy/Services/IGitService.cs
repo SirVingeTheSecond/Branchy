@@ -38,13 +38,15 @@ public interface IGitService
     /// <summary>
     /// Pulls into the current branch.
     /// A diverged branch is merged unless the user's git config asks for a rebase.
+    /// Each step git reports goes to <paramref name="onProgress"/>.
     /// </summary>
-    Task PullAsync(string repositoryPath);
+    Task PullAsync(string repositoryPath, Action<GitProgress> onProgress);
 
     /// <summary>
     /// Pushes the current branch and sets its upstream on the default remote when it has none.
+    /// Each step git reports goes to <paramref name="onProgress"/>.
     /// </summary>
-    Task PushAsync(string repositoryPath);
+    Task PushAsync(string repositoryPath, Action<GitProgress> onProgress);
 
     /// <summary>
     /// Switches to the local branch.
