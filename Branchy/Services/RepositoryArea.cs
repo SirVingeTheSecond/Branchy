@@ -32,6 +32,4 @@ public static class AreasChangedBy
     // Pull and push move the remote branches as well.
     public const RepositoryArea Pull = RepositoryArea.All;
     public const RepositoryArea Push = RepositoryArea.All;
-
-    public const RepositoryArea Refresh = RepositoryArea.All;
 }

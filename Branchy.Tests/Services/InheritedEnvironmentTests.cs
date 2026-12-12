@@ -35,7 +35,7 @@ public sealed class InheritedEnvironmentTests : IDisposable
         _repository.WriteFile("file.txt", "content");
         Environment.SetEnvironmentVariable("GIT_DIR", _otherRepository.FullPath(".git"));
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
 
         status.Changes.Select(change => change.Path).Should().Equal("file.txt");
     }

@@ -47,7 +47,7 @@ public sealed class GitCliServiceTests : IDisposable
     {
         _repository.WriteFile("new folder/new file.txt", "content");
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
 
         status.Changes.Should().Equal(new FileChange("new folder/new file.txt", FileChangeKind.Untracked, IsStaged: false));
     }
@@ -60,7 +60,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         await _git.StageAsync(_repository.Path, "[ab].txt");
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Changes.Where(change => change.IsStaged).Select(change => change.Path).Should().Equal("[ab].txt");
     }
 
@@ -88,7 +88,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         await _git.UnstageAsync(_repository.Path, ["file.txt"]);
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Changes.Should().Equal(new FileChange("file.txt", FileChangeKind.Untracked, IsStaged: false));
     }
 
@@ -97,11 +97,11 @@ public sealed class GitCliServiceTests : IDisposable
     {
         _repository.CommitFile("old.txt", "content");
         _repository.RunGit(["mv", "old.txt", "new.txt"]);
-        var rename = (await _git.GetStatusAsync(_repository.Path)).Changes.Single();
+        var rename = (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Single();
 
         await _git.UnstageAsync(_repository.Path, [rename.Path, rename.OriginalPath!]);
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Changes.Should().NotContain(change => change.IsStaged);
     }
 
@@ -173,7 +173,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         await _git.PullAsync(_repository.Path);
 
-        var status = await _git.GetStatusAsync(_repository.Path);
+        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Branch.Should().Be(new BranchStatus("main", AheadBy: 2, BehindBy: 0));
     }
 
@@ -219,7 +219,7 @@ public sealed class GitCliServiceTests : IDisposable
         _repository.CommitFile("file.txt", "content");
         _repository.RunGit(["checkout", "--detach"]);
 
-        var branches = await _git.GetBranchesAsync(_repository.Path);
+        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
 
         branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false));
     }

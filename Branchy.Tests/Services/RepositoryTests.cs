@@ -16,14 +16,14 @@ public sealed class RepositoryTests
     public async Task PullAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus()
     {
         var repository = await OpenAsync();
-        var snapshots = new List<RepositorySnapshot>();
-        repository.SnapshotChanged += () => snapshots.Add(repository.Snapshot);
+        var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Conflicted, IsStaged: false)] };
+        _git.Status = conflictedStatus;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
         var pull = () => repository.PullAsync();
 
         await pull.Should().ThrowAsync<GitException>();
-        snapshots.Should().HaveCount(1);
+        repository.Snapshot.Status.Should().Be(conflictedStatus);
     }
 
     [Fact]
@@ -65,6 +65,24 @@ public sealed class RepositoryTests
         await push;
 
         diff.Should().Be("diff");
+    }
+
+    [Fact]
+    public async Task RefreshAsync_WithASlowerEarlierStatus_KeepsTheLaterStatus()
+    {
+        var repository = await OpenAsync();
+        var earlierStatus = _git.Status;
+        var slowStatus = new TaskCompletionSource<RepositoryStatus>();
+        _git.HoldNextStatus = slowStatus;
+        var earlierRefresh = repository.RefreshAsync();
+        var laterStatus = earlierStatus with { Changes = [new FileChange("new.txt", FileChangeKind.Untracked, IsStaged: false)] };
+        _git.Status = laterStatus;
+
+        await repository.RefreshAsync();
+        slowStatus.SetResult(earlierStatus);
+        await earlierRefresh;
+
+        repository.Snapshot.Status.Should().Be(laterStatus);
     }
 
     [Fact]

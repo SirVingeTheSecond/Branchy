@@ -44,23 +44,23 @@ public sealed partial class GitCliService : IGitService
 
     // Branchy reads the status after every change and whenever a file changes.
     // "--no-optional-locks" keeps these reads from taking the index lock that a git command in a terminal needs.
-    public async Task<RepositoryStatus> GetStatusAsync(string repositoryPath)
+    public async Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         var output = await ReadAsync(
             repositoryPath,
             ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"],
-            CancellationToken.None);
+            cancellationToken);
         return GitStatusParser.Parse(output);
     }
 
     // "git branch" would add a line such as "(HEAD detached at 1a2b3c)" for a detached HEAD.
     // "for-each-ref" lists only real branches.
-    public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath)
+    public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         var output = await ReadAsync(
             repositoryPath,
             ["for-each-ref", $"--format={GitBranchParser.Format}", "refs/heads", "refs/remotes"],
-            CancellationToken.None);
+            cancellationToken);
         return GitBranchParser.Parse(output);
     }
 

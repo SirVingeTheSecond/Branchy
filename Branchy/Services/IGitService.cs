@@ -18,12 +18,12 @@ public interface IGitService
     /// </summary>
     Task<string> GetRepositoryRootAsync(string folder);
 
-    Task<RepositoryStatus> GetStatusAsync(string repositoryPath);
+    Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns the local and the remote branches.
     /// </summary>
-    Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath);
+    Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns the diff of the working tree file against the index.

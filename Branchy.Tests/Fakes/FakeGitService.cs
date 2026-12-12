@@ -28,16 +28,28 @@ public sealed class FakeGitService : IGitService
 
     public TaskCompletionSource<string>? HoldNextDiff { get; set; }
 
+    /// <summary>
+    /// The next status read waits for this status and ignores its cancellation.
+    /// It stands for a git status that finishes after a newer one.
+    /// </summary>
+    public TaskCompletionSource<RepositoryStatus>? HoldNextStatus { get; set; }
+
     public Task<Version> GetVersionAsync() => Task.FromResult(Version);
 
     public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturn(folder);
 
-    public Task<RepositoryStatus> GetStatusAsync(string repositoryPath)
+    public Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken)
     {
-        return Task.FromResult(Status);
+        if (HoldNextStatus is not { } hold)
+        {
+            return Task.FromResult(Status);
+        }
+
+        HoldNextStatus = null;
+        return hold.Task;
     }
 
-    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath)
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         return Task.FromResult(Branches);
     }

@@ -6,19 +6,26 @@ namespace Branchy.Services;
 /// One open repository.
 /// Every git command that writes waits until the previous one has finished.
 /// Two git processes therefore never write the index at the same time.
-/// Reads such as a diff do not wait.
-/// After each command it reads the areas the command changed before the next command starts.
+/// Reads such as a diff or a refresh do not wait.
+/// After each write it reads the areas the write changed before the next write starts.
+/// Each area keeps only its newest read.
 /// </summary>
 public sealed class Repository
 {
     /// <summary>
-    /// The oldest git with every option Branchy passes.
-    /// An older git ignores some of them silently, such as push.autoSetupRemote before 2.37.
+    /// The oldest git Branchy supports.
+    /// Every option Branchy passes exists since 2.37.
+    /// That version added push.autoSetupRemote.
+    /// An older git ignores that setting silently.
+    /// 2.41 adds "fetch --porcelain" that the fetch of version 1 will read.
     /// </summary>
     public static readonly Version MinimumGitVersion = new(2, 41);
 
     private readonly IGitService _git;
     private readonly SemaphoreSlim _commandLock = new(1, 1);
+    private readonly LatestRead _statusRead = new();
+    private readonly LatestRead _branchesRead = new();
+    private readonly Lock _snapshotLock = new();
 
     private Repository(IGitService git, string path, RepositorySnapshot snapshot)
     {
@@ -37,12 +44,12 @@ public sealed class Repository
     public event Action? IsBusyChanged;
 
     /// <summary>
-    /// The status and branches read after the last command.
+    /// The newest status and branches.
     /// </summary>
     public RepositorySnapshot Snapshot { get; private set; }
 
     /// <summary>
-    /// Whether a git command runs.
+    /// Whether a git command that writes runs.
     /// </summary>
     public bool IsBusy { get; private set; }
 
@@ -92,7 +99,7 @@ public sealed class Repository
     /// <summary>
     /// Reads every area again after a change made outside Branchy.
     /// </summary>
-    public Task RefreshAsync() => RunAsync(AreasChangedBy.Refresh, () => Task.CompletedTask);
+    public Task RefreshAsync() => ReadAsync(RepositoryArea.All);
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
@@ -126,11 +133,11 @@ public sealed class Repository
         {
             // A failed command can still have changed the repository.
             // A pull that stops on a conflict is one example.
-            await PublishKeepingCommandFailureAsync(changes);
+            await ReadKeepingCommandFailureAsync(changes);
             throw;
         }
 
-        await PublishAsync(changes);
+        await ReadAsync(changes);
     }
 
     // A staged rename is unstaged from both of its paths.
@@ -144,30 +151,46 @@ public sealed class Repository
         IsBusyChanged?.Invoke();
     }
 
-    private async Task PublishAsync(RepositoryArea areas)
+    // The areas are read at the same time.
+    private Task ReadAsync(RepositoryArea areas)
     {
-        var snapshot = Snapshot;
+        var reads = new List<Task>();
         if (areas.HasFlag(RepositoryArea.Status))
         {
-            snapshot = snapshot with { Status = await _git.GetStatusAsync(Path) };
+            reads.Add(_statusRead.RunAsync(
+                token => _git.GetStatusAsync(Path, token),
+                status => UpdateSnapshot(snapshot => snapshot with { Status = status })));
         }
 
         if (areas.HasFlag(RepositoryArea.Branches))
         {
-            snapshot = snapshot with { Branches = await _git.GetBranchesAsync(Path) };
+            reads.Add(_branchesRead.RunAsync(
+                token => _git.GetBranchesAsync(Path, token),
+                branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })));
         }
 
-        Snapshot = snapshot;
+        return Task.WhenAll(reads);
+    }
+
+    // Two areas can finish at the same moment.
+    // The lock keeps one from losing the other's change.
+    private void UpdateSnapshot(Func<RepositorySnapshot, RepositorySnapshot> change)
+    {
+        lock (_snapshotLock)
+        {
+            Snapshot = change(Snapshot);
+        }
+
         SnapshotChanged?.Invoke();
     }
 
     // The command's own failure is the one to report.
     // A failure of the read after it is therefore dropped.
-    private async Task PublishKeepingCommandFailureAsync(RepositoryArea areas)
+    private async Task ReadKeepingCommandFailureAsync(RepositoryArea areas)
     {
         try
         {
-            await PublishAsync(areas);
+            await ReadAsync(areas);
         }
         catch (GitException)
         {
@@ -176,8 +199,8 @@ public sealed class Repository
 
     private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, string path)
     {
-        var status = await git.GetStatusAsync(path);
-        var branches = await git.GetBranchesAsync(path);
-        return new RepositorySnapshot(status, branches);
+        var status = git.GetStatusAsync(path, CancellationToken.None);
+        var branches = git.GetBranchesAsync(path, CancellationToken.None);
+        return new RepositorySnapshot(await status, await branches);
     }
 }
