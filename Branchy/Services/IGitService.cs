@@ -71,6 +71,12 @@ public interface IGitService
     Task CommitAsync(string repositoryPath, string message);
 
     /// <summary>
+    /// Saves in the index the times of the files git finds unchanged.
+    /// Later status reads then skip those files.
+    /// </summary>
+    Task RefreshIndexAsync(string repositoryPath);
+
+    /// <summary>
     /// Adds the path to safe.directory in the user's global git config.
     /// Git then stops refusing the repository of another user with "detected dubious ownership".
     /// </summary>

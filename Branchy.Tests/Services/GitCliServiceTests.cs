@@ -179,15 +179,21 @@ public sealed class GitCliServiceTests : IDisposable
         diff.Split('\n').Should().Contain(["--- a/file.txt", "+++ b/file.txt"]);
     }
 
-    [Fact]
-    public async Task GetUnstagedDiffAsync_WithOutdatedFileTimes_LeavesTheIndexUnchanged()
+    [Theory]
+    [InlineData("status")]
+    [InlineData("diff")]
+    public async Task Read_WithOutdatedFileTimes_LeavesTheIndexUnchanged(string read)
     {
         _repository.CommitFile("file.txt", "content\n");
+        File.SetLastWriteTimeUtc(_repository.FullPath("file.txt"), DateTime.UtcNow.AddHours(-1));
         var index = _repository.FullPath(".git/index");
-        File.SetLastWriteTimeUtc(_repository.FullPath("file.txt"), DateTime.UtcNow.AddMinutes(1));
         var indexBefore = await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken);
 
-        await _git.GetUnstagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
+        Func<Task> runRead = read == "status"
+            ? () => _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)
+            : () => _git.GetUnstagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
+
+        await runRead();
 
         (await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken)).Should().Equal(indexBefore);
     }

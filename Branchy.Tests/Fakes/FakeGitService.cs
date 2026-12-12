@@ -85,6 +85,23 @@ public sealed class FakeGitService : IGitService
 
     public Task CommitAsync(string repositoryPath, string message) => Record($"commit {message}");
 
+    public int IndexRefreshes { get; private set; }
+
+    public Exception? NextIndexRefreshFailure { get; set; }
+
+    // Kept apart from Commands because every open refreshes the index.
+    public Task RefreshIndexAsync(string repositoryPath)
+    {
+        IndexRefreshes++;
+        if (NextIndexRefreshFailure is not { } failure)
+        {
+            return Task.CompletedTask;
+        }
+
+        NextIndexRefreshFailure = null;
+        return Task.FromException(failure);
+    }
+
     public Task AddSafeDirectoryAsync(string repositoryPath) => Record($"trust {repositoryPath}");
 
     private async Task Record(string command)

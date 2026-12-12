@@ -131,6 +131,14 @@ public sealed partial class GitCliService : IGitService
     public Task CommitAsync(string repositoryPath, string message) =>
         WriteAsync(repositoryPath, ["commit", "--file=-"], standardInput: message);
 
+    // Git saves the time it last checked each file in the index and a status skips a file whose time still matches.
+    // A status with "--no-optional-locks" never saves new times.
+    // After a build or a checkout in another tool touched many files every status would check them all again.
+    // "update-index --refresh" saves the new times and is a write like any other.
+    // "-q" keeps it from failing on a file whose content changed.
+    public Task RefreshIndexAsync(string repositoryPath) =>
+        WriteAsync(repositoryPath, ["update-index", "-q", "--refresh"]);
+
     // Git does not trust the repository yet and refuses to run inside it.
     // It therefore runs in the temporary folder.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>

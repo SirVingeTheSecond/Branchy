@@ -9,6 +9,20 @@ public sealed class WorkspaceViewModelTests
     private readonly ViewModelTestContext _context = new();
 
     [Fact]
+    public async Task SetWindowActive_AfterBeingInactive_RefreshesTheIndexOnTheNextRefreshOnly()
+    {
+        using var workspace = await _context.OpenWorkspaceAsync();
+        var indexRefreshesAfterOpen = _context.Git.IndexRefreshes;
+        workspace.SetWindowActive(false);
+        workspace.SetWindowActive(true);
+
+        await workspace.RefreshCommand.ExecuteAsync(null);
+        await workspace.RefreshCommand.ExecuteAsync(null);
+
+        (_context.Git.IndexRefreshes - indexRefreshesAfterOpen).Should().Be(1);
+    }
+
+    [Fact]
     public async Task PullCommand_WhileItRuns_PausesTheWatcher()
     {
         using var workspace = await _context.OpenWorkspaceAsync();

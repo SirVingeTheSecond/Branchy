@@ -81,8 +81,17 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
     /// <summary>
     /// Changes made outside Branchy are read only while the window is active.
+    /// The first refresh after the window becomes active again saves file times in the index.
     /// </summary>
-    public void SetWindowActive(bool isActive) => _backgroundRefresher.SetWindowActive(isActive);
+    public void SetWindowActive(bool isActive)
+    {
+        if (isActive && !_backgroundRefresher.IsWindowActive)
+        {
+            Repository.RefreshIndexOnNextRefresh();
+        }
+
+        _backgroundRefresher.SetWindowActive(isActive);
+    }
 
     private void OnFolderChanged() => _backgroundRefresher.Request();
 

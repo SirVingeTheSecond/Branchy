@@ -5,7 +5,8 @@ namespace Branchy.Services;
 /// <summary>
 /// One open repository.
 /// Every git command that writes waits until the previous one has finished.
-/// Two git processes therefore never write the index at the same time.
+/// Saving file times in the index counts as a write.
+/// Two git processes of Branchy therefore never write the index at the same time.
 /// Reads such as a diff or a refresh do not wait.
 /// After each write it reads the areas the write changed before the next write starts.
 /// Each area keeps only its newest read.
@@ -26,6 +27,10 @@ public sealed class Repository
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
     private readonly Lock _snapshotLock = new();
+
+    // 1 when the next refresh saves file times first.
+    // An int because Interlocked has no exchange for a bool.
+    private int _refreshIndexOnNextRefresh;
 
     private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
     {
@@ -70,6 +75,7 @@ public sealed class Repository
         }
 
         var folders = await git.GetFoldersAsync(folder);
+        await RefreshIndexUnlessLockedAsync(git, folders.WorkingTree);
         var snapshot = await ReadSnapshotAsync(git, folders.WorkingTree);
         return new Repository(git, folders, snapshot);
     }
@@ -99,9 +105,18 @@ public sealed class Repository
     public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Path));
 
     /// <summary>
+    /// Lets the next refresh save file times in the index before it reads.
+    /// A build or another tool can have touched many files while Branchy was in the background.
+    /// </summary>
+    public void RefreshIndexOnNextRefresh() => Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 1);
+
+    /// <summary>
     /// Reads every area again after a change made outside Branchy.
     /// </summary>
-    public Task RefreshAsync() => ReadAsync(RepositoryArea.All);
+    public Task RefreshAsync() =>
+        Interlocked.Exchange(ref _refreshIndexOnNextRefresh, 0) == 1
+            ? RunAsync(AreasChangedBy.RefreshIndex, () => RefreshIndexUnlessLockedAsync(_git, Path))
+            : ReadAsync(RepositoryArea.All);
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
@@ -195,6 +210,19 @@ public sealed class Repository
             await ReadAsync(areas);
         }
         catch (GitException)
+        {
+        }
+    }
+
+    // Saving file times only makes later reads faster.
+    // When another git keeps the index locked the reads go ahead without it.
+    private static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
+    {
+        try
+        {
+            await git.RefreshIndexAsync(path);
+        }
+        catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
         {
         }
     }

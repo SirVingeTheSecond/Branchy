@@ -29,6 +29,11 @@ public static class AreasChangedBy
 
     public const RepositoryArea Switch = RepositoryArea.All;
 
+    // Saving file times changes nothing Branchy shows.
+    // It runs as part of a refresh.
+    // A refresh reads every area.
+    public const RepositoryArea RefreshIndex = RepositoryArea.All;
+
     // Pull and push move the remote branches as well.
     public const RepositoryArea Pull = RepositoryArea.All;
     public const RepositoryArea Push = RepositoryArea.All;

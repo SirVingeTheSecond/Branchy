@@ -86,6 +86,35 @@ public sealed class RepositoryTests
     }
 
     [Fact]
+    public async Task OpenAsync_RefreshesTheIndex()
+    {
+        await OpenAsync();
+
+        _git.IndexRefreshes.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task OpenAsync_WithTheIndexLockedByAnotherGit_OpensTheRepository()
+    {
+        _git.NextIndexRefreshFailure = new GitException("fatal: Unable to create 'C:/repo/.git/index.lock': File exists.");
+
+        var repository = await OpenAsync();
+
+        repository.Path.Should().Be("repo");
+    }
+
+    [Fact]
+    public async Task GetDiffAsync_WithAStagedChange_ReadsTheStagedDiff()
+    {
+        _git.StagedDiff = "staged";
+        var repository = await OpenAsync();
+
+        var diff = await repository.GetDiffAsync(UntrackedFile with { IsStaged = true }, TestContext.Current.CancellationToken);
+
+        diff.Should().Be("staged");
+    }
+
+    [Fact]
     public async Task UnstageAsync_WithARename_UnstagesBothPaths()
     {
         var repository = await OpenAsync();
