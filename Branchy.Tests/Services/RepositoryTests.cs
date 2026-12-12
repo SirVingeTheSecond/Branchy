@@ -1,0 +1,61 @@
+using Branchy.Models;
+using Branchy.Services;
+using Branchy.Tests.Fakes;
+using FluentAssertions;
+using Xunit;
+
+namespace Branchy.Tests.Services;
+
+public sealed class RepositoryTests
+{
+    private readonly FakeGitService _git = new();
+
+    [Fact]
+    public async Task PullAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus()
+    {
+        var repository = await OpenAsync();
+        var snapshots = new List<RepositorySnapshot>();
+        repository.SnapshotChanged += () => snapshots.Add(repository.Snapshot);
+        _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
+
+        var pull = () => repository.PullAsync();
+
+        await pull.Should().ThrowAsync<GitException>();
+        snapshots.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task CommitAsync_WhileAnotherCommandRuns_WaitsForItToFinish()
+    {
+        var repository = await OpenAsync();
+        var holdPull = HoldNextCommand();
+
+        var pull = repository.PullAsync();
+        var commit = repository.CommitAsync("Adding a file");
+        var commandsWhilePullRuns = _git.Commands.ToList();
+        holdPull.SetResult();
+        await Task.WhenAll(pull, commit);
+
+        commandsWhilePullRuns.Should().Equal("pull");
+        _git.Commands.Should().Equal("pull", "commit Adding a file");
+    }
+
+    [Fact]
+    public async Task UnstageAsync_WithARename_UnstagesBothPaths()
+    {
+        var repository = await OpenAsync();
+
+        await repository.UnstageAsync(new FileChange("new.txt", FileChangeKind.Renamed, IsStaged: true, "old.txt"));
+
+        _git.Commands.Should().Equal("unstage new.txt old.txt");
+    }
+
+    private Task<Repository> OpenAsync() => Repository.OpenAsync(_git, "repo");
+
+    private TaskCompletionSource HoldNextCommand()
+    {
+        var hold = new TaskCompletionSource();
+        _git.HoldNextCommand = hold;
+        return hold;
+    }
+}

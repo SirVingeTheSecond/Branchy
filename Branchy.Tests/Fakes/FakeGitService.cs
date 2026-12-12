@@ -1,0 +1,97 @@
+using Branchy.Models;
+using Branchy.Services;
+
+namespace Branchy.Tests.Fakes;
+
+/// <summary>
+/// Returns the status and branches a test sets and records the commands it receives.
+/// A test can make the next command fail or hold it until the test releases it.
+/// It can hold the next diff in the same way.
+/// </summary>
+public sealed class FakeGitService : IGitService
+{
+    public RepositoryStatus Status { get; set; } = new(new BranchStatus("main", 0, 0), []);
+
+    public IReadOnlyList<Branch> Branches { get; set; } = [new Branch("main", "main", IsCurrent: true, IsRemote: false)];
+
+    public string Diff { get; set; } = string.Empty;
+
+    public string StagedDiff { get; set; } = string.Empty;
+
+    public List<string> Commands { get; } = [];
+
+    public Exception? NextFailure { get; set; }
+
+    public TaskCompletionSource? HoldNextCommand { get; set; }
+
+    public TaskCompletionSource<string>? HoldNextDiff { get; set; }
+
+    public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturn(folder);
+
+    public Task<RepositoryStatus> GetStatusAsync(string repositoryPath) => Task.FromResult(Status);
+
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath) => Task.FromResult(Branches);
+
+    public Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+        HeldOrCurrentDiff(cancellationToken);
+
+    public Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+        Task.FromResult(StagedDiff);
+
+    public Task PullAsync(string repositoryPath) => Record("pull");
+
+    public Task PushAsync(string repositoryPath) => Record("push");
+
+    public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
+
+    public Task StageAsync(string repositoryPath, string relativePath) => Record($"stage {relativePath}");
+
+    public Task UnstageAsync(string repositoryPath, IReadOnlyList<string> relativePaths) =>
+        Record($"unstage {string.Join(' ', relativePaths)}");
+
+    public Task StageAllAsync(string repositoryPath) => Record("stage all");
+
+    public Task UnstageAllAsync(string repositoryPath) => Record("unstage all");
+
+    public Task RestoreAsync(string repositoryPath, string relativePath) => Record($"restore {relativePath}");
+
+    public Task DeleteUntrackedAsync(string repositoryPath, string relativePath) => Record($"delete {relativePath}");
+
+    public Task CommitAsync(string repositoryPath, string message) => Record($"commit {message}");
+
+    public Task AddSafeDirectoryAsync(string repositoryPath) => Record($"trust {repositoryPath}");
+
+    private async Task Record(string command)
+    {
+        Commands.Add(command);
+        if (HoldNextCommand is { } hold)
+        {
+            HoldNextCommand = null;
+            await hold.Task;
+        }
+
+        await FailOrReturn(command);
+    }
+
+    private Task<string> FailOrReturn(string result)
+    {
+        if (NextFailure is { } failure)
+        {
+            NextFailure = null;
+            return Task.FromException<string>(failure);
+        }
+
+        return Task.FromResult(result);
+    }
+
+    private Task<string> HeldOrCurrentDiff(CancellationToken cancellationToken)
+    {
+        if (HoldNextDiff is not { } hold)
+        {
+            return Task.FromResult(Diff);
+        }
+
+        HoldNextDiff = null;
+        return hold.Task.WaitAsync(cancellationToken);
+    }
+}
