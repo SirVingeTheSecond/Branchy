@@ -26,7 +26,7 @@ public class WorkspaceViewModel : ViewModelBase
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
         fileWatcher.Changed += OnFilesChanged;
-        fileWatcher.Watch(repository.Path);
+        fileWatcher.Watch(repository.Location);
     }
 
     public Repository Repository { get; }

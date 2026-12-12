@@ -5,7 +5,7 @@ namespace Branchy.Tests.Support;
 
 /// <summary>
 /// A real git repository in a temporary folder.
-/// The folder is deleted when the test ends.
+/// The folder and every linked worktree are deleted when the test ends.
 /// It sets its own user name and email so a commit never depends on the machine's global git config.
 /// </summary>
 public class TemporaryGitRepository : IDisposable
@@ -17,6 +17,8 @@ public class TemporaryGitRepository : IDisposable
         RunGit(["config", "user.email", "test@branchy.local"]);
         RunGit(["config", "user.name", "Branchy Test"]);
     }
+
+    private readonly List<string> _linkedWorktrees = [];
 
     public string Path { get; }
 
@@ -66,11 +68,19 @@ public class TemporaryGitRepository : IDisposable
     // Directory.Delete refuses to delete a read-only file.
     public void Dispose()
     {
-        foreach (var file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (var folder in _linkedWorktrees.Append(Path))
+        {
+            DeleteFolder(folder);
+        }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
         {
             file.Attributes = FileAttributes.Normal;
         }
 
-        Directory.Delete(Path, recursive: true);
+        Directory.Delete(folder, recursive: true);
     }
 }

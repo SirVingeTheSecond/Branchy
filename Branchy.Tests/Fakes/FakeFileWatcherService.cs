@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
@@ -10,11 +11,11 @@ public class FakeFileWatcherService : IFileWatcherService
         remove { }
     }
 
-    public string? WatchedPath { get; private set; }
+    public RepositoryLocation? WatchedLocation { get; private set; }
 
-    public void Watch(string path) => WatchedPath = path;
+    public void Watch(RepositoryLocation location) => WatchedLocation = location;
 
-    public void Stop() => WatchedPath = null;
+    public void Stop() => WatchedLocation = null;
 
     public void Pause()
     {

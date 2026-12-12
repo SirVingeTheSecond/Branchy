@@ -11,14 +11,14 @@ public class Repository
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
 
-    private Repository(IGitService git, string path, RepositorySnapshot snapshot)
+    private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
         _git = git;
-        Path = path;
+        Location = location;
         Snapshot = snapshot;
     }
 
-    public string Path { get; }
+    public RepositoryLocation Location { get; }
 
     // Its handlers run for one change at a time in the order of the changes.
     public event Action? SnapshotChanged;
@@ -37,34 +37,34 @@ public class Repository
             throw new NotSupportedException($"Branchy needs git {MinimumGitVersion} or newer. The git on the PATH is {version}.");
         }
 
-        var root = await git.GetRepositoryRootAsync(folder);
-        var snapshot = await ReadSnapshotAsync(git, root);
-        return new Repository(git, root, snapshot);
+        var location = await git.GetLocationAsync(folder);
+        var snapshot = await ReadSnapshotAsync(git, location.WorkingTree);
+        return new Repository(git, location, snapshot);
     }
 
     public Task StageAsync(FileChange change) =>
-        RunAsync(AreasChangedBy.Stage, () => _git.StageAsync(Path, change.Path));
+        RunAsync(AreasChangedBy.Stage, () => _git.StageAsync(Location.WorkingTree, change.Path));
 
     public Task UnstageAsync(FileChange change) =>
-        RunAsync(AreasChangedBy.Unstage, () => _git.UnstageAsync(Path, PathsOf(change)));
+        RunAsync(AreasChangedBy.Unstage, () => _git.UnstageAsync(Location.WorkingTree, PathsOf(change)));
 
-    public Task StageAllAsync() => RunAsync(AreasChangedBy.StageAll, () => _git.StageAllAsync(Path));
+    public Task StageAllAsync() => RunAsync(AreasChangedBy.StageAll, () => _git.StageAllAsync(Location.WorkingTree));
 
-    public Task UnstageAllAsync() => RunAsync(AreasChangedBy.UnstageAll, () => _git.UnstageAllAsync(Path));
+    public Task UnstageAllAsync() => RunAsync(AreasChangedBy.UnstageAll, () => _git.UnstageAllAsync(Location.WorkingTree));
 
     public Task DiscardAsync(FileChange change) =>
         RunAsync(AreasChangedBy.Discard, () => change.Kind == FileChangeKind.Untracked
-            ? _git.DeleteUntrackedAsync(Path, change.Path)
-            : _git.RestoreAsync(Path, change.Path));
+            ? _git.DeleteUntrackedAsync(Location.WorkingTree, change.Path)
+            : _git.RestoreAsync(Location.WorkingTree, change.Path));
 
-    public Task CommitAsync(string message) => RunAsync(AreasChangedBy.Commit, () => _git.CommitAsync(Path, message));
+    public Task CommitAsync(string message) => RunAsync(AreasChangedBy.Commit, () => _git.CommitAsync(Location.WorkingTree, message));
 
     public Task SwitchAsync(string localBranchName) =>
-        RunAsync(AreasChangedBy.Switch, () => _git.SwitchAsync(Path, localBranchName));
+        RunAsync(AreasChangedBy.Switch, () => _git.SwitchAsync(Location.WorkingTree, localBranchName));
 
-    public Task PullAsync() => RunAsync(AreasChangedBy.Pull, () => _git.PullAsync(Path));
+    public Task PullAsync() => RunAsync(AreasChangedBy.Pull, () => _git.PullAsync(Location.WorkingTree));
 
-    public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Path));
+    public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Location.WorkingTree));
 
     public Task RefreshAsync() => ReadAsync(RepositoryAreas.All);
 
@@ -72,8 +72,8 @@ public class Repository
     // A slow push therefore never delays it.
     public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
         change.IsStaged
-            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
-            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
+            ? _git.GetStagedDiffAsync(Location, change.Path, cancellationToken)
+            : _git.GetUnstagedDiffAsync(Location, change.Path, cancellationToken);
 
     private async Task RunAsync(RepositoryAreas changes, Func<Task> command)
     {
@@ -124,14 +124,14 @@ public class Repository
         if (areas.HasFlag(RepositoryAreas.Status))
         {
             reads.Add(_statusRead.RunAsync(
-                token => _git.GetStatusAsync(Path, token),
+                token => _git.GetStatusAsync(Location.WorkingTree, token),
                 status => UpdateSnapshot(snapshot => snapshot with { Status = status })));
         }
 
         if (areas.HasFlag(RepositoryAreas.Branches))
         {
             reads.Add(_branchesRead.RunAsync(
-                token => _git.GetBranchesAsync(Path, token),
+                token => _git.GetBranchesAsync(Location.WorkingTree, token),
                 branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })));
         }
 

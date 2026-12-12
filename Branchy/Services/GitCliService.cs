@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
@@ -19,7 +18,6 @@ public partial class GitCliService : IGitService
         [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
 
     private readonly GitRunner _runner = new();
-    private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
     // Git runs in the temporary folder because the version does not depend on a repository.
     public async Task<Version> GetVersionAsync()
@@ -31,10 +29,17 @@ public partial class GitCliService : IGitService
             : throw new FormatException($"Unexpected output of git --version: {output}");
     }
 
-    public async Task<string> GetRepositoryRootAsync(string folder)
+    // Git prints one path per line in the order of the options.
+    public async Task<RepositoryLocation> GetLocationAsync(string folder)
     {
-        var output = await ReadOutputAsync(folder, ["rev-parse", "--show-toplevel"], CancellationToken.None);
-        return Path.GetFullPath(output.Trim());
+        var output = await ReadOutputAsync(
+            folder,
+            ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"],
+            CancellationToken.None);
+        var paths = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Path.GetFullPath)
+            .ToList();
+        return new RepositoryLocation(paths[0], paths[1], paths[2], await IsPartialCloneAsync(paths[0]));
     }
 
     // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
@@ -60,13 +65,13 @@ public partial class GitCliService : IGitService
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
-    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
-        ReadDiffAsync(workingTree, ["diff-files", "-p", "--", relativePath], cancellationToken);
+    public Task<string> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+        ReadDiffAsync(location, ["diff-files", "-p", "--", relativePath], cancellationToken);
 
-    public async Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken)
+    public async Task<string> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
     {
-        var headTree = await ReadHeadTreeAsync(workingTree, cancellationToken);
-        return await ReadDiffAsync(workingTree, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
+        var headTree = await ReadHeadTreeAsync(location.WorkingTree, cancellationToken);
+        return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
     }
 
     // A promisor remote makes the repository a partial clone.
@@ -120,11 +125,9 @@ public partial class GitCliService : IGitService
         WriteAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
 
     // A diff in a partial clone may download the file and gets no timeout.
-    // Whether the repository is one is asked once per repository.
-    private async Task<string> ReadDiffAsync(string workingTree, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    private async Task<string> ReadDiffAsync(RepositoryLocation location, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
-        var isPartialClone = await _partialClones.GetOrAdd(workingTree, IsPartialCloneAsync);
-        var command = new GitCommand(workingTree, arguments) { Timeout = isPartialClone ? null : GitRunner.ReadTimeout };
+        var command = new GitCommand(location.WorkingTree, arguments) { Timeout = location.IsPartialClone ? null : GitRunner.ReadTimeout };
         return (await _runner.RunAsync(command, cancellationToken)).StandardOutput;
     }
 

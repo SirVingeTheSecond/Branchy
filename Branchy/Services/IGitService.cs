@@ -8,15 +8,15 @@ public interface IGitService
 {
     Task<Version> GetVersionAsync();
 
-    Task<string> GetRepositoryRootAsync(string folder);
+    Task<RepositoryLocation> GetLocationAsync(string folder);
 
     Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken);
 
-    Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken);
+    Task<string> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
-    Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken);
+    Task<string> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task PullAsync(string workingTree);
 

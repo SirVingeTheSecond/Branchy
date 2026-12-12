@@ -159,7 +159,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
         Workspace = new WorkspaceViewModel(repository, _fileWatcher, ErrorBanner);
-        PathInput = repository.Path;
-        _settings.SetLastRepositoryPath(repository.Path);
+        PathInput = repository.Location.WorkingTree;
+        _settings.SetLastRepositoryPath(repository.Location.WorkingTree);
     }
 }

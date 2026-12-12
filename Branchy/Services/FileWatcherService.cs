@@ -1,3 +1,5 @@
+using Branchy.Models;
+
 namespace Branchy.Services;
 
 // Raises Changed on the synchronization context that created the service.
@@ -5,50 +7,56 @@ public class FileWatcherService : IFileWatcherService
 {
     public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
 
-    // Inside .git only these change when a commit, checkout, fetch or stage happens in a terminal.
-    // Objects, logs and lock files change with them and add nothing.
-    private static readonly string[] WatchedGitEntries = ["HEAD", "index", "packed-refs", "refs"];
-    private const string GitFolder = ".git";
+    // A git command keeps index.lock for seconds at most.
+    // An index.lock older than this was left behind by a git that crashed.
+    private static readonly TimeSpan MaxIndexLockWait = TimeSpan.FromSeconds(10);
+
+    // Inside a git folder only these change when a commit, checkout, fetch or stage happens in a terminal.
+    // A repository keeps its refs either in "refs" and "packed-refs" or in "reftable".
+    private static readonly string[] WatchedGitEntries = ["HEAD", "index", "packed-refs", "refs", "reftable"];
+    private const string GitEntry = ".git";
     private const string LockFileExtension = ".lock";
+    private const string IndexLockFile = "index.lock";
 
     private readonly Lock _lock = new();
     private readonly SynchronizationContext? _creatorContext = SynchronizationContext.Current;
+    private readonly List<FileSystemWatcher> _watchers = [];
 
-    private FileSystemWatcher? _watcher;
+    private string? _indexLockPath;
+    private DateTime? _indexLockSeenAt;
     private Timer? _debounceTimer;
     private bool _isDisposed;
-    private bool _paused;
+    private bool _isPaused;
 
     public event Action? Changed;
 
     // The FileSystemWatcher constructor throws an ArgumentException that names a missing folder.
-    public void Watch(string path)
+    public void Watch(RepositoryLocation location)
     {
-        if (!Directory.Exists(path))
-        {
-            throw new ArgumentException($"The folder to watch does not exist: {path}", nameof(path));
-        }
-
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             StopWatching();
 
+            _indexLockPath = Path.Combine(location.GitFolder, IndexLockFile);
             _debounceTimer = new Timer(_ => OnQuiet());
-            _watcher = new FileSystemWatcher(path)
+            try
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                IncludeSubdirectories = true
-            };
-            _watcher.Changed += OnFileSystemEvent;
-            _watcher.Created += OnFileSystemEvent;
-            _watcher.Deleted += OnFileSystemEvent;
-            _watcher.Renamed += OnFileSystemEvent;
-
-            // The watcher loses events when its buffer overflows.
-            // A refresh then reads whatever changed.
-            _watcher.Error += (_, _) => RestartDebounce();
-            _watcher.EnableRaisingEvents = true;
+                // In most repositories the git folder is inside the working tree.
+                // The working tree watcher therefore skips it and the git folder watchers filter it.
+                _watchers.Add(CreateWatcher(location.WorkingTree, relativePath => FirstEntryOf(relativePath) != GitEntry));
+                _watchers.Add(CreateWatcher(location.GitFolder, IsWatchedGitEntry));
+                if (location.GitFolder != location.CommonGitFolder)
+                {
+                    _watchers.Add(CreateWatcher(location.CommonGitFolder, IsWatchedGitEntry));
+                }
+            }
+            catch
+            {
+                // A watcher already created would keep running for a repository that is not open.
+                StopWatching();
+                throw;
+            }
         }
     }
 
@@ -64,7 +72,7 @@ public class FileWatcherService : IFileWatcherService
     {
         lock (_lock)
         {
-            _paused = true;
+            _isPaused = true;
         }
     }
 
@@ -72,7 +80,7 @@ public class FileWatcherService : IFileWatcherService
     {
         lock (_lock)
         {
-            _paused = false;
+            _isPaused = false;
         }
     }
 
@@ -85,13 +93,30 @@ public class FileWatcherService : IFileWatcherService
         }
     }
 
-    private void OnFileSystemEvent(object sender, FileSystemEventArgs args)
+    private FileSystemWatcher CreateWatcher(string folder, Func<string, bool> isRelevant)
     {
-        var watchedFolder = ((FileSystemWatcher)sender).Path;
-        if (!IsIgnored(Path.GetRelativePath(watchedFolder, args.FullPath)))
+        var watcher = new FileSystemWatcher(folder)
         {
-            RestartDebounce();
-        }
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            IncludeSubdirectories = true
+        };
+        FileSystemEventHandler onEvent = (_, args) =>
+        {
+            if (isRelevant(Path.GetRelativePath(folder, args.FullPath)))
+            {
+                RestartDebounce();
+            }
+        };
+        watcher.Changed += onEvent;
+        watcher.Created += onEvent;
+        watcher.Deleted += onEvent;
+        watcher.Renamed += (sender, args) => onEvent(sender, args);
+
+        // The watcher loses events when its buffer overflows.
+        // A refresh then reads whatever changed.
+        watcher.Error += (_, _) => RestartDebounce();
+        watcher.EnableRaisingEvents = true;
+        return watcher;
     }
 
     // FileSystemWatcher raises its events on thread pool threads.
@@ -99,31 +124,25 @@ public class FileWatcherService : IFileWatcherService
     {
         lock (_lock)
         {
-            if (!_paused)
+            if (!_isPaused)
             {
                 _debounceTimer?.Change(DebounceDelay, Timeout.InfiniteTimeSpan);
             }
         }
     }
 
-    // A change seen before the pause is still reported.
-    // It waits until the pause ends.
+    // A change seen before a pause waits until the pause ends.
     private void OnQuiet()
     {
         lock (_lock)
         {
-            if (_paused)
+            if (_isPaused || IsIndexLockedByAnotherGit())
             {
                 _debounceTimer?.Change(DebounceDelay, Timeout.InfiniteTimeSpan);
                 return;
             }
         }
 
-        RaiseChanged();
-    }
-
-    private void RaiseChanged()
-    {
         if (_creatorContext is null)
         {
             Changed?.Invoke();
@@ -134,25 +153,39 @@ public class FileWatcherService : IFileWatcherService
         }
     }
 
-    private void StopWatching()
+    // Another git creates index.lock while it writes and a refresh in that moment would read half of its work.
+    // An index.lock older than MaxIndexLockWait stops delaying the refresh because git status reads without it.
+    private bool IsIndexLockedByAnotherGit()
     {
-        _watcher?.Dispose();
-        _watcher = null;
-        _debounceTimer?.Dispose();
-        _debounceTimer = null;
-        _paused = false;
-    }
-
-    private static bool IsIgnored(string relativePath)
-    {
-        var parts = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (parts[0] != GitFolder)
+        if (_indexLockPath is null || !File.Exists(_indexLockPath))
         {
+            _indexLockSeenAt = null;
             return false;
         }
 
-        return parts.Length == 1
-            || !WatchedGitEntries.Contains(parts[1])
-            || relativePath.EndsWith(LockFileExtension, StringComparison.Ordinal);
+        _indexLockSeenAt ??= DateTime.UtcNow;
+        return DateTime.UtcNow - _indexLockSeenAt < MaxIndexLockWait;
     }
+
+    private void StopWatching()
+    {
+        foreach (var watcher in _watchers)
+        {
+            watcher.Dispose();
+        }
+
+        _watchers.Clear();
+        _debounceTimer?.Dispose();
+        _debounceTimer = null;
+        _indexLockPath = null;
+        _indexLockSeenAt = null;
+        _isPaused = false;
+    }
+
+    private static bool IsWatchedGitEntry(string relativePath) =>
+        WatchedGitEntries.Contains(FirstEntryOf(relativePath))
+        && !relativePath.EndsWith(LockFileExtension, StringComparison.Ordinal);
+
+    private static string FirstEntryOf(string relativePath) =>
+        relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
 }

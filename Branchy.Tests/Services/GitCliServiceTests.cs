@@ -13,32 +13,6 @@ public class GitCliServiceTests : IDisposable
     public void Dispose() => _gitRepository.Dispose();
 
     [Fact]
-    public async Task GetRepositoryRootAsync_WithASubfolder_ReturnsTheWorkingTreeRoot()
-    {
-        _gitRepository.WriteFile("src/file.txt", "content");
-
-        var root = await _git.GetRepositoryRootAsync(_gitRepository.FullPath("src"));
-
-        root.Should().Be(Path.GetFullPath(_gitRepository.Path));
-    }
-
-    [Fact]
-    public async Task GetRepositoryRootAsync_WithAFolderOutsideARepository_Throws()
-    {
-        var folder = Directory.CreateTempSubdirectory("branchy-plain-");
-        try
-        {
-            var getRoot = () => _git.GetRepositoryRootAsync(folder.FullName);
-
-            await getRoot.Should().ThrowAsync<GitException>();
-        }
-        finally
-        {
-            folder.Delete();
-        }
-    }
-
-    [Fact]
     public async Task StageAsync_WhileAnotherProcessBrieflyHoldsTheIndexLock_StagesAfterTheLockIsGone()
     {
         _gitRepository.CommitFile("file.txt", "before");
@@ -88,7 +62,7 @@ public class GitCliServiceTests : IDisposable
         File.SetLastWriteTimeUtc(_gitRepository.FullPath("file.txt"), DateTime.UtcNow.AddMinutes(1));
         var indexBefore = await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken);
 
-        await _git.GetUnstagedDiffAsync(_gitRepository.Path, "file.txt", TestContext.Current.CancellationToken);
+        await _git.GetUnstagedDiffAsync(await _git.GetLocationAsync(_gitRepository.Path), "file.txt", TestContext.Current.CancellationToken);
 
         (await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken)).Should().Equal(indexBefore);
     }

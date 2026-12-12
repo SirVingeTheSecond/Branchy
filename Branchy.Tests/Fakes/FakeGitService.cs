@@ -33,7 +33,11 @@ public class FakeGitService : IGitService
 
     public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
 
-    public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturnAsync(folder);
+    public async Task<RepositoryLocation> GetLocationAsync(string folder)
+    {
+        var gitFolder = Path.Combine(folder, ".git");
+        return new RepositoryLocation(await FailOrReturnAsync(folder), gitFolder, gitFolder, IsPartialClone: false);
+    }
 
     public Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken)
     {
@@ -49,10 +53,10 @@ public class FakeGitService : IGitService
     public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
 
-    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+    public Task<string> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         HeldOrCurrentDiffAsync(cancellationToken);
 
-    public Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+    public Task<string> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         Task.FromResult(string.Empty);
 
     public Task PullAsync(string workingTree) => RecordAsync("pull");

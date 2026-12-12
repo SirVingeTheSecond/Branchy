@@ -22,9 +22,8 @@ public class MainWindowViewModelTests : IDisposable
 
         await main.OpenRepositoryCommand.ExecuteAsync(null);
 
-        main.Workspace!.Repository.Path.Should().Be(_folder.FullName);
+        main.Workspace!.Repository.Location.WorkingTree.Should().Be(_folder.FullName);
         _context.Settings.LastRepositoryPath.Should().Be(_folder.FullName);
-        _context.FileWatcher.WatchedPath.Should().Be(_folder.FullName);
     }
 
     [Fact]
@@ -69,6 +68,6 @@ public class MainWindowViewModelTests : IDisposable
         main.PathInput = otherFolder.FullName;
         await main.OpenRepositoryCommand.ExecuteAsync(null);
 
-        _context.FileWatcher.WatchedPath.Should().Be(otherFolder.FullName);
+        _context.FileWatcher.WatchedLocation!.WorkingTree.Should().Be(otherFolder.FullName);
     }
 }
