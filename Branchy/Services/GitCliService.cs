@@ -22,7 +22,7 @@ public sealed class GitCliService : IGitService
 
     private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    private static readonly Dictionary<string, string> Environment = new()
+    private static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
     {
         // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
         // A credential manager with its own window still works.
@@ -32,7 +32,13 @@ public sealed class GitCliService : IGitService
         ["GIT_EDITOR"] = "true",
 
         // Paths are file names, never patterns such as "*.cs".
-        ["GIT_LITERAL_PATHSPECS"] = "1"
+        ["GIT_LITERAL_PATHSPECS"] = "1",
+
+        // Branchy recognizes some failures by git's English text.
+        // A translated git would hide them.
+        // "C.UTF-8" turns translation off and keeps paths and messages in UTF-8.
+        ["LC_ALL"] = "C.UTF-8",
+        ["LANGUAGE"] = "en"
     };
 
     public async Task<string> GetRepositoryRootAsync(string folder)
