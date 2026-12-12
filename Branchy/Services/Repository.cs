@@ -4,11 +4,9 @@ namespace Branchy.Services;
 
 /// <summary>
 /// One open repository.
-/// Every git command that writes waits until the previous one has finished.
-/// Saving file times in the index counts as a write.
-/// Two git processes of Branchy therefore never write the index at the same time.
-/// Reads such as a diff or a refresh do not wait.
-/// After each write it reads the areas the write changed before the next write starts.
+/// Two git processes of Branchy never write the index or the remote branches at the same time.
+/// After each write the areas it changed are read again before its locks are released.
+/// Reads such as a diff never wait for a write.
 /// Each area keeps only its newest read.
 /// </summary>
 public sealed class Repository
@@ -23,13 +21,17 @@ public sealed class Repository
     public static readonly Version MinimumGitVersion = new(2, 41);
 
     private readonly IGitService _git;
-    private readonly SemaphoreSlim _commandLock = new(1, 1);
+    private readonly SemaphoreSlim _remoteLock = new(1, 1);
+    private readonly SemaphoreSlim _indexLock = new(1, 1);
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
     private readonly Lock _snapshotLock = new();
+    private readonly Lock _busyLock = new();
 
     // The window sets it and the next refresh clears it, both on the UI thread.
     private bool _refreshIndexOnNextRefresh;
+
+    private int _runningOperations;
 
     private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
     {
@@ -55,7 +57,7 @@ public sealed class Repository
     public RepositorySnapshot Snapshot { get; private set; }
 
     /// <summary>
-    /// Whether a git command that writes runs.
+    /// Whether at least one git command that writes runs.
     /// </summary>
     public bool IsBusy { get; private set; }
 
@@ -80,21 +82,29 @@ public sealed class Repository
     }
 
     /// <summary>
-    /// Runs the operation after the previous write has finished, then reads the areas it changed.
+    /// Runs the operation once the commands holding its locks have finished, then reads the areas it changed.
     /// A failed operation still reads them before its failure is thrown.
     /// </summary>
     public async Task RunAsync(GitOperation operation)
     {
-        await _commandLock.WaitAsync();
-        SetBusy(true);
+        var locks = LocksOf(operation);
+        foreach (var semaphore in locks)
+        {
+            await semaphore.WaitAsync();
+        }
+
+        ChangeRunningOperations(1);
         try
         {
             await RunThenPublishAsync(operation);
         }
         finally
         {
-            SetBusy(false);
-            _commandLock.Release();
+            ChangeRunningOperations(-1);
+            foreach (var semaphore in locks)
+            {
+                semaphore.Release();
+            }
         }
     }
 
@@ -138,10 +148,39 @@ public sealed class Repository
         await ReadAsync(operation.Changes);
     }
 
-    private void SetBusy(bool isBusy)
+    // The remote lock is always taken before the index lock.
+    // Two operations therefore never each hold the lock the other waits for.
+    private List<SemaphoreSlim> LocksOf(GitOperation operation)
     {
-        IsBusy = isBusy;
-        IsBusyChanged?.Invoke();
+        var locks = new List<SemaphoreSlim>();
+        if (operation.Locks.HasFlag(RepositoryLocks.Remote))
+        {
+            locks.Add(_remoteLock);
+        }
+
+        if (operation.Locks.HasFlag(RepositoryLocks.Index))
+        {
+            locks.Add(_indexLock);
+        }
+
+        return locks;
+    }
+
+    // A push and an index write can start and finish on different threads at the same moment.
+    // The lock makes each change of the count and its event happen one at a time.
+    // A handler therefore never sees the events out of order.
+    private void ChangeRunningOperations(int change)
+    {
+        lock (_busyLock)
+        {
+            _runningOperations += change;
+            var isBusy = _runningOperations > 0;
+            if (isBusy != IsBusy)
+            {
+                IsBusy = isBusy;
+                IsBusyChanged?.Invoke();
+            }
+        }
     }
 
     // The areas are read at the same time.

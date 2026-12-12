@@ -10,6 +10,14 @@ public sealed class RepositoryTests
 {
     private static readonly FileChange UntrackedFile = new("file.txt", FileChangeKind.Untracked, IsStaged: false);
 
+    private static readonly Dictionary<string, GitOperation> Operations = new()
+    {
+        ["pull"] = GitOperation.Pull,
+        ["push"] = GitOperation.Push,
+        ["commit"] = GitOperation.Commit("Adding a file"),
+        ["stage"] = GitOperation.Stage(UntrackedFile)
+    };
+
     private readonly FakeGitService _git = new();
 
     [Fact]
@@ -26,20 +34,43 @@ public sealed class RepositoryTests
         repository.Snapshot.Status.Should().Be(conflictedStatus);
     }
 
-    [Fact]
-    public async Task RunAsync_WhileAnotherCommandRuns_WaitsForItToFinish()
+    // A push leaves the index alone and therefore lets a stage run beside it.
+    public static TheoryData<string, string, bool> RunningAndNextOperations => new()
+    {
+        { "pull", "commit", true },
+        { "push", "pull", true },
+        { "push", "stage", false }
+    };
+
+    [Theory]
+    [MemberData(nameof(RunningAndNextOperations))]
+    public async Task RunAsync_WhileAnotherOperationRuns_WaitsOnlyWhenTheyShareALock(string running, string next, bool waits)
     {
         var repository = await OpenAsync();
-        var holdPull = HoldNextCommand();
+        var holdFirst = HoldNextCommand();
 
-        var pull = repository.RunAsync(GitOperation.Pull);
-        var commit = repository.RunAsync(GitOperation.Commit("Adding a file"));
-        var commandsWhilePullRuns = _git.Commands.ToList();
-        holdPull.SetResult();
-        await Task.WhenAll(pull, commit);
+        var first = repository.RunAsync(Operations[running]);
+        var second = repository.RunAsync(Operations[next]);
+        var startedBeside = _git.Commands.Count == 2;
+        holdFirst.SetResult();
+        await Task.WhenAll(first, second);
 
-        commandsWhilePullRuns.Should().Equal("pull");
-        _git.Commands.Should().Equal("pull", "commit Adding a file");
+        startedBeside.Should().Be(!waits);
+    }
+
+    [Fact]
+    public async Task IsBusy_AfterAStageFinishesWhileAPushRuns_StaysTrue()
+    {
+        var repository = await OpenAsync();
+        var holdPush = HoldNextCommand();
+        var push = repository.RunAsync(GitOperation.Push);
+
+        await repository.RunAsync(GitOperation.Stage(UntrackedFile));
+        var isBusyWhilePushRuns = repository.IsBusy;
+        holdPush.SetResult();
+        await push;
+
+        isBusyWhilePushRuns.Should().BeTrue();
     }
 
     [Fact]
