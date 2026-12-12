@@ -7,6 +7,7 @@
         <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
         <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
         <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+        <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
         <!-- xUnit recommends keeping these two until every IDE in use runs tests through Microsoft Testing Platform.
              See https://xunit.net/docs/getting-started/v3/microsoft-testing-platform. -->

@@ -1,0 +1,29 @@
+using Branchy.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Branchy.ViewModels;
+
+public sealed partial class CommitViewModel : ViewModelBase
+{
+    public CommitViewModel(Repository repository, ErrorBannerViewModel errorBanner)
+        : base(errorBanner)
+    {
+        CommitCommand = CreateCommand(
+            async () =>
+            {
+                await repository.CommitAsync(Message);
+                Message = string.Empty;
+            },
+            () => !string.IsNullOrWhiteSpace(Message));
+
+        // The generated setter notifies CommitCommand and therefore runs after the command exists.
+        Message = string.Empty;
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CommitCommand))]
+    public partial string Message { get; set; }
+
+    public IAsyncRelayCommand CommitCommand { get; }
+}
