@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
@@ -6,11 +7,11 @@ public sealed class FakeFileWatcherService : IFileWatcherService
 {
     public event Action? Changed;
 
-    public string? WatchedPath { get; private set; }
+    public RepositoryFolders? WatchedFolders { get; private set; }
 
-    public void Watch(string path) => WatchedPath = path;
+    public void Watch(RepositoryFolders folders) => WatchedFolders = folders;
 
-    public void Stop() => WatchedPath = null;
+    public void Stop() => WatchedFolders = null;
 
     public bool IsPaused { get; private set; }
 

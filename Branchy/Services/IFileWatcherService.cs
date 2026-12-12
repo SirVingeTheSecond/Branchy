@@ -1,3 +1,5 @@
+using Branchy.Models;
+
 namespace Branchy.Services;
 
 public interface IFileWatcherService : IDisposable
@@ -7,7 +9,7 @@ public interface IFileWatcherService : IDisposable
     /// </summary>
     event Action? Changed;
 
-    void Watch(string path);
+    void Watch(RepositoryFolders folders);
 
     void Stop();
 

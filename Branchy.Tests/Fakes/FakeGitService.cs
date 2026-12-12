@@ -36,7 +36,11 @@ public sealed class FakeGitService : IGitService
 
     public Task<Version> GetVersionAsync() => Task.FromResult(Version);
 
-    public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturn(folder);
+    public async Task<RepositoryFolders> GetFoldersAsync(string folder)
+    {
+        var gitFolder = Path.Combine(folder, ".git");
+        return new RepositoryFolders(await FailOrReturn(folder), gitFolder, gitFolder);
+    }
 
     public Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken)
     {

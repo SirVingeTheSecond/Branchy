@@ -27,17 +27,19 @@ public sealed class Repository
     private readonly LatestRead _branchesRead = new();
     private readonly Lock _snapshotLock = new();
 
-    private Repository(IGitService git, string path, RepositorySnapshot snapshot)
+    private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
     {
         _git = git;
-        Path = path;
+        Folders = folders;
         Snapshot = snapshot;
     }
+
+    public RepositoryFolders Folders { get; }
 
     /// <summary>
     /// The root folder of the working tree.
     /// </summary>
-    public string Path { get; }
+    public string Path => Folders.WorkingTree;
 
     public event Action? SnapshotChanged;
 
@@ -67,9 +69,9 @@ public sealed class Repository
             throw new NotSupportedException($"Branchy needs git {MinimumGitVersion} or newer. The git on the PATH is {version}.");
         }
 
-        var root = await git.GetRepositoryRootAsync(folder);
-        var snapshot = await ReadSnapshotAsync(git, root);
-        return new Repository(git, root, snapshot);
+        var folders = await git.GetFoldersAsync(folder);
+        var snapshot = await ReadSnapshotAsync(git, folders.WorkingTree);
+        return new Repository(git, folders, snapshot);
     }
 
     public Task StageAsync(FileChange change) =>

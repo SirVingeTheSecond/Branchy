@@ -36,10 +36,17 @@ public sealed partial class GitCliService : IGitService
             : throw new FormatException($"Unexpected output of git --version: {output}");
     }
 
-    public async Task<string> GetRepositoryRootAsync(string folder)
+    // Git prints one path per line in the order of the options.
+    public async Task<RepositoryFolders> GetFoldersAsync(string folder)
     {
-        var output = await ReadAsync(folder, ["rev-parse", "--show-toplevel"], CancellationToken.None);
-        return Path.GetFullPath(output.Trim());
+        var output = await ReadAsync(
+            folder,
+            ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"],
+            CancellationToken.None);
+        var paths = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(Path.GetFullPath)
+            .ToList();
+        return new RepositoryFolders(paths[0], paths[1], paths[2]);
     }
 
     // Branchy reads the status after every change and whenever a file changes.

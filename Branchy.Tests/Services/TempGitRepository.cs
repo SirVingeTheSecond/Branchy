@@ -5,7 +5,7 @@ namespace Branchy.Tests.Services;
 
 /// <summary>
 /// A real git repository in a temporary folder.
-/// The folder is deleted when the test ends.
+/// The folder and every linked worktree are deleted when the test ends.
 /// It sets its own user name and email so a commit never depends on the machine's global git config.
 /// </summary>
 public sealed class TempGitRepository : IDisposable
@@ -17,6 +17,8 @@ public sealed class TempGitRepository : IDisposable
         RunGit(["config", "user.email", "test@branchy.local"]);
         RunGit(["config", "user.name", "Branchy Test"]);
     }
+
+    private readonly List<string> _linkedWorktrees = [];
 
     public string Path { get; }
 
@@ -34,6 +36,17 @@ public sealed class TempGitRepository : IDisposable
         WriteFile(relativePath, content);
         RunGit(["add", "--", relativePath]);
         RunGit(["commit", "-m", $"Adding {relativePath}"]);
+    }
+
+    /// <summary>
+    /// Adds a linked worktree on a new branch in another temporary folder and returns that folder.
+    /// </summary>
+    public string AddLinkedWorktree()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"branchy-linked-{Guid.NewGuid():N}");
+        RunGit(["worktree", "add", "-b", System.IO.Path.GetFileName(folder), folder]);
+        _linkedWorktrees.Add(folder);
+        return folder;
     }
 
     public string RunGit(IReadOnlyList<string> arguments)
@@ -66,11 +79,19 @@ public sealed class TempGitRepository : IDisposable
     // Directory.Delete refuses to delete a read-only file.
     public void Dispose()
     {
-        foreach (var file in new DirectoryInfo(Path).EnumerateFiles("*", SearchOption.AllDirectories))
+        foreach (var folder in _linkedWorktrees.Append(Path))
+        {
+            DeleteFolder(folder);
+        }
+    }
+
+    private static void DeleteFolder(string folder)
+    {
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
         {
             file.Attributes = FileAttributes.Normal;
         }
 
-        Directory.Delete(Path, recursive: true);
+        Directory.Delete(folder, recursive: true);
     }
 }

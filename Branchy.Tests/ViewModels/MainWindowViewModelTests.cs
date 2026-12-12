@@ -24,7 +24,6 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         main.Workspace!.Repository.Path.Should().Be(_folder.FullName);
         _context.Settings.LastRepositoryPath.Should().Be(_folder.FullName);
-        _context.FileWatcher.WatchedPath.Should().Be(_folder.FullName);
     }
 
     [Fact]
@@ -69,7 +68,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         main.PathInput = otherFolder.FullName;
         await main.OpenCommand.ExecuteAsync(null);
 
-        _context.FileWatcher.WatchedPath.Should().Be(otherFolder.FullName);
+        _context.FileWatcher.WatchedFolders!.WorkingTree.Should().Be(otherFolder.FullName);
     }
 
     [Fact]

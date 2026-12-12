@@ -14,9 +14,9 @@ public interface IGitService
     Task<Version> GetVersionAsync();
 
     /// <summary>
-    /// Returns the root folder of the working tree that contains the folder.
+    /// Returns the folders of the repository that contains the folder.
     /// </summary>
-    Task<string> GetRepositoryRootAsync(string folder);
+    Task<RepositoryFolders> GetFoldersAsync(string folder);
 
     Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken);
 

@@ -9,6 +9,7 @@ public sealed class FileWatcherServiceTests : IDisposable
     private static readonly TimeSpan QuietTime = FileWatcherService.DebounceDelay * 3;
 
     private readonly TempGitRepository _repository = new();
+    private readonly GitCliService _git = new();
     private readonly FileWatcherService _watcher = new();
     private int _changes;
 
@@ -16,7 +17,6 @@ public sealed class FileWatcherServiceTests : IDisposable
     {
         _repository.CommitFile("file.txt", "before");
         _watcher.Changed += () => Interlocked.Increment(ref _changes);
-        _watcher.Watch(_repository.Path);
     }
 
     // Branchy resumes the watcher after its own command and the read after it.
@@ -24,6 +24,7 @@ public sealed class FileWatcherServiceTests : IDisposable
     [Fact]
     public async Task Resume_AfterAGitCommandDuringThePause_IgnoresTheCommandsChanges()
     {
+        await WatchAsync(_repository.Path);
         _repository.WriteFile("file.txt", "after");
         await ChangesAfterQuietAsync();
         _watcher.Pause();
@@ -38,6 +39,7 @@ public sealed class FileWatcherServiceTests : IDisposable
     [Fact]
     public async Task Resume_AfterAChangeSeenBeforeThePause_RaisesChanged()
     {
+        await WatchAsync(_repository.Path);
         _repository.WriteFile("file.txt", "after");
 
         // The watcher sees the change within the debounce delay but has not reported it yet.
@@ -51,11 +53,42 @@ public sealed class FileWatcherServiceTests : IDisposable
         (await ChangesAfterQuietAsync()).Should().Be(1);
     }
 
+    [Fact]
+    public async Task Watch_WithTheIndexLockOfAnotherGit_WaitsUntilTheLockIsGone()
+    {
+        await WatchAsync(_repository.Path);
+        var indexLock = _repository.FullPath(".git/index.lock");
+        await File.WriteAllTextAsync(indexLock, string.Empty, TestContext.Current.CancellationToken);
+        _repository.WriteFile("file.txt", "after");
+        var changesWhileLocked = await ChangesAfterQuietAsync();
+
+        File.Delete(indexLock);
+
+        changesWhileLocked.Should().Be(0);
+        (await ChangesAfterQuietAsync()).Should().Be(1);
+    }
+
+    // A linked worktree keeps its index in the main repository's git folder.
+    // Staging a file there changes nothing inside the linked working tree.
+    [Fact]
+    public async Task Watch_InALinkedWorktree_RaisesChangedWhenAFileIsStaged()
+    {
+        var linked = _repository.AddLinkedWorktree();
+        await File.WriteAllTextAsync(Path.Combine(linked, "file.txt"), "after", TestContext.Current.CancellationToken);
+        await WatchAsync(linked);
+
+        _repository.RunGit(["-C", linked, "add", "file.txt"]);
+
+        (await ChangesAfterQuietAsync()).Should().Be(1);
+    }
+
     public void Dispose()
     {
         _watcher.Dispose();
         _repository.Dispose();
     }
+
+    private async Task WatchAsync(string folder) => _watcher.Watch(await _git.GetFoldersAsync(folder));
 
     private async Task<int> ChangesAfterQuietAsync()
     {

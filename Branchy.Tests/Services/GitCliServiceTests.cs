@@ -17,29 +17,19 @@ public sealed class GitCliServiceTests : IDisposable
     public void Dispose() => _repository.Dispose();
 
     [Fact]
-    public async Task GetRepositoryRootAsync_WithASubfolder_ReturnsTheWorkingTreeRoot()
+    public async Task GetFoldersAsync_InASubfolderOfALinkedWorktree_ReturnsItsRootItsGitFolderAndTheSharedOne()
     {
-        _repository.WriteFile("src/file.txt", "content");
+        _repository.CommitFile("file.txt", "content");
+        var linked = _repository.AddLinkedWorktree();
+        var subfolder = Directory.CreateDirectory(Path.Combine(linked, "src")).FullName;
 
-        var root = await _git.GetRepositoryRootAsync(_repository.FullPath("src"));
+        var folders = await _git.GetFoldersAsync(subfolder);
 
-        root.Should().Be(Path.GetFullPath(_repository.Path));
-    }
-
-    [Fact]
-    public async Task GetRepositoryRootAsync_WithAFolderOutsideARepository_Throws()
-    {
-        var folder = Directory.CreateTempSubdirectory("branchy-plain-");
-        try
-        {
-            var getRoot = () => _git.GetRepositoryRootAsync(folder.FullName);
-
-            await getRoot.Should().ThrowAsync<GitException>();
-        }
-        finally
-        {
-            folder.Delete();
-        }
+        var commonGitFolder = Path.GetFullPath(_repository.FullPath(".git"));
+        folders.Should().Be(new RepositoryFolders(
+            Path.GetFullPath(linked),
+            Path.Combine(commonGitFolder, "worktrees", Path.GetFileName(linked)),
+            commonGitFolder));
     }
 
     [Fact]

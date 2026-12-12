@@ -7,7 +7,7 @@ namespace Branchy.ViewModels;
 /// <summary>
 /// The panels of one open repository.
 /// It exists only while the repository is open.
-/// It watches the repository's folder while it exists.
+/// It watches the repository's folders while it exists.
 /// </summary>
 public sealed class WorkspaceViewModel : ViewModelBase
 {
@@ -31,7 +31,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
         fileWatcher.Changed += OnFolderChanged;
-        fileWatcher.Watch(repository.Path);
+        fileWatcher.Watch(repository.Folders);
     }
 
     public Repository Repository { get; }
