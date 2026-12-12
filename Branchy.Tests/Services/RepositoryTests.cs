@@ -8,6 +8,8 @@ namespace Branchy.Tests.Services;
 
 public sealed class RepositoryTests
 {
+    private static readonly FileChange UntrackedFile = new("file.txt", FileChangeKind.Untracked, IsStaged: false);
+
     private readonly FakeGitService _git = new();
 
     [Fact]

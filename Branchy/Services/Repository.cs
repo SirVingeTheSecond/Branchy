@@ -6,7 +6,7 @@ namespace Branchy.Services;
 /// One open repository.
 /// Every git command for it waits until the previous one has finished.
 /// Two git processes therefore never write the index at the same time.
-/// After each command it reads a new snapshot before the next command starts.
+/// After each command it reads the areas the command changed before the next command starts.
 /// </summary>
 public sealed class Repository
 {
@@ -64,31 +64,34 @@ public sealed class Repository
         return new Repository(git, root, snapshot);
     }
 
-    public Task StageAsync(FileChange change) => RunAsync(() => _git.StageAsync(Path, change.Path));
+    public Task StageAsync(FileChange change) =>
+        RunAsync(AreasChangedBy.Stage, () => _git.StageAsync(Path, change.Path));
 
-    public Task UnstageAsync(FileChange change) => RunAsync(() => _git.UnstageAsync(Path, PathsOf(change)));
+    public Task UnstageAsync(FileChange change) =>
+        RunAsync(AreasChangedBy.Unstage, () => _git.UnstageAsync(Path, PathsOf(change)));
 
-    public Task StageAllAsync() => RunAsync(() => _git.StageAllAsync(Path));
+    public Task StageAllAsync() => RunAsync(AreasChangedBy.StageAll, () => _git.StageAllAsync(Path));
 
-    public Task UnstageAllAsync() => RunAsync(() => _git.UnstageAllAsync(Path));
+    public Task UnstageAllAsync() => RunAsync(AreasChangedBy.UnstageAll, () => _git.UnstageAllAsync(Path));
 
     public Task DiscardAsync(FileChange change) =>
-        RunAsync(() => change.Kind == FileChangeKind.Untracked
+        RunAsync(AreasChangedBy.Discard, () => change.Kind == FileChangeKind.Untracked
             ? _git.DeleteUntrackedAsync(Path, change.Path)
             : _git.RestoreAsync(Path, change.Path));
 
-    public Task CommitAsync(string message) => RunAsync(() => _git.CommitAsync(Path, message));
+    public Task CommitAsync(string message) => RunAsync(AreasChangedBy.Commit, () => _git.CommitAsync(Path, message));
 
-    public Task SwitchAsync(string localBranchName) => RunAsync(() => _git.SwitchAsync(Path, localBranchName));
+    public Task SwitchAsync(string localBranchName) =>
+        RunAsync(AreasChangedBy.Switch, () => _git.SwitchAsync(Path, localBranchName));
 
-    public Task PullAsync() => RunAsync(() => _git.PullAsync(Path));
+    public Task PullAsync() => RunAsync(AreasChangedBy.Pull, () => _git.PullAsync(Path));
 
-    public Task PushAsync() => RunAsync(() => _git.PushAsync(Path));
+    public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Path));
 
     /// <summary>
-    /// Reads a new snapshot after a change made outside Branchy.
+    /// Reads every area again after a change made outside Branchy.
     /// </summary>
-    public Task RefreshAsync() => RunAsync(() => Task.CompletedTask);
+    public Task RefreshAsync() => RunAsync(AreasChangedBy.Refresh, () => Task.CompletedTask);
 
     public async Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken)
     {
@@ -105,13 +108,13 @@ public sealed class Repository
         }
     }
 
-    private async Task RunAsync(Func<Task> command)
+    private async Task RunAsync(RepositoryArea changes, Func<Task> command)
     {
         await _commandLock.WaitAsync();
         SetBusy(true);
         try
         {
-            await RunThenPublishSnapshotAsync(command);
+            await RunThenPublishAsync(changes, command);
         }
         finally
         {
@@ -120,7 +123,7 @@ public sealed class Repository
         }
     }
 
-    private async Task RunThenPublishSnapshotAsync(Func<Task> command)
+    private async Task RunThenPublishAsync(RepositoryArea changes, Func<Task> command)
     {
         try
         {
@@ -130,11 +133,11 @@ public sealed class Repository
         {
             // A failed command can still have changed the repository.
             // A pull that stops on a conflict is one example.
-            await PublishSnapshotKeepingCommandFailureAsync();
+            await PublishKeepingCommandFailureAsync(changes);
             throw;
         }
 
-        await PublishSnapshotAsync();
+        await PublishAsync(changes);
     }
 
     // A staged rename is unstaged from both of its paths.
@@ -148,19 +151,30 @@ public sealed class Repository
         IsBusyChanged?.Invoke();
     }
 
-    private async Task PublishSnapshotAsync()
+    private async Task PublishAsync(RepositoryArea areas)
     {
-        Snapshot = await ReadSnapshotAsync(_git, Path);
+        var snapshot = Snapshot;
+        if (areas.HasFlag(RepositoryArea.Status))
+        {
+            snapshot = snapshot with { Status = await _git.GetStatusAsync(Path) };
+        }
+
+        if (areas.HasFlag(RepositoryArea.Branches))
+        {
+            snapshot = snapshot with { Branches = await _git.GetBranchesAsync(Path) };
+        }
+
+        Snapshot = snapshot;
         SnapshotChanged?.Invoke();
     }
 
     // The command's own failure is the one to report.
-    // A failure of the status read after it is therefore dropped.
-    private async Task PublishSnapshotKeepingCommandFailureAsync()
+    // A failure of the read after it is therefore dropped.
+    private async Task PublishKeepingCommandFailureAsync(RepositoryArea areas)
     {
         try
         {
-            await PublishSnapshotAsync();
+            await PublishAsync(areas);
         }
         catch (GitException)
         {

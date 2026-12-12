@@ -32,9 +32,15 @@ public sealed class FakeGitService : IGitService
 
     public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturn(folder);
 
-    public Task<RepositoryStatus> GetStatusAsync(string repositoryPath) => Task.FromResult(Status);
+    public Task<RepositoryStatus> GetStatusAsync(string repositoryPath)
+    {
+        return Task.FromResult(Status);
+    }
 
-    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath) => Task.FromResult(Branches);
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath)
+    {
+        return Task.FromResult(Branches);
+    }
 
     public Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         HeldOrCurrentDiff(cancellationToken);
