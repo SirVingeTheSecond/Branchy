@@ -1,7 +1,4 @@
 using System.Collections.Concurrent;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
@@ -9,47 +6,16 @@ namespace Branchy.Services;
 
 public partial class GitCliService : IGitService
 {
-    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
-
-    // Hunk staging will apply these diffs as patches.
-    // A patch needs the "a/" and "b/" prefixes.
-    private static readonly string[] DiffPrefixes = ["--src-prefix=a/", "--dst-prefix=b/"];
-
     // "rev-parse --verify --quiet" exits with 1 when HEAD does not exist yet.
     private const int MissingObjectExitCode = 1;
 
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
+    private readonly GitRunner _runner = new();
     private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
-    private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
-    // A git hook or a terminal that starts Branchy can leave these set.
-    // Git would then read another repository or index than the one Branchy opened.
-    public static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
-
-    private static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
-    {
-        // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
-        // A credential manager with its own window still works.
-        ["GIT_TERMINAL_PROMPT"] = "0",
-
-        // A pull that merges takes git's default message instead of opening an editor.
-        ["GIT_EDITOR"] = "true",
-
-        // Paths are file names, never patterns such as "*.cs".
-        ["GIT_LITERAL_PATHSPECS"] = "1",
-
-        // Branchy recognizes some failures by git's English text.
-        // A translated git would hide them.
-        // "C.UTF-8" turns translation off and keeps paths and messages in UTF-8.
-        ["LC_ALL"] = "C.UTF-8",
-        ["LANGUAGE"] = "en"
-    };
-
-    // The version does not depend on a repository.
-    // Git therefore runs in the temporary folder.
+    // Git runs in the temporary folder because the version does not depend on a repository.
     public async Task<Version> GetVersionAsync()
     {
         var output = await ReadOutputAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
@@ -88,223 +54,110 @@ public partial class GitCliService : IGitService
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
-    public async Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
-        await ReadOutputAsync(
-            workingTree,
-            ["diff-files", "-p", .. DiffPrefixes, "--", relativePath],
-            cancellationToken,
-            timeout: await DiffTimeoutAsync(workingTree));
+    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+        ReadDiffAsync(workingTree, ["diff-files", "-p", "--", relativePath], cancellationToken);
 
     public async Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await ReadHeadTreeAsync(workingTree, cancellationToken);
-        return await ReadOutputAsync(
-            workingTree,
-            ["diff-index", "--cached", "-p", .. DiffPrefixes, headTree, "--", relativePath],
-            cancellationToken,
-            timeout: await DiffTimeoutAsync(workingTree));
+        return await ReadDiffAsync(workingTree, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
     }
 
-    public async Task<bool> IsPartialCloneAsync(string workingTree)
+    // A promisor remote makes the repository a partial clone.
+    // Git downloads a missing file from that remote when a diff needs it.
+    private async Task<bool> IsPartialCloneAsync(string workingTree)
     {
-        var promisors = await WithReadTimeoutAsync(
-            "config",
-            ReadTimeout,
-            token => RunProcessAsync(workingTree, ["config", "--get-regexp", @"^remote\..*\.promisor$"], standardInput: null, token),
-            CancellationToken.None);
-        return promisors.ExitCode switch
-        {
-            0 => true,
-            NoMatchingConfigExitCode => false,
-            _ => throw new GitException(promisors.StandardError, promisors.StandardOutput)
-        };
+        var promisors = await RunReadAsync(
+            workingTree, ["config", "--get-regexp", @"^remote\..*\.promisor$"], CancellationToken.None, NoMatchingConfigExitCode);
+        return promisors.ExitCode == GitRunner.SuccessExitCode;
     }
 
     // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
     public Task PullAsync(string workingTree) =>
-        RunAsync(workingTree, ["pull", "--ff"]);
+        WriteAsync(workingTree, ["pull", "--ff"]);
 
     public Task PushAsync(string workingTree) =>
-        RunAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push"]);
+        WriteAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push"]);
 
+    // A name that only a remote has creates a local branch that tracks the remote one.
     public Task SwitchAsync(string workingTree, string localBranchName) =>
-        RunAsync(workingTree, ["switch", localBranchName]);
+        WriteAsync(workingTree, ["switch", localBranchName]);
 
     public Task StageAsync(string workingTree, string relativePath) =>
-        RunAsync(workingTree, ["add", "--", relativePath]);
+        WriteAsync(workingTree, ["add", "--", relativePath]);
 
     // "restore --staged" needs a HEAD to restore the index from and fails before the first commit.
     // The paths go through standard input because Windows limits a command line to about 32,000 characters.
     public Task UnstageAsync(string workingTree, IReadOnlyList<string> relativePaths) =>
-        RunAsync(
+        WriteAsync(
             workingTree,
             ["reset", "--pathspec-from-file=-", "--pathspec-file-nul"],
             standardInput: string.Join('\0', relativePaths));
 
     public Task StageAllAsync(string workingTree) =>
-        RunAsync(workingTree, ["add", "--all"]);
+        WriteAsync(workingTree, ["add", "--all"]);
 
     public Task UnstageAllAsync(string workingTree) =>
-        RunAsync(workingTree, ["reset"]);
+        WriteAsync(workingTree, ["reset"]);
 
     public Task RestoreAsync(string workingTree, string relativePath) =>
-        RunAsync(workingTree, ["restore", "--worktree", "--", relativePath]);
+        WriteAsync(workingTree, ["restore", "--worktree", "--", relativePath]);
 
     public Task DeleteUntrackedAsync(string workingTree, string relativePath) =>
-        RunAsync(workingTree, ["clean", "--force", "--", relativePath]);
+        WriteAsync(workingTree, ["clean", "--force", "--", relativePath]);
 
     public Task CommitAsync(string workingTree, string message) =>
-        RunAsync(workingTree, ["commit", "--file=-"], standardInput: message);
+        WriteAsync(workingTree, ["commit", "--file=-"], standardInput: message);
 
     // Git refuses to run inside a repository it does not trust yet.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
-        RunAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
+        WriteAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
 
     // A diff in a partial clone may download the file and gets no timeout.
-    // The answer is asked once per repository.
-    private async Task<TimeSpan> DiffTimeoutAsync(string workingTree) =>
-        await _partialClones.GetOrAdd(workingTree, IsPartialCloneAsync) ? Timeout.InfiniteTimeSpan : ReadTimeout;
+    // Whether the repository is one is asked once per repository.
+    private async Task<string> ReadDiffAsync(string workingTree, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        var isPartialClone = await _partialClones.GetOrAdd(workingTree, IsPartialCloneAsync);
+        var command = new GitCommand(workingTree, arguments) { Timeout = isPartialClone ? null : GitRunner.ReadTimeout };
+        return (await _runner.RunAsync(command, cancellationToken)).StandardOutput;
+    }
 
     // Before the first commit HEAD has no tree.
     // The staged files are then compared with the empty tree, whose id git computes for the repository's hash.
-    private static async Task<string> ReadHeadTreeAsync(string workingTree, CancellationToken cancellationToken)
+    private async Task<string> ReadHeadTreeAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var head = await WithReadTimeoutAsync(
-            "rev-parse",
-            ReadTimeout,
-            token => RunProcessAsync(workingTree, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], standardInput: null, token),
-            cancellationToken);
-        if (head.ExitCode == 0)
+        var head = await RunReadAsync(
+            workingTree, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], cancellationToken, MissingObjectExitCode);
+        if (head.ExitCode == GitRunner.SuccessExitCode)
         {
             return head.StandardOutput.Trim();
-        }
-
-        if (head.ExitCode != MissingObjectExitCode)
-        {
-            throw new GitException(head.StandardError, head.StandardOutput);
         }
 
         var emptyTree = await ReadOutputAsync(workingTree, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
         return emptyTree.Trim();
     }
 
-    private static Task<string> ReadOutputAsync(
+    private async Task<string> ReadOutputAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        (await RunReadAsync(workingDirectory, arguments, cancellationToken)).StandardOutput;
+
+    private Task<GitResult> RunReadAsync(
         string workingDirectory,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken,
-        string? standardInput = null,
-        TimeSpan? timeout = null) =>
-        WithReadTimeoutAsync(
-            arguments[0],
-            timeout ?? ReadTimeout,
-            token => RunAsync(workingDirectory, arguments, standardInput, token),
+        params int[] otherSuccessExitCodes) =>
+        _runner.RunAsync(
+            new GitCommand(workingDirectory, arguments)
+            {
+                Timeout = GitRunner.ReadTimeout,
+                SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
+            },
             cancellationToken);
 
-    private static async Task<T> WithReadTimeoutAsync<T>(
-        string command,
-        TimeSpan timeout,
-        Func<CancellationToken, Task<T>> read,
-        CancellationToken cancellationToken)
-    {
-        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(timeout);
-        try
-        {
-            return await read(timeoutSource.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new TimeoutException($"git {command} did not finish within {timeout.TotalSeconds} seconds.");
-        }
-    }
+    private static HashSet<int> SuccessExitCodesWith(int[] otherSuccessExitCodes) => [GitRunner.SuccessExitCode, .. otherSuccessExitCodes];
 
-    private static async Task<string> RunAsync(
-        string workingDirectory,
-        IReadOnlyList<string> arguments,
-        string? standardInput = null,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await RunProcessAsync(workingDirectory, arguments, standardInput, cancellationToken);
-        return result.ExitCode == 0 ? result.StandardOutput : throw new GitException(result.StandardError, result.StandardOutput);
-    }
-
-    private static async Task<GitResult> RunProcessAsync(
-        string workingDirectory,
-        IReadOnlyList<string> arguments,
-        string? standardInput,
-        CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardInputEncoding = Utf8WithoutByteOrderMark,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        foreach (var name in InheritedVariablesToRemove)
-        {
-            startInfo.Environment.Remove(name);
-        }
-
-        foreach (var (name, value) in Environment)
-        {
-            startInfo.Environment[name] = value;
-        }
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Git did not start.");
-
-        // A process that fills a pipe nobody reads blocks forever.
-        // Both pipes are therefore read from the start.
-        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-        // Standard input is closed at once when there is nothing to write.
-        // Git then sees the end of its input instead of waiting for it.
-        if (standardInput is not null)
-        {
-            await process.StandardInput.WriteAsync(standardInput.AsMemory(), cancellationToken);
-        }
-
-        process.StandardInput.Close();
-
-        try
-        {
-            await process.WaitForExitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            KillIfRunning(process);
-            throw;
-        }
-
-        return new GitResult(process.ExitCode, await outputTask, await errorTask);
-    }
-
-    private static void KillIfRunning(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-            // The process exited between the cancellation and the kill.
-        }
-    }
+    private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
+        _runner.RunAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput });
 
     [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]
     private static partial Regex VersionPattern();
-
-    private record GitResult(int ExitCode, string StandardOutput, string StandardError);
 }
