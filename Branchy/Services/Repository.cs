@@ -2,16 +2,22 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
+// Two git processes of Branchy never write the index or the remote branches at the same time.
+// A write reads the areas it changed again before it releases its locks.
+// Every member runs on the UI thread and no other thread touches the fields.
 public class Repository
 {
     public static readonly Version MinimumGitVersion = new(2, 41);
 
     private readonly IGitService _git;
-    private readonly SemaphoreSlim _commandLock = new(1, 1);
+    private readonly SemaphoreSlim _remoteLock = new(1, 1);
+    private readonly SemaphoreSlim _indexLock = new(1, 1);
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
 
     private bool _refreshIndexOnNextRefresh;
+
+    private int _runningOperationCount;
 
     private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
@@ -47,16 +53,24 @@ public class Repository
 
     public async Task RunAsync(GitOperation operation)
     {
-        await _commandLock.WaitAsync();
-        SetBusy(true);
+        var locks = LocksOf(operation);
+        foreach (var semaphore in locks)
+        {
+            await semaphore.WaitAsync();
+        }
+
+        ChangeRunningOperationCount(1);
         try
         {
             await RunThenPublishAsync(operation);
         }
         finally
         {
-            SetBusy(false);
-            _commandLock.Release();
+            ChangeRunningOperationCount(-1);
+            foreach (var semaphore in locks)
+            {
+                semaphore.Release();
+            }
         }
     }
 
@@ -92,10 +106,33 @@ public class Repository
         await ReadAsync(operation.ChangedAreas);
     }
 
-    private void SetBusy(bool isBusy)
+    // The remote lock is always taken before the index lock.
+    // Two operations therefore never each hold the lock the other waits for.
+    private List<SemaphoreSlim> LocksOf(GitOperation operation)
     {
-        IsBusy = isBusy;
-        IsBusyChanged?.Invoke();
+        var locks = new List<SemaphoreSlim>();
+        if (operation.Locks.HasFlag(RepositoryLocks.Remote))
+        {
+            locks.Add(_remoteLock);
+        }
+
+        if (operation.Locks.HasFlag(RepositoryLocks.Index))
+        {
+            locks.Add(_indexLock);
+        }
+
+        return locks;
+    }
+
+    private void ChangeRunningOperationCount(int change)
+    {
+        _runningOperationCount += change;
+        var isBusy = _runningOperationCount > 0;
+        if (isBusy != IsBusy)
+        {
+            IsBusy = isBusy;
+            IsBusyChanged?.Invoke();
+        }
     }
 
     // The areas are read at the same time.
