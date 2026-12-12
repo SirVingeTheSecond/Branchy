@@ -65,20 +65,12 @@ public class Repository
 
     public Task RefreshAsync() => RunAsync(AreasChangedBy.Refresh, () => Task.CompletedTask);
 
-    public async Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken)
-    {
-        await _commandLock.WaitAsync(cancellationToken);
-        try
-        {
-            return change.IsStaged
-                ? await _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
-                : await _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
-        }
-        finally
-        {
-            _commandLock.Release();
-        }
-    }
+    // A diff takes no lock in the repository.
+    // A slow push therefore never delays it.
+    public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
+        change.IsStaged
+            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
+            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
 
     private async Task RunAsync(RepositoryAreas changes, Func<Task> command)
     {
