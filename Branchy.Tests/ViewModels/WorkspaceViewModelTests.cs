@@ -23,6 +23,20 @@ public sealed class WorkspaceViewModelTests
     }
 
     [Fact]
+    public async Task CancelRemoteCommand_WhileAPushRuns_StopsItWithoutAnError()
+    {
+        using var workspace = await _context.OpenWorkspaceAsync();
+        _context.Git.HoldNextCommand = new TaskCompletionSource();
+        var push = workspace.PushCommand.ExecuteAsync(null);
+
+        workspace.CancelRemoteCommand.Execute(null);
+        await push;
+
+        workspace.IsRemoteRunning.Should().BeFalse();
+        _context.ErrorBanner.HasMessage.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task PullCommand_WhileItRuns_PausesTheWatcher()
     {
         using var workspace = await _context.OpenWorkspaceAsync();

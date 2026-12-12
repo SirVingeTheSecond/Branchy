@@ -10,7 +10,7 @@ namespace Branchy.Services;
 /// </summary>
 public sealed class GitOperation
 {
-    private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, string, Action<GitProgress>, Task> run)
+    private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> run)
     {
         Name = name;
         Changes = changes;
@@ -35,8 +35,10 @@ public sealed class GitOperation
 
     /// <summary>
     /// Runs the command in the repository at the given path and passes each step git reports on.
+    /// Only a remote command stops on the cancellation.
+    /// A local write runs to its end so that it never leaves the index half written.
     /// </summary>
-    internal Func<IGitService, string, Action<GitProgress>, Task> Run { get; }
+    internal Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> Run { get; }
 
     public static GitOperation Stage(FileChange change) =>
         IndexWrite("Staging", RepositoryArea.Status, (git, path) => git.StageAsync(path, change.Path));
@@ -68,20 +70,28 @@ public sealed class GitOperation
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =
-        new("Pulling", RepositoryArea.All, RepositoryLocks.Remote | RepositoryLocks.Index, (git, path, onProgress) => git.PullAsync(path, onProgress));
+        new(
+            "Pulling",
+            RepositoryArea.All,
+            RepositoryLocks.Remote | RepositoryLocks.Index,
+            (git, path, onProgress, cancellationToken) => git.PullAsync(path, onProgress, cancellationToken));
 
     // A push leaves the index alone.
     // Staging and committing therefore go ahead while it waits for the network.
     public static GitOperation Push { get; } =
-        new("Pushing", RepositoryArea.All, RepositoryLocks.Remote, (git, path, onProgress) => git.PushAsync(path, onProgress));
+        new(
+            "Pushing",
+            RepositoryArea.All,
+            RepositoryLocks.Remote,
+            (git, path, onProgress, cancellationToken) => git.PushAsync(path, onProgress, cancellationToken));
 
     // A refresh saves file times first and then reads every area.
     internal static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);
 
-    // A local write waits only for the index lock and reports no progress.
+    // A local write waits only for the index lock and runs to its end without a cancellation.
     private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, string, Task> run) =>
-        new(name, changes, RepositoryLocks.Index, (git, path, _) => run(git, path));
+        new(name, changes, RepositoryLocks.Index, (git, path, _, _) => run(git, path));
 
     // Saving file times only makes later reads faster.
     // When another git keeps the index locked the reads go ahead without it.

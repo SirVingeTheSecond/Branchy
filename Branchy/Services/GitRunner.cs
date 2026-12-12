@@ -123,6 +123,7 @@ internal sealed class GitRunner
 
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Git did not start.");
+        using var job = ProcessJob.TryCreate(process);
 
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are therefore read from the start.
@@ -144,6 +145,7 @@ internal sealed class GitRunner
         }
         catch (OperationCanceledException)
         {
+            job?.Kill();
             KillIfRunning(process);
             throw;
         }

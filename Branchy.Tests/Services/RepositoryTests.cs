@@ -28,7 +28,7 @@ public sealed class RepositoryTests
         _git.Status = conflictedStatus;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
-        var pull = () => repository.RunAsync(GitOperation.Pull);
+        var pull = () => repository.RunAsync(GitOperation.Pull, TestContext.Current.CancellationToken);
 
         await pull.Should().ThrowAsync<GitException>();
         repository.Snapshot.Status.Should().Be(conflictedStatus);
@@ -49,8 +49,8 @@ public sealed class RepositoryTests
         var repository = await OpenAsync();
         var holdFirst = HoldNextCommand();
 
-        var first = repository.RunAsync(Operations[running]);
-        var second = repository.RunAsync(Operations[next]);
+        var first = repository.RunAsync(Operations[running], TestContext.Current.CancellationToken);
+        var second = repository.RunAsync(Operations[next], TestContext.Current.CancellationToken);
         var startedBeside = _git.Commands.Count == 2;
         holdFirst.SetResult();
         await Task.WhenAll(first, second);
@@ -63,9 +63,9 @@ public sealed class RepositoryTests
     {
         var repository = await OpenAsync();
         var holdPush = HoldNextCommand();
-        var push = repository.RunAsync(GitOperation.Push);
+        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
 
-        await repository.RunAsync(GitOperation.Stage(UntrackedFile));
+        await repository.RunAsync(GitOperation.Stage(UntrackedFile), TestContext.Current.CancellationToken);
         var isBusyWhilePushRuns = repository.IsBusy;
         holdPush.SetResult();
         await push;
@@ -81,14 +81,34 @@ public sealed class RepositoryTests
         _git.NextProgress = step;
         var holdPush = HoldNextCommand();
 
-        var push = repository.RunAsync(GitOperation.Push);
-        await repository.RunAsync(GitOperation.Stage(UntrackedFile));
+        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
+        await repository.RunAsync(GitOperation.Stage(UntrackedFile), TestContext.Current.CancellationToken);
         var progressWhilePushRuns = repository.Progress;
         holdPush.SetResult();
         await push;
 
         progressWhilePushRuns.Should().Be(new OperationProgress(GitOperation.Push.Name, step));
         repository.Progress.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task RunAsync_CancelledWhileWaitingForTheIndexLock_ReleasesTheRemoteLock()
+    {
+        var repository = await OpenAsync();
+        var holdStage = HoldNextCommand();
+        var stage = repository.RunAsync(GitOperation.StageAll, TestContext.Current.CancellationToken);
+        using var cancelPull = new CancellationTokenSource();
+        var pull = repository.RunAsync(GitOperation.Pull, cancelPull.Token);
+
+        await cancelPull.CancelAsync();
+        var pullCancellation = await Record.ExceptionAsync(() => pull);
+        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
+        var commandsWhileStageRuns = _git.Commands.ToList();
+        holdStage.SetResult();
+        await Task.WhenAll(stage, push);
+
+        pullCancellation.Should().BeAssignableTo<OperationCanceledException>();
+        commandsWhileStageRuns.Should().Equal("stage all", "push");
     }
 
     [Fact]
@@ -107,7 +127,7 @@ public sealed class RepositoryTests
         var repository = await OpenAsync();
         var holdPush = HoldNextCommand();
         _git.Diff = "diff";
-        var push = repository.RunAsync(GitOperation.Push);
+        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
 
         var diff = await repository.GetDiffAsync(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false), CancellationToken.None);
         holdPush.SetResult();

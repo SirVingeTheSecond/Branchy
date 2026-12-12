@@ -26,8 +26,14 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Commit = new CommitViewModel(repository, errorBanner);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
-        PullCommand = CreateCommand(() => repository.RunAsync(GitOperation.Pull));
-        PushCommand = CreateCommand(() => repository.RunAsync(GitOperation.Push));
+        PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
+        PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
+        CancelRemoteCommand = new RelayCommand(() =>
+        {
+            PullCommand.Cancel();
+            PushCommand.Cancel();
+        });
+        NotifyWhenRunning(nameof(IsRemoteRunning), PullCommand, PushCommand);
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -77,6 +83,13 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
     public IAsyncRelayCommand PushCommand { get; }
 
+    /// <summary>
+    /// Stops a running pull or push.
+    /// </summary>
+    public IRelayCommand CancelRemoteCommand { get; }
+
+    public bool IsRemoteRunning => PullCommand.IsRunning || PushCommand.IsRunning;
+
     public override void Dispose()
     {
         _fileWatcher.Stop();
@@ -85,7 +98,6 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Repository.SnapshotChanged -= OnSnapshotChanged;
         Repository.IsBusyChanged -= OnRepositoryBusyChanged;
         Repository.ProgressChanged -= OnProgressChanged;
-        Changes.PropertyChanged -= OnChangesPropertyChanged;
         Changes.Dispose();
         Branches.Dispose();
         Diff.Dispose();

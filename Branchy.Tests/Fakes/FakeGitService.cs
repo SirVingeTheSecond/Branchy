@@ -69,9 +69,11 @@ public sealed class FakeGitService : IGitService
     public Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         Task.FromResult(StagedDiff);
 
-    public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress) => RecordRemote("pull", onProgress);
+    public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        RecordRemote("pull", onProgress, cancellationToken);
 
-    public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress) => RecordRemote("push", onProgress);
+    public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        RecordRemote("push", onProgress, cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
 
@@ -109,7 +111,7 @@ public sealed class FakeGitService : IGitService
 
     public Task AddSafeDirectoryAsync(string repositoryPath) => Record($"trust {repositoryPath}");
 
-    private Task RecordRemote(string command, Action<GitProgress> onProgress)
+    private async Task RecordRemote(string command, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         if (NextProgress is { } step)
         {
@@ -117,7 +119,7 @@ public sealed class FakeGitService : IGitService
             onProgress(step);
         }
 
-        return Record(command);
+        await Record(command).WaitAsync(cancellationToken);
     }
 
     private async Task Record(string command)

@@ -39,14 +39,16 @@ public interface IGitService
     /// Pulls into the current branch.
     /// A diverged branch is merged unless the user's git config asks for a rebase.
     /// Each step git reports goes to <paramref name="onProgress"/>.
+    /// A cancellation kills git and every process it started.
     /// </summary>
-    Task PullAsync(string repositoryPath, Action<GitProgress> onProgress);
+    Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Pushes the current branch and sets its upstream on the default remote when it has none.
     /// Each step git reports goes to <paramref name="onProgress"/>.
+    /// A cancellation kills git and every process it started.
     /// </summary>
-    Task PushAsync(string repositoryPath, Action<GitProgress> onProgress);
+    Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Switches to the local branch.

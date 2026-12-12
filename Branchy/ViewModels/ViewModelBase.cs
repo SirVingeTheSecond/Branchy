@@ -18,6 +18,13 @@ public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : Observab
     protected IAsyncRelayCommand CreateCommand(Func<Task> execute) =>
         new AsyncRelayCommand(() => ReportFailuresAsync(execute));
 
+    /// <summary>
+    /// Creates a command that <see cref="IAsyncRelayCommand.Cancel"/> can stop.
+    /// A cancelled command reports nothing.
+    /// </summary>
+    protected IAsyncRelayCommand CreateCommand(Func<CancellationToken, Task> execute) =>
+        new AsyncRelayCommand(cancellationToken => ReportFailuresAsync(() => execute(cancellationToken), cancellationToken));
+
     protected IAsyncRelayCommand CreateCommand(Func<Task> execute, Func<bool> canExecute) =>
         new AsyncRelayCommand(() => ReportFailuresAsync(execute), canExecute);
 
@@ -26,12 +33,16 @@ public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : Observab
 
     /// <summary>
     /// Runs the work and reports a failure to the error banner instead of throwing it.
+    /// A cancellation the user asked for through the token is not reported.
     /// </summary>
-    protected async Task ReportFailuresAsync(Func<Task> execute)
+    protected async Task ReportFailuresAsync(Func<Task> execute, CancellationToken cancellationToken = default)
     {
         try
         {
             await execute();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
         catch (Exception exception)
         {

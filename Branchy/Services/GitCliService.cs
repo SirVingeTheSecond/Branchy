@@ -97,11 +97,11 @@ public sealed partial class GitCliService : IGitService
 
     // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
     // Git prints progress only to a terminal unless "--progress" asks for it.
-    public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress) =>
-        WriteRemoteAsync(repositoryPath, ["pull", "--ff", "--progress"], onProgress);
+    public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        WriteRemoteAsync(repositoryPath, ["pull", "--ff", "--progress"], onProgress, cancellationToken);
 
-    public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress) =>
-        WriteRemoteAsync(repositoryPath, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress);
+    public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        WriteRemoteAsync(repositoryPath, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress, cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
@@ -186,39 +186,47 @@ public sealed partial class GitCliService : IGitService
             cancellationToken);
 
     private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
-        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput });
+        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput }, CancellationToken.None);
 
-    private Task WriteRemoteAsync(string workingDirectory, IReadOnlyList<string> arguments, Action<GitProgress> onProgress) =>
-        WriteAsync(new GitCommand(workingDirectory, arguments)
-        {
-            OnErrorLine = line =>
+    // A cancelled pull can leave the index locked when it is killed while it merges.
+    // The next write then names the lock file in its error.
+    private Task WriteRemoteAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        Action<GitProgress> onProgress,
+        CancellationToken cancellationToken) =>
+        WriteAsync(
+            new GitCommand(workingDirectory, arguments)
             {
-                if (GitProgressParser.Parse(line) is { } step)
+                OnErrorLine = line =>
                 {
-                    onProgress(step);
+                    if (GitProgressParser.Parse(line) is { } step)
+                    {
+                        onProgress(step);
+                    }
                 }
-            }
-        });
+            },
+            cancellationToken);
 
     // A git command in a terminal or an editor's git integration can hold the index lock for a moment.
     // Git tries the lock once and fails.
     // Branchy tries again after each delay in LockRetryDelays.
-    private async Task WriteAsync(GitCommand command)
+    private async Task WriteAsync(GitCommand command, CancellationToken cancellationToken)
     {
         foreach (var delay in LockRetryDelays)
         {
             try
             {
-                await _runner.RunAsync(command);
+                await _runner.RunAsync(command, cancellationToken);
                 return;
             }
             catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
             {
-                await Task.Delay(delay);
+                await Task.Delay(delay, cancellationToken);
             }
         }
 
-        await _runner.RunAsync(command);
+        await _runner.RunAsync(command, cancellationToken);
     }
 
     [GeneratedRegex(@"(\d+)\.(\d+)\.(\d+)")]

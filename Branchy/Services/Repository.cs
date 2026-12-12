@@ -92,14 +92,11 @@ public sealed class Repository
     /// <summary>
     /// Runs the operation once the commands holding its locks have finished, then reads the areas it changed.
     /// A failed operation still reads them before its failure is thrown.
+    /// A cancellation stops the wait for the locks and stops a remote command.
     /// </summary>
-    public async Task RunAsync(GitOperation operation)
+    public async Task RunAsync(GitOperation operation, CancellationToken cancellationToken = default)
     {
-        var locks = LocksOf(operation);
-        foreach (var semaphore in locks)
-        {
-            await semaphore.WaitAsync();
-        }
+        var locks = await TakeLocksAsync(operation, cancellationToken);
 
         // Only a remote operation shows progress.
         // The remote lock lets one run at a time.
@@ -117,9 +114,10 @@ public sealed class Repository
         var startingContext = SynchronizationContext.Current;
         try
         {
-            await RunThenPublishAsync(
+            await RunThenReadAsync(
                 operation,
-                step => startingContext.PostOrRun(() => SetProgress(new OperationProgress(operation.Name, step))));
+                step => startingContext.PostOrRun(() => SetProgress(new OperationProgress(operation.Name, step))),
+                cancellationToken);
         }
         finally
         {
@@ -159,11 +157,11 @@ public sealed class Repository
             ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
             : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
 
-    private async Task RunThenPublishAsync(GitOperation operation, Action<GitProgress> onProgress)
+    private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         try
         {
-            await operation.Run(_git, Path, onProgress);
+            await operation.Run(_git, Path, onProgress, cancellationToken);
         }
         catch
         {
@@ -178,20 +176,36 @@ public sealed class Repository
 
     // The remote lock is always taken before the index lock.
     // Two operations therefore never each hold the lock the other waits for.
-    private List<SemaphoreSlim> LocksOf(GitOperation operation)
+    // A wait that is cancelled releases the locks taken before it.
+    private async Task<List<SemaphoreSlim>> TakeLocksAsync(GitOperation operation, CancellationToken cancellationToken)
     {
-        var locks = new List<SemaphoreSlim>();
+        var needed = new List<SemaphoreSlim>();
         if (operation.Locks.HasFlag(RepositoryLocks.Remote))
         {
-            locks.Add(_remoteLock);
+            needed.Add(_remoteLock);
         }
 
         if (operation.Locks.HasFlag(RepositoryLocks.Index))
         {
-            locks.Add(_indexLock);
+            needed.Add(_indexLock);
         }
 
-        return locks;
+        var taken = new List<SemaphoreSlim>();
+        try
+        {
+            foreach (var semaphore in needed)
+            {
+                await semaphore.WaitAsync(cancellationToken);
+                taken.Add(semaphore);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            taken.ForEach(semaphore => semaphore.Release());
+            throw;
+        }
+
+        return taken;
     }
 
     private void SetProgress(OperationProgress? progress)
