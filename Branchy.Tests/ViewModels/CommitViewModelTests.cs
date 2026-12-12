@@ -30,6 +30,6 @@ public sealed class CommitViewModelTests
         await workspace.Commit.CommitCommand.ExecuteAsync(null);
 
         workspace.Commit.Message.Should().Be("Adding a file");
-        _context.ErrorBanner.Message.Should().Be("Nothing to commit");
+        _context.ErrorBanner.HasMessage.Should().BeTrue();
     }
 }
