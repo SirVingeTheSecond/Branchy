@@ -29,7 +29,7 @@ public class RepositoryTests
         _git.Status = conflictedStatus;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
-        var pull = () => repository.RunAsync(GitOperation.Pull);
+        var pull = () => repository.RunAsync(GitOperation.Pull, TestContext.Current.CancellationToken);
 
         await pull.Should().ThrowAsync<GitException>();
         repository.Snapshot.Status.Should().Be(conflictedStatus);
@@ -50,13 +50,33 @@ public class RepositoryTests
         var repository = await OpenAsync();
         var holdFirst = HoldNextCommand();
 
-        var first = repository.RunAsync(Operations[running]);
-        var second = repository.RunAsync(Operations[next]);
+        var first = repository.RunAsync(Operations[running], TestContext.Current.CancellationToken);
+        var second = repository.RunAsync(Operations[next], TestContext.Current.CancellationToken);
         var startedBeside = _git.Commands.Count == 2;
         holdFirst.SetResult();
         await Task.WhenAll(first, second);
 
         startedBeside.Should().Be(!waits);
+    });
+
+    [Fact]
+    public Task RunAsync_CancelledWhileWaitingForTheIndexLock_ReleasesTheRemoteLock() => UIThread.Run(async () =>
+    {
+        var repository = await OpenAsync();
+        var holdStage = HoldNextCommand();
+        var stage = repository.RunAsync(GitOperation.StageAll, TestContext.Current.CancellationToken);
+        using var cancelPull = new CancellationTokenSource();
+        var pull = repository.RunAsync(GitOperation.Pull, cancelPull.Token);
+
+        await cancelPull.CancelAsync();
+        var pullCancellation = await Record.ExceptionAsync(() => pull);
+        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
+        var commandsWhileStageRuns = _git.Commands.ToList();
+        holdStage.SetResult();
+        await Task.WhenAll(stage, push);
+
+        pullCancellation.Should().BeAssignableTo<OperationCanceledException>();
+        commandsWhileStageRuns.Should().Equal("stage all", "push");
     });
 
     [Fact]

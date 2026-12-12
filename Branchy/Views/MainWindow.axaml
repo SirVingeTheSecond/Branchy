@@ -63,6 +63,7 @@
             <Button Content="Refresh" Command="{Binding RefreshCommand}" HotKey="F5" />
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
+            <Button Content="Cancel" Command="{Binding CancelRemoteCommand}" IsVisible="{Binding IsRemoteRunning}" />
             <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
             <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
           </StackPanel>

@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -33,8 +32,6 @@ public class GitRunner
         ["LC_ALL"] = "C.UTF-8",
         ["LANGUAGE"] = "en"
     };
-
-    private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken = default)
     {
@@ -81,35 +78,19 @@ public class GitRunner
 
     private static async Task<GitResult> RunProcessAsync(GitCommand command, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = command.WorkingDirectory,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardInputEncoding = Utf8WithoutByteOrderMark,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        foreach (var argument in command.Arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
+        // This is a copy of Branchy's own environment.
+        var environment = new ProcessStartInfo().Environment;
         foreach (var name in InheritedVariablesToRemove)
         {
-            startInfo.Environment.Remove(name);
+            environment.Remove(name);
         }
 
         foreach (var (name, value) in GitVariables)
         {
-            startInfo.Environment[name] = value;
+            environment[name] = value;
         }
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Git did not start.");
+        using var process = new ProcessInJob("git", command.Arguments, command.WorkingDirectory, environment);
 
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are therefore read from the start.
@@ -124,17 +105,21 @@ public class GitRunner
 
         process.StandardInput.Close();
 
+        int exitCode;
         try
         {
-            await process.WaitForExitAsync(cancellationToken);
+            exitCode = await process.WaitForExitAsync(cancellationToken);
+
+            // A process that git left running can keep the pipes open after git has exited.
+            await Task.WhenAll(outputTask, errorTask).WaitAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
-            KillIfRunning(process);
+            process.Kill();
             throw;
         }
 
-        return new GitResult(process.ExitCode, await outputTask, await errorTask);
+        return new GitResult(exitCode, await outputTask, await errorTask);
     }
 
     // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
@@ -174,17 +159,5 @@ public class GitRunner
         }
 
         return all.ToString();
-    }
-
-    private static void KillIfRunning(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-            // The process exited between the cancellation and the kill.
-        }
     }
 }
