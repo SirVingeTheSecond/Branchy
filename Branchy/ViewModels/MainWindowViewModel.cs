@@ -18,6 +18,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly IAsyncRelayCommand[] _openingCommands;
+    private bool _isWindowActive = true;
 
     public MainWindowViewModel(
         IGitService git,
@@ -95,6 +96,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Workspace?.Dispose();
     }
 
+    /// <summary>
+    /// The window calls this when it gains or loses focus.
+    /// </summary>
+    public void SetWindowActive(bool isActive)
+    {
+        _isWindowActive = isActive;
+        Workspace?.SetWindowActive(isActive);
+    }
+
     partial void OnWorkspaceChanged(WorkspaceViewModel? oldValue, WorkspaceViewModel? newValue)
     {
         if (oldValue is not null)
@@ -105,6 +115,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         if (newValue is not null)
         {
             newValue.Repository.IsBusyChanged += OnRepositoryBusyChanged;
+            newValue.SetWindowActive(_isWindowActive);
         }
     }
 

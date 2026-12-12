@@ -9,6 +9,7 @@ namespace Branchy.Views;
 
 /// <summary>
 /// Restores the window where it was when the app closed.
+/// It tells the view model when it gains or loses focus.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -25,6 +26,8 @@ public sealed partial class MainWindow : Window
         PositionChanged += (_, _) => RememberNormalBounds();
         Resized += (_, _) => RememberNormalBounds();
         Closing += (_, _) => SaveWindowState();
+        Activated += (_, _) => SetWindowActive(true);
+        Deactivated += (_, _) => SetWindowActive(false);
     }
 
     public required ISettingsService Settings { get; init; }
@@ -77,6 +80,8 @@ public sealed partial class MainWindow : Window
             (int)_normalSize.Height,
             WindowState == WindowState.Maximized));
     }
+
+    private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
 
     // Avalonia has no command binding for a double tap.
     private void OnBranchDoubleTapped(object? sender, TappedEventArgs args)

@@ -24,7 +24,10 @@ public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : Observab
     protected IAsyncRelayCommand<TParameter> CreateCommand<TParameter>(Func<TParameter, Task> execute) =>
         new AsyncRelayCommand<TParameter>(parameter => ReportFailuresAsync(() => execute(parameter!)));
 
-    private async Task ReportFailuresAsync(Func<Task> execute)
+    /// <summary>
+    /// Runs the work and reports a failure to the error banner instead of throwing it.
+    /// </summary>
+    protected async Task ReportFailuresAsync(Func<Task> execute)
     {
         try
         {
