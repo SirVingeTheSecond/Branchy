@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// </summary>
 public sealed class FileWatcherService : IFileWatcherService
 {
-    private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
+    internal static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
 
     // Inside .git only these change when a commit, checkout, fetch or stage happens in a terminal.
     // Objects, logs and lock files change with them and add nothing.
@@ -21,6 +21,7 @@ public sealed class FileWatcherService : IFileWatcherService
     private FileSystemWatcher? _watcher;
     private Timer? _debounceTimer;
     private bool _isDisposed;
+    private bool _paused;
 
     public event Action? Changed;
 
@@ -36,7 +37,7 @@ public sealed class FileWatcherService : IFileWatcherService
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             StopWatching();
 
-            _debounceTimer = new Timer(_ => RaiseChanged());
+            _debounceTimer = new Timer(_ => OnQuiet());
             _watcher = new FileSystemWatcher(path)
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
@@ -59,6 +60,22 @@ public sealed class FileWatcherService : IFileWatcherService
         lock (_lock)
         {
             StopWatching();
+        }
+    }
+
+    public void Pause()
+    {
+        lock (_lock)
+        {
+            _paused = true;
+        }
+    }
+
+    public void Resume()
+    {
+        lock (_lock)
+        {
+            _paused = false;
         }
     }
 
@@ -86,8 +103,27 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         lock (_lock)
         {
-            _debounceTimer?.Change(DebounceDelay, Timeout.InfiniteTimeSpan);
+            if (!_paused)
+            {
+                _debounceTimer?.Change(DebounceDelay, Timeout.InfiniteTimeSpan);
+            }
         }
+    }
+
+    // A change seen before the pause is still reported.
+    // It waits until the pause ends.
+    private void OnQuiet()
+    {
+        lock (_lock)
+        {
+            if (_paused)
+            {
+                _debounceTimer?.Change(DebounceDelay, Timeout.InfiniteTimeSpan);
+                return;
+            }
+        }
+
+        RaiseChanged();
     }
 
     private void RaiseChanged()
@@ -108,6 +144,7 @@ public sealed class FileWatcherService : IFileWatcherService
         _watcher = null;
         _debounceTimer?.Dispose();
         _debounceTimer = null;
+        _paused = false;
     }
 
     private static bool IsIgnored(string relativePath)

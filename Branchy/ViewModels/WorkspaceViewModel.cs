@@ -29,7 +29,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
-        // Branchy refreshes after its own commands anyway.
+        repository.IsBusyChanged += OnRepositoryBusyChanged;
         fileWatcher.Changed += OnFolderChanged;
         fileWatcher.Watch(repository.Path);
     }
@@ -68,6 +68,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _fileWatcher.Stop();
         _fileWatcher.Changed -= OnFolderChanged;
         Repository.SnapshotChanged -= OnSnapshotChanged;
+        Repository.IsBusyChanged -= OnRepositoryBusyChanged;
         Changes.PropertyChanged -= OnChangesPropertyChanged;
         Changes.Dispose();
         Branches.Dispose();
@@ -76,6 +77,21 @@ public sealed class WorkspaceViewModel : ViewModelBase
     }
 
     private void OnFolderChanged() => RefreshCommand.Execute(null);
+
+    // Branchy reads the areas its own command changed before the command counts as finished.
+    // The watcher therefore ignores changes for that time.
+    // A change made outside Branchy in that moment waits for the next change to be seen.
+    private void OnRepositoryBusyChanged()
+    {
+        if (Repository.IsBusy)
+        {
+            _fileWatcher.Pause();
+        }
+        else
+        {
+            _fileWatcher.Resume();
+        }
+    }
 
     private void OnSnapshotChanged() => OnPropertyChanged(nameof(BranchText));
 
