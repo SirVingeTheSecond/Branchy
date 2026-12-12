@@ -6,22 +6,18 @@ namespace Branchy.Tests.Services;
 
 public class GitExceptionTests
 {
-    [Fact]
-    public void Constructor_WithAnErrorAndAHint_UsesTheErrorWithoutItsPrefix()
+    // Recorded from git 2.56.1 with LC_ALL=C.UTF-8.
+    // The sign-in failure is not recorded and its text comes from git's source.
+    [Theory]
+    [InlineData("fatal: not a git repository (or any of the parent directories): .git\n", "", GitErrorKind.NotARepository)]
+    [InlineData("error: Your local changes to the following files would be overwritten by checkout:\n\tf.txt\n", "", GitErrorKind.LocalChangesWouldBeOverwritten)]
+    [InlineData("To C:/remote\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs\n", "", GitErrorKind.PushRejected)]
+    [InlineData("From C:/remote\n ! [rejected] v1         -> v1  (would clobber existing tag)\n", "", GitErrorKind.Unknown)]
+    [InlineData("", "On branch main\nnothing to commit, working tree clean\n", GitErrorKind.NothingToCommit)]
+    [InlineData("fatal: could not read Username for 'https://example.com': terminal prompts disabled\n", "", GitErrorKind.AuthenticationFailed)]
+    public void Constructor_WithRecordedOutput_RecognizesTheKind(string standardError, string standardOutput, GitErrorKind kind)
     {
-        var exception = new GitException("fatal: not a git repository\nhint: run git init\n");
-
-        exception.Message.Should().Be("not a git repository");
-    }
-
-    [Fact]
-    public void Constructor_WithAConflictOnlyOnStandardOutput_UsesTheConflictLines()
-    {
-        var exception = new GitException(
-            "From C:/remote\n * branch main -> FETCH_HEAD\n",
-            "Auto-merging file.txt\nCONFLICT (content): Merge conflict in file.txt\nAutomatic merge failed; fix conflicts and then commit the result.\n");
-
-        exception.Message.Should().Be("CONFLICT (content): Merge conflict in file.txt");
+        new GitException(standardError, standardOutput).Kind.Should().Be(kind);
     }
 
     [Theory]
