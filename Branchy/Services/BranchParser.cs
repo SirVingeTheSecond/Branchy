@@ -2,6 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
+// A NUL byte separates the fields because a branch name can contain any other separator such as "|".
 public static class BranchParser
 {
     public const string RemoteRefPrefix = "refs/remotes/";

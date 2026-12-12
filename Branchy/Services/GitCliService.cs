@@ -1,0 +1,242 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using Branchy.Models;
+
+namespace Branchy.Services;
+
+public class GitCliService : IGitService
+{
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
+
+    // Hunk staging will apply these diffs as patches.
+    // A patch needs the "a/" and "b/" prefixes.
+    private static readonly string[] DiffPrefixes = ["--src-prefix=a/", "--dst-prefix=b/"];
+
+    // "rev-parse --verify --quiet" exits with 1 when HEAD does not exist yet.
+    private const int MissingObjectExitCode = 1;
+
+    private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+    private static readonly Dictionary<string, string> Environment = new()
+    {
+        // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
+        // A credential manager with its own window still works.
+        ["GIT_TERMINAL_PROMPT"] = "0",
+
+        // A pull that merges takes git's default message instead of opening an editor.
+        ["GIT_EDITOR"] = "true",
+
+        // Paths are file names, never patterns such as "*.cs".
+        ["GIT_LITERAL_PATHSPECS"] = "1"
+    };
+
+    public async Task<string> GetRepositoryRootAsync(string folder)
+    {
+        var output = await ReadOutputAsync(folder, ["rev-parse", "--show-toplevel"], CancellationToken.None);
+        return Path.GetFullPath(output.Trim());
+    }
+
+    // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
+    public async Task<RepositoryStatus> GetStatusAsync(string workingTree)
+    {
+        var output = await ReadOutputAsync(
+            workingTree,
+            ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"],
+            CancellationToken.None);
+        return StatusParser.Parse(output);
+    }
+
+    // "git branch" would add a line such as "(HEAD detached at 1a2b3c)" for a detached HEAD.
+    // "for-each-ref" lists only real branches.
+    public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree)
+    {
+        var output = await ReadOutputAsync(
+            workingTree,
+            ["for-each-ref", .. BranchParser.Arguments],
+            CancellationToken.None);
+        return BranchParser.Parse(output);
+    }
+
+    // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
+    // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
+    public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>
+        ReadOutputAsync(workingTree, ["diff-files", "-p", .. DiffPrefixes, "--", relativePath], cancellationToken);
+
+    public async Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken)
+    {
+        var headTree = await ReadHeadTreeAsync(workingTree, cancellationToken);
+        return await ReadOutputAsync(workingTree, ["diff-index", "--cached", "-p", .. DiffPrefixes, headTree, "--", relativePath], cancellationToken);
+    }
+
+    // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
+    public Task PullAsync(string workingTree) =>
+        RunAsync(workingTree, ["pull", "--ff"]);
+
+    public Task PushAsync(string workingTree) =>
+        RunAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push"]);
+
+    public Task SwitchAsync(string workingTree, string localBranchName) =>
+        RunAsync(workingTree, ["switch", localBranchName]);
+
+    public Task StageAsync(string workingTree, string relativePath) =>
+        RunAsync(workingTree, ["add", "--", relativePath]);
+
+    // "restore --staged" needs a HEAD to restore the index from and fails before the first commit.
+    // The paths go through standard input because Windows limits a command line to about 32,000 characters.
+    public Task UnstageAsync(string workingTree, IReadOnlyList<string> relativePaths) =>
+        RunAsync(
+            workingTree,
+            ["reset", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            standardInput: string.Join('\0', relativePaths));
+
+    public Task StageAllAsync(string workingTree) =>
+        RunAsync(workingTree, ["add", "--all"]);
+
+    public Task UnstageAllAsync(string workingTree) =>
+        RunAsync(workingTree, ["reset"]);
+
+    public Task RestoreAsync(string workingTree, string relativePath) =>
+        RunAsync(workingTree, ["restore", "--worktree", "--", relativePath]);
+
+    public Task DeleteUntrackedAsync(string workingTree, string relativePath) =>
+        RunAsync(workingTree, ["clean", "--force", "--", relativePath]);
+
+    public Task CommitAsync(string workingTree, string message) =>
+        RunAsync(workingTree, ["commit", "--file=-"], standardInput: message);
+
+    // Git refuses to run inside a repository it does not trust yet.
+    public Task AddSafeDirectoryAsync(string repositoryPath) =>
+        RunAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
+
+    // Before the first commit HEAD has no tree.
+    // The staged files are then compared with the empty tree, whose id git computes for the repository's hash.
+    private static async Task<string> ReadHeadTreeAsync(string workingTree, CancellationToken cancellationToken)
+    {
+        var head = await WithReadTimeoutAsync(
+            "rev-parse",
+            token => RunProcessAsync(workingTree, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], standardInput: null, token),
+            cancellationToken);
+        if (head.ExitCode == 0)
+        {
+            return head.StandardOutput.Trim();
+        }
+
+        if (head.ExitCode != MissingObjectExitCode)
+        {
+            throw new GitException(head.StandardError, head.StandardOutput);
+        }
+
+        var emptyTree = await ReadOutputAsync(workingTree, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
+        return emptyTree.Trim();
+    }
+
+    private static Task<string> ReadOutputAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken,
+        string? standardInput = null) =>
+        WithReadTimeoutAsync(
+            arguments[0],
+            token => RunAsync(workingDirectory, arguments, standardInput, token),
+            cancellationToken);
+
+    private static async Task<T> WithReadTimeoutAsync<T>(
+        string command,
+        Func<CancellationToken, Task<T>> read,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ReadTimeout);
+        try
+        {
+            return await read(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"git {command} did not finish within {ReadTimeout.TotalSeconds} seconds.");
+        }
+    }
+
+    private static async Task<string> RunAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        string? standardInput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await RunProcessAsync(workingDirectory, arguments, standardInput, cancellationToken);
+        return result.ExitCode == 0 ? result.StandardOutput : throw new GitException(result.StandardError, result.StandardOutput);
+    }
+
+    private static async Task<GitResult> RunProcessAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        string? standardInput,
+        CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = Utf8WithoutByteOrderMark,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        foreach (var (name, value) in Environment)
+        {
+            startInfo.Environment[name] = value;
+        }
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Git did not start.");
+
+        // A process that fills a pipe nobody reads blocks forever.
+        // Both pipes are therefore read from the start.
+        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+        // Standard input is closed at once when there is nothing to write.
+        // Git then sees the end of its input instead of waiting for it.
+        if (standardInput is not null)
+        {
+            await process.StandardInput.WriteAsync(standardInput.AsMemory(), cancellationToken);
+        }
+
+        process.StandardInput.Close();
+
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            KillIfRunning(process);
+            throw;
+        }
+
+        return new GitResult(process.ExitCode, await outputTask, await errorTask);
+    }
+
+    private static void KillIfRunning(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            // The process exited between the cancellation and the kill.
+        }
+    }
+
+    private record GitResult(int ExitCode, string StandardOutput, string StandardError);
+}

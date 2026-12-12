@@ -1,0 +1,40 @@
+using Branchy.Models;
+
+namespace Branchy.Services;
+
+// Every method throws a GitException when git fails.
+// A cancellation kills git and every process git started.
+public interface IGitService
+{
+    Task<string> GetRepositoryRootAsync(string folder);
+
+    Task<RepositoryStatus> GetStatusAsync(string workingTree);
+
+    Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree);
+
+    Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken);
+
+    Task<string> GetStagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken);
+
+    Task PullAsync(string workingTree);
+
+    Task PushAsync(string workingTree);
+
+    Task SwitchAsync(string workingTree, string localBranchName);
+
+    Task StageAsync(string workingTree, string relativePath);
+
+    Task UnstageAsync(string workingTree, IReadOnlyList<string> relativePaths);
+
+    Task StageAllAsync(string workingTree);
+
+    Task UnstageAllAsync(string workingTree);
+
+    Task RestoreAsync(string workingTree, string relativePath);
+
+    Task DeleteUntrackedAsync(string workingTree, string relativePath);
+
+    Task CommitAsync(string workingTree, string message);
+
+    Task AddSafeDirectoryAsync(string repositoryPath);
+}
