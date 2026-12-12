@@ -25,16 +25,28 @@ public class FakeGitService : IGitService
 
     public TaskCompletionSource<string>? NextDiffHold { get; set; }
 
+    /// <summary>
+    /// The next status read waits for this status and ignores its cancellation.
+    /// It stands for a git status that finishes after a newer one.
+    /// </summary>
+    public TaskCompletionSource<RepositoryStatus>? NextStatusHold { get; set; }
+
     public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
 
     public Task<string> GetRepositoryRootAsync(string folder) => FailOrReturnAsync(folder);
 
-    public Task<RepositoryStatus> GetStatusAsync(string workingTree)
+    public Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken)
     {
-        return Task.FromResult(Status);
+        if (NextStatusHold is not { } hold)
+        {
+            return Task.FromResult(Status);
+        }
+
+        NextStatusHold = null;
+        return hold.Task;
     }
 
-    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree) =>
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
 
     public Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken) =>

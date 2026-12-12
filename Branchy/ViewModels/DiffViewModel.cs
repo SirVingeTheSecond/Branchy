@@ -6,14 +6,12 @@ namespace Branchy.ViewModels;
 public partial class DiffViewModel : ViewModelBase
 {
     private readonly Repository _repository;
-    private readonly ErrorBannerViewModel _errorBanner;
-    private CancellationTokenSource _load = new();
+    private readonly LatestRead _diffRead = new();
 
     public DiffViewModel(Repository repository, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
-        _errorBanner = errorBanner;
         DiffText = string.Empty;
     }
 
@@ -25,38 +23,24 @@ public partial class DiffViewModel : ViewModelBase
 
     public async Task ShowAsync(FileChangeViewModel? change)
     {
-        await _load.CancelAsync();
-        var load = new CancellationTokenSource();
-        _load = load;
-
         HasFile = change is not null;
         if (change is null)
         {
+            _diffRead.Cancel();
             DiffText = string.Empty;
             return;
         }
 
         try
         {
-            var diff = await _repository.GetDiffAsync(change.Change, load.Token);
-            if (!load.IsCancellationRequested)
-            {
-                DiffText = diff;
-            }
+            await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), diff => DiffText = diff);
         }
         catch (Exception exception)
         {
-            // A newer selection replaced this load.
-            // Its failure, the cancellation included, no longer matters.
-            if (load.IsCancellationRequested)
-            {
-                return;
-            }
-
-            _errorBanner.Report(exception);
+            ErrorBanner.Report(exception);
             DiffText = string.Empty;
         }
     }
 
-    public override void Dispose() => _load.Cancel();
+    public override void Dispose() => _diffRead.Cancel();
 }

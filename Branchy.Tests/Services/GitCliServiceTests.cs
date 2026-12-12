@@ -59,11 +59,11 @@ public class GitCliServiceTests : IDisposable
     {
         _gitRepository.CommitFile("old.txt", "content");
         _gitRepository.RunGit(["mv", "old.txt", "new.txt"]);
-        var rename = (await _git.GetStatusAsync(_gitRepository.Path)).Changes.Single();
+        var rename = (await _git.GetStatusAsync(_gitRepository.Path, TestContext.Current.CancellationToken)).Changes.Single();
 
         await _git.UnstageAsync(_gitRepository.Path, [rename.Path, rename.OriginalPath!]);
 
-        var status = await _git.GetStatusAsync(_gitRepository.Path);
+        var status = await _git.GetStatusAsync(_gitRepository.Path, TestContext.Current.CancellationToken);
         status.Changes.Should().NotContain(change => change.IsStaged);
     }
 

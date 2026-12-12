@@ -10,9 +10,9 @@ public interface IGitService
 
     Task<string> GetRepositoryRootAsync(string folder);
 
-    Task<RepositoryStatus> GetStatusAsync(string workingTree);
+    Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree);
+    Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken);
 
     Task<string> GetUnstagedDiffAsync(string workingTree, string relativePath, CancellationToken cancellationToken);
 

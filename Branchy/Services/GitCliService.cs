@@ -38,23 +38,23 @@ public partial class GitCliService : IGitService
     }
 
     // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
-    public async Task<RepositoryStatus> GetStatusAsync(string workingTree)
+    public async Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken)
     {
         var output = await ReadOutputAsync(
             workingTree,
             ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"],
-            CancellationToken.None);
+            cancellationToken);
         return StatusParser.Parse(output);
     }
 
     // "git branch" would add a line such as "(HEAD detached at 1a2b3c)" for a detached HEAD.
     // "for-each-ref" lists only real branches.
-    public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree)
+    public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken)
     {
         var output = await ReadOutputAsync(
             workingTree,
             ["for-each-ref", .. BranchParser.Arguments],
-            CancellationToken.None);
+            cancellationToken);
         return BranchParser.Parse(output);
     }
 

@@ -8,6 +8,8 @@ public class Repository
 
     private readonly IGitService _git;
     private readonly SemaphoreSlim _commandLock = new(1, 1);
+    private readonly LatestRead _statusRead = new();
+    private readonly LatestRead _branchesRead = new();
 
     private Repository(IGitService git, string path, RepositorySnapshot snapshot)
     {
@@ -18,6 +20,7 @@ public class Repository
 
     public string Path { get; }
 
+    // Its handlers run for one change at a time in the order of the changes.
     public event Action? SnapshotChanged;
 
     public event Action? IsBusyChanged;
@@ -63,7 +66,7 @@ public class Repository
 
     public Task PushAsync() => RunAsync(AreasChangedBy.Push, () => _git.PushAsync(Path));
 
-    public Task RefreshAsync() => RunAsync(AreasChangedBy.Refresh, () => Task.CompletedTask);
+    public Task RefreshAsync() => ReadAsync(RepositoryAreas.All);
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
@@ -96,11 +99,11 @@ public class Repository
         catch
         {
             // A failed command such as a pull that stops on a conflict can still have changed the repository.
-            await PublishKeepingCommandFailureAsync(changes);
+            await ReadKeepingCommandFailureAsync(changes);
             throw;
         }
 
-        await PublishAsync(changes);
+        await ReadAsync(changes);
     }
 
     // A staged rename is unstaged from both of its paths.
@@ -114,29 +117,39 @@ public class Repository
         IsBusyChanged?.Invoke();
     }
 
-    private async Task PublishAsync(RepositoryAreas areas)
+    // The areas are read at the same time.
+    private Task ReadAsync(RepositoryAreas areas)
     {
-        var snapshot = Snapshot;
+        var reads = new List<Task>();
         if (areas.HasFlag(RepositoryAreas.Status))
         {
-            snapshot = snapshot with { Status = await _git.GetStatusAsync(Path) };
+            reads.Add(_statusRead.RunAsync(
+                token => _git.GetStatusAsync(Path, token),
+                status => UpdateSnapshot(snapshot => snapshot with { Status = status })));
         }
 
         if (areas.HasFlag(RepositoryAreas.Branches))
         {
-            snapshot = snapshot with { Branches = await _git.GetBranchesAsync(Path) };
+            reads.Add(_branchesRead.RunAsync(
+                token => _git.GetBranchesAsync(Path, token),
+                branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })));
         }
 
-        Snapshot = snapshot;
+        return Task.WhenAll(reads);
+    }
+
+    private void UpdateSnapshot(Func<RepositorySnapshot, RepositorySnapshot> change)
+    {
+        Snapshot = change(Snapshot);
         SnapshotChanged?.Invoke();
     }
 
     // The command's own failure is the one to report.
-    private async Task PublishKeepingCommandFailureAsync(RepositoryAreas areas)
+    private async Task ReadKeepingCommandFailureAsync(RepositoryAreas areas)
     {
         try
         {
-            await PublishAsync(areas);
+            await ReadAsync(areas);
         }
         catch (Exception exception) when (exception is GitException or TimeoutException or FormatException)
         {
@@ -145,8 +158,8 @@ public class Repository
 
     private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, string path)
     {
-        var status = await git.GetStatusAsync(path);
-        var branches = await git.GetBranchesAsync(path);
-        return new RepositorySnapshot(status, branches);
+        var status = git.GetStatusAsync(path, CancellationToken.None);
+        var branches = git.GetBranchesAsync(path, CancellationToken.None);
+        return new RepositorySnapshot(await status, await branches);
     }
 }
