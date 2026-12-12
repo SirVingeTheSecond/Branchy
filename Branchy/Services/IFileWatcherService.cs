@@ -7,4 +7,8 @@ public interface IFileWatcherService : IDisposable
     void Watch(string path);
 
     void Stop();
+
+    void Pause();
+
+    void Resume();
 }

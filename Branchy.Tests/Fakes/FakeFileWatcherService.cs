@@ -16,6 +16,14 @@ public class FakeFileWatcherService : IFileWatcherService
 
     public void Stop() => WatchedPath = null;
 
+    public void Pause()
+    {
+    }
+
+    public void Resume()
+    {
+    }
+
     public void Dispose()
     {
     }
