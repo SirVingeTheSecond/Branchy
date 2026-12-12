@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Branchy/Branchy.csproj" />
+  <Project Path="Branchy.Tests/Branchy.Tests.csproj" />
+</Solution>

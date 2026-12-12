@@ -1,0 +1,17 @@
+<Project>
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+        <AvaloniaVersion>12.2.1</AvaloniaVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
+        <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+        <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+        <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+        <!-- xUnit recommends keeping these two until every IDE in use runs tests through Microsoft Testing Platform.
+             See https://xunit.net/docs/getting-started/v3/microsoft-testing-platform. -->
+        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageVersion Include="FluentAssertions" Version="7.2.2" />
+    </ItemGroup>
+</Project>
