@@ -27,6 +27,7 @@ public class WorkspaceViewModel : ViewModelBase
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
+        repository.ProgressChanged += OnProgressChanged;
         fileWatcher.Changed += OnFilesChanged;
         fileWatcher.Watch(repository.Location);
     }
@@ -50,6 +51,13 @@ public class WorkspaceViewModel : ViewModelBase
         }
     }
 
+    public string ProgressText => Repository.Progress switch
+    {
+        null => string.Empty,
+        { Step: null } progress => progress.OperationName,
+        { Step: { } step } progress => $"{progress.OperationName}: {step.Title} {step.Percent}%"
+    };
+
     public IAsyncRelayCommand RefreshCommand { get; }
 
     public IAsyncRelayCommand PullCommand { get; }
@@ -63,6 +71,7 @@ public class WorkspaceViewModel : ViewModelBase
         _backgroundRefresher.Dispose();
         Repository.SnapshotChanged -= OnSnapshotChanged;
         Repository.IsBusyChanged -= OnRepositoryBusyChanged;
+        Repository.ProgressChanged -= OnProgressChanged;
         Changes.PropertyChanged -= OnChangesPropertyChanged;
         Changes.Dispose();
         Branches.Dispose();
@@ -96,6 +105,8 @@ public class WorkspaceViewModel : ViewModelBase
             _fileWatcher.Resume();
         }
     }
+
+    private void OnProgressChanged() => OnPropertyChanged(nameof(ProgressText));
 
     private void OnSnapshotChanged() => OnPropertyChanged(nameof(BranchText));
 

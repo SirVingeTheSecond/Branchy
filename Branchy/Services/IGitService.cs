@@ -18,9 +18,9 @@ public interface IGitService
 
     Task<string> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
-    Task PullAsync(string workingTree);
+    Task PullAsync(string workingTree, Action<GitProgress> onProgress);
 
-    Task PushAsync(string workingTree);
+    Task PushAsync(string workingTree, Action<GitProgress> onProgress);
 
     Task SwitchAsync(string workingTree, string localBranchName);
 

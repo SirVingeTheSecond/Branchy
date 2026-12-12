@@ -143,14 +143,7 @@ public class FileWatcherService : IFileWatcherService
             }
         }
 
-        if (_creatorContext is null)
-        {
-            Changed?.Invoke();
-        }
-        else
-        {
-            _creatorContext.Post(_ => Changed?.Invoke(), null);
-        }
+        _creatorContext.PostOrRun(() => Changed?.Invoke());
     }
 
     // Another git creates index.lock while it writes and a refresh in that moment would read half of its work.

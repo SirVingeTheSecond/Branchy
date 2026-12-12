@@ -84,11 +84,12 @@ public partial class GitCliService : IGitService
     }
 
     // Without "--ff" a pull into a diverged branch fails when the user has not configured pull.rebase.
-    public Task PullAsync(string workingTree) =>
-        WriteAsync(workingTree, ["pull", "--ff"]);
+    // Git prints progress only to a terminal unless "--progress" asks for it.
+    public Task PullAsync(string workingTree, Action<GitProgress> onProgress) =>
+        WriteRemoteAsync(workingTree, ["pull", "--ff", "--progress"], onProgress);
 
-    public Task PushAsync(string workingTree) =>
-        WriteAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push"]);
+    public Task PushAsync(string workingTree, Action<GitProgress> onProgress) =>
+        WriteRemoteAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress);
 
     // A name that only a remote has creates a local branch that tracks the remote one.
     public Task SwitchAsync(string workingTree, string localBranchName) =>
@@ -123,7 +124,7 @@ public partial class GitCliService : IGitService
     // A status skips a file whose time saved in the index still matches.
     // A status with "--no-optional-locks" never saves new times.
     // "-q" and "--unmerged" keep the refresh from failing on a changed or conflicted file.
-    // It tries the index lock once and skips the retries of WriteAsync.
+    // It tries the index lock once and skips the retries of RunWriteAsync.
     // The caller goes ahead without the new times when the lock is taken.
     public Task RefreshIndexAsync(string workingTree) =>
         _runner.RunAsync(new GitCommand(workingTree, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
@@ -172,9 +173,25 @@ public partial class GitCliService : IGitService
 
     private static HashSet<int> SuccessExitCodesWith(int[] otherSuccessExitCodes) => [GitRunner.SuccessExitCode, .. otherSuccessExitCodes];
 
-    private async Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null)
+    private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
+        RunWriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput });
+
+    private Task WriteRemoteAsync(string workingDirectory, IReadOnlyList<string> arguments, Action<GitProgress> onProgress) =>
+        RunWriteAsync(new GitCommand(workingDirectory, arguments)
+        {
+            OnErrorLine = line =>
+            {
+                if (ProgressParser.Parse(line) is { } step)
+                {
+                    onProgress(step);
+                }
+            }
+        });
+
+    // A git command in a terminal or an editor's git integration can hold the index lock for a moment.
+    // Git tries the lock once and fails.
+    private async Task RunWriteAsync(GitCommand command)
     {
-        var command = new GitCommand(workingDirectory, arguments) { StandardInput = standardInput };
         foreach (var delay in LockRetryDelays)
         {
             try

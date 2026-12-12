@@ -33,9 +33,13 @@ public class Repository
 
     public event Action? IsBusyChanged;
 
+    public event Action? ProgressChanged;
+
     public RepositorySnapshot Snapshot { get; private set; }
 
     public bool IsBusy { get; private set; }
+
+    public OperationProgress? Progress { get; private set; }
 
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
@@ -59,13 +63,32 @@ public class Repository
             await semaphore.WaitAsync();
         }
 
+        // Only a remote operation shows progress.
+        // The remote lock lets one run at a time.
+        // An index command that runs beside it therefore never replaces its progress.
+        var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperationCount(1);
+        if (showsProgress)
+        {
+            SetProgress(new OperationProgress(operation.Name, Step: null));
+        }
+
+        // Git reports steps on the thread that reads its output.
+        // Posting them to the starting thread keeps them ahead of the end of the operation that clears the progress.
+        var startingContext = SynchronizationContext.Current;
         try
         {
-            await RunThenPublishAsync(operation);
+            await RunThenPublishAsync(
+                operation,
+                step => startingContext.PostOrRun(() => SetProgress(new OperationProgress(operation.Name, step))));
         }
         finally
         {
+            if (showsProgress)
+            {
+                SetProgress(null);
+            }
+
             ChangeRunningOperationCount(-1);
             foreach (var semaphore in locks)
             {
@@ -90,11 +113,11 @@ public class Repository
             ? _git.GetStagedDiffAsync(Location, change.Path, cancellationToken)
             : _git.GetUnstagedDiffAsync(Location, change.Path, cancellationToken);
 
-    private async Task RunThenPublishAsync(GitOperation operation)
+    private async Task RunThenPublishAsync(GitOperation operation, Action<GitProgress> onProgress)
     {
         try
         {
-            await operation.Run(_git, Location);
+            await operation.Run(_git, Location, onProgress);
         }
         catch
         {
@@ -122,6 +145,12 @@ public class Repository
         }
 
         return locks;
+    }
+
+    private void SetProgress(OperationProgress? progress)
+    {
+        Progress = progress;
+        ProgressChanged?.Invoke();
     }
 
     private void ChangeRunningOperationCount(int change)

@@ -113,8 +113,8 @@ public class GitRunner
 
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are therefore read from the start.
-        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var outputTask = ReadErrorAsync(process.StandardOutput, onLine: null, cancellationToken);
+        var errorTask = ReadErrorAsync(process.StandardError, command.OnErrorLine, cancellationToken);
 
         // Standard input is always closed so that git never waits for it.
         if (command.StandardInput is not null)
@@ -135,6 +135,45 @@ public class GitRunner
         }
 
         return new GitResult(process.ExitCode, await outputTask, await errorTask);
+    }
+
+    // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
+    // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
+    // A carriage return therefore ends a line too.
+    private static async Task<string> ReadErrorAsync(StreamReader reader, Action<string>? onLine, CancellationToken cancellationToken)
+    {
+        var all = new StringBuilder();
+        var line = new StringBuilder();
+        var buffer = new char[4096];
+        int count;
+        while ((count = await reader.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            all.Append(buffer, 0, count);
+            if (onLine is null)
+            {
+                continue;
+            }
+
+            foreach (var character in buffer.AsSpan(0, count))
+            {
+                if (character is not ('\r' or '\n'))
+                {
+                    line.Append(character);
+                }
+                else if (line.Length > 0)
+                {
+                    onLine(line.ToString());
+                    line.Clear();
+                }
+            }
+        }
+
+        if (onLine is not null && line.Length > 0)
+        {
+            onLine(line.ToString());
+        }
+
+        return all.ToString();
     }
 
     private static void KillIfRunning(Process process)
