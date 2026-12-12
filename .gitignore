@@ -1,0 +1,10 @@
+bin/
+obj/
+TestResults/
+
+.idea/
+.vs/
+*.user
+
+.DS_Store
+Thumbs.db

@@ -1,0 +1,53 @@
+using Branchy.Models;
+
+namespace Branchy.Services;
+
+/// <summary>
+/// Parses <c>git branch --all</c> with <see cref="Format"/>.
+/// Each line has the short name, the current marker, the full name and the name without the remote.
+/// A NUL byte separates them because a branch name can contain any other separator such as "|".
+/// </summary>
+public static class GitBranchParser
+{
+    public const string Format = "%(refname:short)%00%(HEAD)%00%(refname)%00%(refname:lstrip=3)";
+
+    private const char FieldSeparator = '\0';
+    private const int FieldCount = 4;
+    private const string CurrentMarker = "*";
+    private const string RemoteRefPrefix = "refs/remotes/";
+    private const string RemoteHeadSuffix = "/HEAD";
+
+    public static IReadOnlyList<Branch> Parse(string branchOutput)
+    {
+        return branchOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(ParseLine)
+            .OfType<Branch>()
+            .ToList();
+    }
+
+    private static Branch? ParseLine(string line)
+    {
+        var fields = line.Split(FieldSeparator);
+        if (fields.Length != FieldCount)
+        {
+            throw new FormatException($"Expected {FieldCount} fields in git branch line: {line}");
+        }
+
+        var name = fields[0];
+        var isCurrent = fields[1] == CurrentMarker;
+        var fullName = fields[2];
+        var isRemote = fullName.StartsWith(RemoteRefPrefix, StringComparison.Ordinal);
+
+        // refs/remotes/origin/HEAD points at the remote's default branch and is not a branch itself.
+        if (isRemote && fullName.EndsWith(RemoteHeadSuffix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // "lstrip=3" removes "refs/remotes/origin" from a remote branch.
+        // From a local branch it would remove a part of the name.
+        var localName = isRemote ? fields[3] : name;
+        return new Branch(name, localName, isCurrent, isRemote);
+    }
+}
