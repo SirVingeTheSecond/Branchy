@@ -135,6 +135,14 @@ public sealed partial class DiffViewModel : ViewModelBase
         {
             await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), read => ShowRead(change.Change, read));
         }
+        catch (GitException) when (_repository.IsStatusReadAfterWritePending)
+        {
+            // A write can remove the file while git reads its diff.
+            // The write then reads the status again and the new file list selects the file again.
+            // That selection reads the diff again.
+            // A failure that comes after the write ended is from a read that the new read replaced.
+            // The latest read drops it.
+        }
         catch (Exception exception)
         {
             ErrorBanner.Report(exception);

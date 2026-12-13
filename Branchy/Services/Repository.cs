@@ -39,6 +39,7 @@ public sealed class Repository : IDisposable
     private bool _refreshIndexOnNextRefresh;
 
     private int _runningOperations;
+    private int _runningStatusWrites;
 
     private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
     {
@@ -92,6 +93,11 @@ public sealed class Repository : IDisposable
     public string? LocalOperationName { get; private set; }
 
     /// <summary>
+    /// Whether a running write reads the status again when it ends.
+    /// </summary>
+    public bool IsStatusReadAfterWritePending => Volatile.Read(ref _runningStatusWrites) > 0;
+
+    /// <summary>
     /// Opens the repository that contains the folder.
     /// The folder can be a subfolder of the working tree.
     /// Fails with a <see cref="GitException"/> when the folder is in no repository or git does not trust its owner.
@@ -124,7 +130,13 @@ public sealed class Repository : IDisposable
         // The remote lock lets one run at a time.
         // An index command that runs beside it sets only its own name and therefore never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
+        var readsStatus = operation.Changes.HasFlag(RepositoryArea.Status);
         ChangeRunningOperations(1);
+        if (readsStatus)
+        {
+            Interlocked.Increment(ref _runningStatusWrites);
+        }
+
         if (showsProgress)
         {
             SetProgress(new OperationProgress(operation.Name, Step: null));
@@ -154,6 +166,11 @@ public sealed class Repository : IDisposable
             else
             {
                 SetLocalOperationName(null);
+            }
+
+            if (readsStatus)
+            {
+                Interlocked.Decrement(ref _runningStatusWrites);
             }
 
             ChangeRunningOperations(-1);
