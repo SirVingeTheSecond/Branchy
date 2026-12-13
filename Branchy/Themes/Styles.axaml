@@ -50,7 +50,7 @@
   </Style>
 
   <Style Selector="TextBlock.section">
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -66,6 +66,12 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="4" />
+  </Style>
+
+  <!-- Windows marks the default command of a context menu in bold. -->
+  <!-- It is the command that Enter on the selected row runs. -->
+  <Style Selector="MenuItem.default">
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
 
   <!-- A list has the background of its pane like the diff and the commit message. -->

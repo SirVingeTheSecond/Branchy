@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Branchy.Models;
 using Branchy.Services;
@@ -86,6 +87,17 @@ public sealed partial class MainWindow : Window
     private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
 
     private void OnExitClick(object? sender, RoutedEventArgs args) => Close();
+
+    // A refresh replaces the items of a list and removes the focused row with them.
+    // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
+    private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
+    {
+        var list = (TableView)sender!;
+        if (list.SelectedItem is { } item && FocusManager?.GetFocusedElement() is null)
+        {
+            Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
+        }
+    }
 
     // Avalonia has no command binding for a double tap.
     // A double tap on the column headers switches nothing.

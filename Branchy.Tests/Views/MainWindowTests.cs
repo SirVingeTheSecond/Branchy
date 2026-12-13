@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Branchy.Models;
 using Branchy.Tests.ViewModels;
 using Branchy.ViewModels;
 using Branchy.Views;
@@ -43,15 +44,82 @@ public sealed class MainWindowTests
                 messageBox.IsFocused.Should().BeTrue();
                 var (gesture, command) = GetShortcut(shortcut, viewModel, workspace);
 
-                window.KeyPress(gesture.Key, (RawInputModifiers)gesture.KeyModifiers, PhysicalKey.None, null);
-                window.KeyRelease(gesture.Key, (RawInputModifiers)gesture.KeyModifiers, PhysicalKey.None, null);
-                Dispatcher.UIThread.RunJobs();
+                Press(window, gesture);
 
                 command.ExecutionTask.Should().NotBeNull();
                 window.GetLogicalDescendants().OfType<MenuItem>().Single(item => item.Command == command).InputGesture.Should().Be(gesture);
                 window.Close();
             },
             CancellationToken.None);
+
+    [Theory]
+    [InlineData("UnstagedList", "Space", "stage unstaged.txt")]
+    [InlineData("UnstagedList", "Enter", "stage unstaged.txt")]
+    [InlineData("UnstagedList", "Shift+Delete", "restore unstaged.txt")]
+    [InlineData("StagedList", "Space", "unstage staged.txt")]
+    [InlineData("StagedList", "Enter", "unstage staged.txt")]
+    public Task FileList_Key_RunsItsCommandOnTheSelectedFile(string listName, string key, string expectedCommand) =>
+        HeadlessTestApp.Session.Dispatch(
+            () =>
+            {
+                var window = ShowWindowWithChanges();
+                FocusRow(window, listName, 0);
+
+                Press(window, KeyGesture.Parse(key));
+
+                _context.Git.Commands.Should().Equal(expectedCommand);
+                window.Close();
+            },
+            CancellationToken.None);
+
+    // The fake git status does not change and the refresh after the stage replaces the rows with equal ones.
+    [Fact]
+    public Task FileList_RefreshThatReplacesTheFocusedRow_KeepsTheKeysWorking() =>
+        HeadlessTestApp.Session.Dispatch(
+            () =>
+            {
+                var window = ShowWindowWithChanges();
+                FocusRow(window, "UnstagedList", 0);
+                Press(window, new KeyGesture(Key.Space));
+
+                Press(window, new KeyGesture(Key.Space));
+
+                _context.Git.Commands.Should().Equal("stage unstaged.txt", "stage unstaged.txt");
+                window.Close();
+            },
+            CancellationToken.None);
+
+    private MainWindow ShowWindowWithChanges()
+    {
+        _context.ConfirmsDiscard = true;
+        _context.Git.Status = new RepositoryStatus(
+            new BranchStatus("main", 0, 0),
+            [new FileChange("staged.txt", FileChangeKind.Modified, IsStaged: true), new FileChange("unstaged.txt", FileChangeKind.Modified, IsStaged: false)]);
+        var viewModel = _context.CreateMainWindow();
+        viewModel.OpenRecentCommand.Execute(AppContext.BaseDirectory);
+        Dispatcher.UIThread.RunJobs();
+        var window = new MainWindow { Settings = _context.Settings, DataContext = viewModel };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static void FocusRow(Window window, string listName, int index)
+    {
+        var list = window.FindControl<TableView>(listName)!;
+        list.SelectedIndex = index;
+        Dispatcher.UIThread.RunJobs();
+        list.ContainerFromIndex(index)!.Focus(NavigationMethod.Tab);
+    }
+
+    // RawInputModifiers gives Alt, Control, Shift and Meta the same values as KeyModifiers.
+    private static void Press(Window window, KeyGesture gesture)
+    {
+        var modifiers = (RawInputModifiers)gesture.KeyModifiers;
+        window.KeyPress(gesture.Key, modifiers, PhysicalKey.None, null);
+        window.KeyRelease(gesture.Key, modifiers, PhysicalKey.None, null);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static (KeyGesture Gesture, IAsyncRelayCommand Command) GetShortcut(
         string shortcut,
