@@ -4,24 +4,47 @@
              x:Class="Branchy.Views.DiffView"
              x:DataType="vm:DiffViewModel">
   <Panel>
-    <ListBox Name="DiffList"
-             Classes="diff"
-             ItemsSource="{Binding Rows}"
-             Selection="{Binding Selection}"
-             SelectionMode="Multiple"
-             KeyDown="OnDiffListKeyDown">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:DiffRowViewModel">
-          <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
-            <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsHeaderOrMarker}" />
-          </Border>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
     <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasFile}" />
-    <StackPanel IsVisible="{Binding NotShownReason, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
-      <TextBlock Classes="placeholder" Text="{Binding NotShownReason}" />
-      <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding CanShowLargeDiff}" />
-    </StackPanel>
+    <DockPanel IsVisible="{Binding HasFile}">
+      <TextBlock DockPanel.Dock="Top"
+                 Classes="section"
+                 Margin="6,2"
+                 Text="{Binding LineNote}"
+                 IsVisible="{Binding LineNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Panel>
+        <ListBox Name="DiffList"
+                 Classes="diff"
+                 ItemsSource="{Binding Rows}"
+                 Selection="{Binding Selection}"
+                 SelectionMode="Multiple"
+                 KeyDown="OnDiffListKeyDown">
+          <ListBox.KeyBindings>
+            <KeyBinding Gesture="S" Command="{Binding StageLinesCommand}" />
+            <KeyBinding Gesture="U" Command="{Binding UnstageLinesCommand}" />
+            <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardLinesCommand}" />
+          </ListBox.KeyBindings>
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="S" />
+              <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="U" />
+              <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="Shift+Delete" />
+              <Separator />
+              <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DiffRowViewModel">
+              <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsHeaderOrMarker}" />
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel IsVisible="{Binding NotShownReason, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+          <TextBlock Classes="placeholder" Text="{Binding NotShownReason}" />
+          <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding CanShowLargeDiff}" />
+        </StackPanel>
+      </Panel>
+    </DockPanel>
   </Panel>
 </UserControl>

@@ -44,6 +44,24 @@ public class GitOperation
             ? git.DeleteUntrackedAsync(location.WorkingTree, change.Path)
             : git.RestoreAsync(location.WorkingTree, change.Path));
 
+    public static GitOperation StageLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Staging lines",
+            new ShownLineSelection(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.Forward, (git, workingTree, patch) => git.StagePatchAsync(workingTree, patch), Stage(change)));
+
+    public static GitOperation UnstageLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Unstaging lines",
+            new ShownLineSelection(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.Reverse, (git, workingTree, patch) => git.UnstagePatchAsync(workingTree, patch), Unstage(change)));
+
+    public static GitOperation DiscardLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Discarding lines",
+            new ShownLineSelection(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.Reverse, (git, workingTree, patch) => git.DiscardPatchAsync(workingTree, patch), Discard(change)));
+
     // The first commit of a repository creates its branch.
     public static GitOperation Commit(string message) =>
         IndexWrite("Committing", RepositoryAreas.All, (git, location) => git.CommitAsync(location.WorkingTree, message));
@@ -75,6 +93,29 @@ public class GitOperation
     private static GitOperation IndexWrite(string name, RepositoryAreas changedAreas, Func<IGitService, RepositoryLocation, Task> run) =>
         new(name, changedAreas, RepositoryLocks.Index, (git, location, _, _) => run(git, location));
 
+    // A diff that changed after it was shown would make the selection point at other lines.
+    // lazygit avoids the same problem by reading the diff again on every key.
+    // A selection of every changed line runs the operation on the whole file, as lazygit does.
+    // An added, deleted or mode-changed file then keeps its real state.
+    private static GitOperation LineWrite(string name, ShownLineSelection shown, LinePatch patch) =>
+        IndexWrite(name, RepositoryAreas.Status, async (git, location) =>
+        {
+            var current = await GetWorkingTreeDiffAsync(git, location, shown.Change, CancellationToken.None);
+            if (current.Text != shown.ShownDiff)
+            {
+                throw new InvalidOperationException($"The diff of {shown.Change.Path} changed after it was shown. Select the lines again.");
+            }
+
+            var diff = DiffParser.Parse(shown.ShownDiff).Single();
+            if (shown.Selection.CoversEveryChangedLineOf(diff))
+            {
+                await patch.WholeFile.Run(git, location, _ => { }, CancellationToken.None);
+                return;
+            }
+
+            await patch.Apply(git, location.WorkingTree, patch.Build(shown.Change.Path, diff, shown.Selection));
+        });
+
     public static Task<DiffOutput> GetWorkingTreeDiffAsync(IGitService git, RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
     {
         if (change.IsStaged)
@@ -99,4 +140,11 @@ public class GitOperation
         {
         }
     }
+
+    private record ShownLineSelection(FileChange Change, string ShownDiff, LineSelection Selection);
+
+    private record LinePatch(
+        Func<string, FileDiff, LineSelection, string> Build,
+        Func<IGitService, string, string, Task> Apply,
+        GitOperation WholeFile);
 }

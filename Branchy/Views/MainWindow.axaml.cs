@@ -1,9 +1,10 @@
-using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -15,12 +16,14 @@ public partial class MainWindow : Window
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private CommandLogWindow? _commandLogWindow;
+    private ListBox? _lastFocusedList;
 
     // The settings come through a required property because Avalonia's XAML loader needs a constructor without parameters.
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(SelectingItemsControl.SelectionChangedEvent, OnListSelectionChanged);
+        AddHandler(GotFocusEvent, OnListGotFocus);
 
         Opened += (_, _) => RestoreWindowState();
         PositionChanged += (_, _) => RememberNormalBounds();
@@ -99,8 +102,21 @@ public partial class MainWindow : Window
         _commandLogWindow.Show(this);
     }
 
+    // A TableView is a ListBox.
+    // A menu and a combo box select items too and are not lists.
+    private static ListBox? ListOf(object? source) => (source as Visual)?.FindAncestorOfType<ListBox>(includeSelf: true);
+
+    private void OnListGotFocus(object? sender, FocusChangedEventArgs args)
+    {
+        if (ListOf(args.Source) is { } list)
+        {
+            _lastFocusedList = list;
+        }
+    }
+
     // A refresh replaces the items of a list and removes the focused row with them.
-    // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
+    // The selected row then takes the focus so that the keys keep working in the list.
+    // Only the list that had the focus last takes it back because a refresh of the file lists also reloads the diff.
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
         if (args.Source is not ListBox list)
@@ -108,7 +124,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (list.SelectedItem is { } item && FocusManager?.GetFocusedElement() is null)
+        var hadFocusLast = _lastFocusedList is null || _lastFocusedList == list;
+        if (list.SelectedItem is { } item && hadFocusLast && FocusManager?.GetFocusedElement() is null)
         {
             Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
         }

@@ -30,7 +30,7 @@ public class WorkspaceViewModel : ViewModelBase
         _localRunningText = new DelayedRunningText(time);
         Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
-        Diff = new DiffViewModel(repository, errorBanner);
+        Diff = new DiffViewModel(repository, confirmDiscard, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
         CommandLog = new CommandLogViewModel(repository);
 

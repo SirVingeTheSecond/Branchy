@@ -7,11 +7,12 @@ using Xunit;
 namespace Branchy.Tests.Services;
 
 /// <summary>
-/// Builds patches of selected lines and applies them with the real git to temporary repositories.
+/// Stages, unstages and discards selected lines with the real git in temporary repositories.
 /// </summary>
-public class PatchBuilderTests : IDisposable
+public class LineOperationTests : IDisposable
 {
     private const string DefaultPath = "file.txt";
+    private const string HunkHeaderSelector = "@@";
 
     private readonly GitCliService _git = new();
     private readonly TemporaryGitRepository _gitRepository = new();
@@ -26,7 +27,9 @@ public class PatchBuilderTests : IDisposable
     }
 
     /// <param name="Head">The committed file, or null for a repository without a commit.</param>
-    /// <param name="Selected">Each selected line as its first character and its text without a carriage return.</param>
+    /// <param name="ExpectedIndex">The staged file afterwards, or null when the index has no such file.</param>
+    /// <param name="Selected">Each selected line as its first character and its text without a carriage return.
+    /// A hunk header is "@@" and the index of its hunk.</param>
     /// <param name="Settings">Git settings of the repository such as "core.autocrlf=true".</param>
     public record Case(
         string? Head,
@@ -34,7 +37,7 @@ public class PatchBuilderTests : IDisposable
         string WorkingTree,
         LineOperation Operation,
         string[] Selected,
-        string ExpectedIndex,
+        string? ExpectedIndex,
         string ExpectedWorkingTree,
         string Path = DefaultPath,
         string[]? Settings = null);
@@ -51,6 +54,9 @@ public class PatchBuilderTests : IDisposable
         ["one line of the first hunk and the second hunk after it"] = new(
             Lines(1, 12), Lines(1, 12), "1\nA\nB\n" + Lines(2, 10) + "Y\n12\n", LineOperation.Stage, ["+A", "-11", "+Y"],
             "1\nA\n" + Lines(2, 10) + "Y\n12\n", "1\nA\nB\n" + Lines(2, 10) + "Y\n12\n"),
+        ["the second hunk by its header"] = new(
+            Lines(1, 12), Lines(1, 12), "1\ntwo\n" + Lines(3, 10) + "eleven\n12\n", LineOperation.Stage, ["@@1"],
+            Lines(1, 10) + "eleven\n12\n", "1\ntwo\n" + Lines(3, 10) + "eleven\n12\n"),
         ["unstage one line"] = new(
             "a\nb\nc\n", "a\nB\nc\nd\n", "a\nB\nc\nd\n", LineOperation.Unstage, ["+d"],
             "a\nB\nc\n", "a\nB\nc\nd\n"),
@@ -83,28 +89,52 @@ public class PatchBuilderTests : IDisposable
             "a\nb\n", "a\r\nb\r\nd\r\n", Settings: ["core.autocrlf=true"]),
         ["unstage one line before the first commit"] = new(
             null, "a\nb\n", "a\nb\n", LineOperation.Unstage, ["+b"],
-            "a\n", "a\nb\n")
+            "a\n", "a\nb\n"),
+        ["unstage every line of a new file"] = new(
+            null, "a\nb\n", "a\nb\n", LineOperation.Unstage, ["+a", "+b"],
+            null, "a\nb\n")
     };
 
     public static TheoryData<string> CaseNames => [.. Cases.Keys];
 
     [Theory]
     [MemberData(nameof(CaseNames))]
-    public async Task RunAsync_WithLineSelection_LeavesTheExpectedFiles(string caseName)
+    public Task RunAsync_WithLineSelection_LeavesTheExpectedFiles(string caseName) => UIThread.Run(async () =>
     {
         var lineCase = Cases[caseName];
         Arrange(lineCase);
         var isStaged = lineCase.Operation == LineOperation.Unstage;
-        var change = new FileChange(lineCase.Path, FileChangeKind.Modified, isStaged);
-        var read = await GitOperation.GetWorkingTreeDiffAsync(_git, await _git.GetLocationAsync(_gitRepository.Path), change, TestContext.Current.CancellationToken);
-        var diff = DiffParser.Parse(read.Text).Single();
+        var change = new FileChange(lineCase.Path, lineCase.Head is null ? FileChangeKind.Added : FileChangeKind.Modified, isStaged);
+        var repository = await Repository.OpenAsync(_git, _gitRepository.Path);
+        var output = await repository.GetDiffAsync(change, TestContext.Current.CancellationToken);
+        var diff = DiffParser.Parse(output.Text).Single();
         var selection = LineSelection.Of(diff, lineCase.Selected.Select(line => Find(diff, line)));
 
-        await ApplyAsync(lineCase.Operation, lineCase.Path, diff, selection);
+        await repository.RunAsync(OperationOf(lineCase.Operation, change, output.Text, selection), TestContext.Current.CancellationToken);
 
-        _gitRepository.RunGit(["show", $":{lineCase.Path}"]).Should().Be(lineCase.ExpectedIndex);
+        var staged = _gitRepository.RunGit(["ls-files", "--", lineCase.Path]).Length == 0 ? null : _gitRepository.RunGit(["show", $":{lineCase.Path}"]);
+        staged.Should().Be(lineCase.ExpectedIndex);
         (await File.ReadAllTextAsync(_gitRepository.FullPath(lineCase.Path), TestContext.Current.CancellationToken)).Should().Be(lineCase.ExpectedWorkingTree);
-    }
+    });
+
+    [Fact]
+    public Task RunAsync_WithLineOperationOnChangedFile_RefusesAndLeavesTheIndex() => UIThread.Run(async () =>
+    {
+        _gitRepository.RunGit(["config", "core.autocrlf", "false"]);
+        _gitRepository.CommitFile(DefaultPath, "a\nb\n");
+        _gitRepository.WriteFile(DefaultPath, "a\nB\nc\n");
+        var change = new FileChange(DefaultPath, FileChangeKind.Modified, IsStaged: false);
+        var repository = await Repository.OpenAsync(_git, _gitRepository.Path);
+        var shown = await repository.GetDiffAsync(change, TestContext.Current.CancellationToken);
+        var diff = DiffParser.Parse(shown.Text).Single();
+        var selection = LineSelection.Of(diff, [Find(diff, "+c")]);
+        _gitRepository.WriteFile(DefaultPath, "a\nB\nC\nc\n");
+
+        var stage = () => repository.RunAsync(GitOperation.StageLines(change, shown.Text, selection), TestContext.Current.CancellationToken);
+
+        await stage.Should().ThrowAsync<InvalidOperationException>().WithMessage($"The diff of {DefaultPath} changed after it was shown.*");
+        _gitRepository.RunGit(["diff", "--cached", "--name-only"]).Should().BeEmpty();
+    });
 
     private void Arrange(Case lineCase)
     {
@@ -124,17 +154,22 @@ public class PatchBuilderTests : IDisposable
         _gitRepository.WriteFile(lineCase.Path, lineCase.WorkingTree);
     }
 
-    private Task ApplyAsync(LineOperation operation, string path, FileDiff diff, LineSelection selection) => operation switch
+    private static GitOperation OperationOf(LineOperation operation, FileChange change, string shownDiff, LineSelection selection) => operation switch
     {
-        LineOperation.Stage => _git.StagePatchAsync(_gitRepository.Path, PatchBuilder.Forward(path, diff, selection)),
-        LineOperation.Unstage => _git.UnstagePatchAsync(_gitRepository.Path, PatchBuilder.Reverse(path, diff, selection)),
-        LineOperation.Discard => _git.DiscardPatchAsync(_gitRepository.Path, PatchBuilder.Reverse(path, diff, selection)),
+        LineOperation.Stage => GitOperation.StageLines(change, shownDiff, selection),
+        LineOperation.Unstage => GitOperation.UnstageLines(change, shownDiff, selection),
+        LineOperation.Discard => GitOperation.DiscardLines(change, shownDiff, selection),
         _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "Unknown line operation.")
     };
 
     // Finds the one hunk line with this first character and text.
     private static (int HunkIndex, int? LineIndex) Find(FileDiff diff, string selected)
     {
+        if (selected.StartsWith(HunkHeaderSelector))
+        {
+            return (int.Parse(selected[HunkHeaderSelector.Length..]), null);
+        }
+
         var matches =
             from hunkIndex in Enumerable.Range(0, diff.Hunks.Count)
             from lineIndex in Enumerable.Range(0, diff.Hunks[hunkIndex].Lines.Count)
