@@ -15,7 +15,8 @@ public enum GitErrorKind
     LocalChangesWouldBeOverwritten,
     PushRejected,
     NothingToCommit,
-    AuthenticationFailed
+    AuthenticationFailed,
+    BranchNotFullyMerged
 }
 
 /// <summary>
@@ -45,7 +46,9 @@ public sealed partial class GitException : Exception
         // Only the two reasons below mean that the remote branch has commits the local one lacks.
         (GitErrorKind.PushRejected, new Regex(@"\[rejected\].*\((fetch first|non-fast-forward)\)")),
         (GitErrorKind.NothingToCommit, new Regex("nothing to commit|no changes added to commit")),
-        (GitErrorKind.AuthenticationFailed, new Regex(@"Authentication failed|could not read Username|Permission denied \(publickey"))
+        (GitErrorKind.AuthenticationFailed, new Regex(@"Authentication failed|could not read Username|Permission denied \(publickey")),
+        // Git 2.56 starts the message with "the branch" and older versions with "The branch".
+        (GitErrorKind.BranchNotFullyMerged, new Regex("is not fully merged"))
     ];
 
     public GitException(string standardError, string standardOutput = "")
@@ -96,6 +99,7 @@ public sealed partial class GitException : Exception
         GitErrorKind.PushRejected => "The remote has commits this branch does not have. Pull first, then push.",
         GitErrorKind.NothingToCommit => "Nothing is staged to commit.",
         GitErrorKind.AuthenticationFailed => "Git could not sign in to the remote.",
+        GitErrorKind.BranchNotFullyMerged => "The branch has commits that no other branch has.",
         GitErrorKind.Unknown => FirstErrorLine(standardError),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown git error kind.")
     };

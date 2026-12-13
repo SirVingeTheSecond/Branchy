@@ -109,7 +109,7 @@ public sealed class MainWindowTests
 
     private MainWindow ShowWindowWithChanges()
     {
-        _context.Confirms = true;
+        _context.Answer = _ => true;
         _context.Git.Status = new RepositoryStatus(
             new UpstreamCounts(0, 0),
             [new FileChange("staged.txt", FileChangeKind.Modified, IsStaged: true), new FileChange("unstaged.txt", FileChangeKind.Modified, IsStaged: false)]);

@@ -37,7 +37,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), time);
         _localStatus = new DelayedStatus(time);
         Changes = new ChangesViewModel(repository, confirm, errorBanner);
-        Branches = new BranchesViewModel(repository, askBranchName, errorBanner);
+        Branches = new BranchesViewModel(repository, confirm, askBranchName, errorBanner);
         Diff = new DiffViewModel(repository, confirm, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
         CommandLog = new CommandLogViewModel(repository);

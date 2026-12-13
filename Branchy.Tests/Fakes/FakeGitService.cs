@@ -100,6 +100,10 @@ public sealed class FakeGitService : IGitService
     public Task RenameBranchAsync(string repositoryPath, string localBranchName, string newLocalBranchName) =>
         Record($"branch -m {localBranchName} {newLocalBranchName}");
 
+    public Task DeleteBranchAsync(string repositoryPath, string localBranchName) => Record($"branch -d {localBranchName}");
+
+    public Task ForceDeleteBranchAsync(string repositoryPath, string localBranchName) => Record($"branch -D {localBranchName}");
+
     public Task<string?> FormatBranchNameAsync(string repositoryPath, string typedName) => Task.FromResult<string?>(typedName);
 
     public Task StageAsync(string repositoryPath, string relativePath) => Record($"stage {relativePath}");

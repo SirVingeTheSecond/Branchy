@@ -182,12 +182,14 @@
               <TableView.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
                 <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
+                <KeyBinding Gesture="Shift+Delete" Command="{Binding DeleteCommand}" />
               </TableView.KeyBindings>
               <TableView.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
                   <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
                   <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="F2" />
+                  <MenuItem Header="_Delete..." Command="{Binding DeleteCommand}" InputGesture="Shift+Delete" />
                 </ContextMenu>
               </TableView.ContextMenu>
               <TableView.Columns>

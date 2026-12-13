@@ -95,6 +95,17 @@ public interface IGitService
     Task RenameBranchAsync(string repositoryPath, string localBranchName, string newLocalBranchName);
 
     /// <summary>
+    /// Deletes the local branch.
+    /// Git refuses a branch whose commits are not merged into HEAD or into its upstream.
+    /// </summary>
+    Task DeleteBranchAsync(string repositoryPath, string localBranchName);
+
+    /// <summary>
+    /// Deletes the local branch even when its commits are not merged anywhere.
+    /// </summary>
+    Task ForceDeleteBranchAsync(string repositoryPath, string localBranchName);
+
+    /// <summary>
     /// Returns the branch name that git makes of the typed name, or null when git refuses it as a branch name.
     /// Git expands a name such as "@{-1}" to the branch it stands for.
     /// </summary>

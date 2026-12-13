@@ -102,4 +102,52 @@ public sealed class BranchesViewModelTests
 
         _context.BranchNameRefusals.Should().ContainSingle().Which.Should().Contain(gitsMessage);
     }
+
+    [Fact]
+    public async Task DeleteCommand_OnTheCurrentBranch_IsDisabled()
+    {
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.IsCurrent);
+
+        workspace.Branches.DeleteCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteBranch_NotFullyMerged_AsksBeforeForcing(bool forces)
+    {
+        using var repository = new TempGitRepository();
+        repository.CommitFile("file.txt", "content");
+        repository.RunGit(["switch", "-c", "topic"]);
+        repository.CommitFile("topic.txt", "content");
+        repository.RunGit(["switch", "main"]);
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
+        _context.Answer = confirmation => confirmation.Action == "Delete" || forces;
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == "topic");
+
+        await workspace.Branches.DeleteCommand.ExecuteAsync(null);
+
+        _context.Confirmations.Select(confirmation => confirmation.Action).Should().Equal("Delete", "Delete anyway");
+        workspace.Branches.Branches.Any(branch => branch.Name == "topic").Should().Be(!forces);
+        _context.ErrorBanner.HasMessage.Should().BeFalse();
+    }
+
+    // The failure is not the unmerged one and therefore asks no second question.
+    [Fact]
+    public async Task DeleteBranch_CheckedOutInALinkedWorktree_ShowsTheWorktreePath()
+    {
+        using var repository = new TempGitRepository();
+        repository.CommitFile("file.txt", "content");
+        var linked = repository.AddLinkedWorktree();
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
+        _context.Answer = _ => true;
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == Path.GetFileName(linked));
+
+        await workspace.Branches.DeleteCommand.ExecuteAsync(null);
+
+        _context.Confirmations.Should().ContainSingle();
+        _context.ErrorBanner.Message.Should().Contain("used by worktree at").And.Contain(Path.GetFileName(linked));
+    }
 }

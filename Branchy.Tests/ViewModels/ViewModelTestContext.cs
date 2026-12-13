@@ -18,9 +18,14 @@ public sealed class ViewModelTestContext
     public ErrorBannerViewModel ErrorBanner { get; } = new(new FakeLogService());
 
     /// <summary>
-    /// The answer to every confirmation.
+    /// Answers each confirmation.
     /// </summary>
-    public bool Confirms { get; set; }
+    public Func<Confirmation, bool> Answer { get; set; } = _ => false;
+
+    /// <summary>
+    /// Every confirmation asked, in order.
+    /// </summary>
+    public List<Confirmation> Confirmations { get; } = [];
 
     /// <summary>
     /// The answers the name window submits in order until the view model accepts one or none is left.
@@ -43,7 +48,11 @@ public sealed class ViewModelTestContext
     public MainWindowViewModel CreateMainWindow() =>
         new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmAsync, AskBranchNameAsync, Time, ErrorBanner);
 
-    private Task<bool> ConfirmAsync(Confirmation confirmation) => Task.FromResult(Confirms);
+    private Task<bool> ConfirmAsync(Confirmation confirmation)
+    {
+        Confirmations.Add(confirmation);
+        return Task.FromResult(Answer(confirmation));
+    }
 
     private async Task AskBranchNameAsync(BranchNameRequest request, Func<BranchNameAnswer, Task<string?>> submit)
     {
