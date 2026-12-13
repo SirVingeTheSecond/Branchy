@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -82,6 +83,8 @@ public sealed partial class MainWindow : Window
     }
 
     private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
+
+    private void OnExitClick(object? sender, RoutedEventArgs args) => Close();
 
     // Avalonia has no command binding for a double tap.
     private void OnBranchDoubleTapped(object? sender, TappedEventArgs args)

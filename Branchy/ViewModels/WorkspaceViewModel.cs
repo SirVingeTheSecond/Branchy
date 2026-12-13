@@ -28,11 +28,13 @@ public sealed class WorkspaceViewModel : ViewModelBase
         RefreshCommand = CreateCommand(repository.RefreshAsync);
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
         PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
-        CancelRemoteCommand = new RelayCommand(() =>
-        {
-            PullCommand.Cancel();
-            PushCommand.Cancel();
-        });
+        CancelRemoteCommand = new RelayCommand(
+            () =>
+            {
+                PullCommand.Cancel();
+                PushCommand.Cancel();
+            },
+            () => IsRemoteRunning);
         NotifyWhenRunning(nameof(IsRemoteRunning), PullCommand, PushCommand);
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
@@ -136,6 +138,15 @@ public sealed class WorkspaceViewModel : ViewModelBase
     }
 
     private void OnProgressChanged() => OnPropertyChanged(nameof(ProgressText));
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs args)
+    {
+        base.OnPropertyChanged(args);
+        if (args.PropertyName == nameof(IsRemoteRunning))
+        {
+            CancelRemoteCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     private void OnSnapshotChanged() => OnPropertyChanged(nameof(BranchText));
 

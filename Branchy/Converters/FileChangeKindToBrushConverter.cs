@@ -8,7 +8,7 @@ namespace Branchy.Converters;
 
 /// <summary>
 /// Gives each kind of file change the background of its badge.
-/// The white letter on the badge is readable on each color in both the light and the dark theme.
+/// The white letter of the dark theme is readable on each color.
 /// </summary>
 public sealed class FileChangeKindToBrushConverter : IValueConverter
 {

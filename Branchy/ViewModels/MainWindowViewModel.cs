@@ -11,7 +11,7 @@ namespace Branchy.ViewModels;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private const string UntrustedRepositoryMessage =
-        "Git does not trust the owner of this repository. Click \"Trust Repository\" to add it to safe.directory.";
+        "Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.";
 
     private readonly IGitService _git;
     private readonly IFileDialogService _fileDialog;
@@ -37,7 +37,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OpenCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
         BrowseCommand = CreateCommand(BrowseAsync);
-        TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync);
+        TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync, () => CanTrustRepository);
         ToggleThemeCommand = new RelayCommand(theme.ToggleTheme);
 
         // The generated setter notifies OpenCommand and therefore runs after the command exists.
@@ -76,6 +76,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanTrustRepository))]
+    [NotifyCanExecuteChangedFor(nameof(TrustRepositoryCommand))]
     private partial string? UntrustedPath { get; set; }
 
     public bool CanTrustRepository => UntrustedPath is not null;
@@ -121,7 +122,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private void OnRepositoryBusyChanged() => OnPropertyChanged(nameof(IsBusy));
 
-    // The Trust Repository button belongs to the message about the untrusted repository.
+    // The Trust repository button belongs to the message about the untrusted repository.
     private void OnErrorBannerPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(ErrorBannerViewModel.HasMessage) && !ErrorBanner.HasMessage)
