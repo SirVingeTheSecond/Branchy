@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Branchy.Models;
 
 namespace Branchy.Services;
@@ -23,16 +24,16 @@ public class JsonSettingsService : ISettingsService
         _settings = Load();
     }
 
-    public string? GetLastRepositoryPath() => _settings.LastRepositoryPath;
+    public IReadOnlyList<string> GetRecentRepositories() => _settings.RecentRepositories;
 
-    public void SetLastRepositoryPath(string? path)
+    public void SetRecentRepositories(IReadOnlyList<string> paths)
     {
-        if (_settings.LastRepositoryPath == path)
+        if (_settings.RecentRepositories.SequenceEqual(paths))
         {
             return;
         }
 
-        _settings.LastRepositoryPath = path;
+        _settings.RecentRepositories = paths;
         Save();
     }
 
@@ -99,10 +100,13 @@ public class JsonSettingsService : ISettingsService
         }
     }
 
-    private class StoredSettings
+    private class StoredSettings : IJsonOnDeserialized
     {
-        public string? LastRepositoryPath { get; set; }
+        public IReadOnlyList<string> RecentRepositories { get; set; } = [];
 
         public SavedWindowState? WindowState { get; set; }
+
+        // An explicit null in the file replaces the empty default.
+        public void OnDeserialized() => RecentRepositories ??= [];
     }
 }

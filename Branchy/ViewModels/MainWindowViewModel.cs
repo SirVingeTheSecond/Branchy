@@ -7,6 +7,12 @@ namespace Branchy.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
+    public const int MaxRecentRepositories = 10;
+
+    // Windows and macOS compare file names without case by default.
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private readonly IGitService _git;
     private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
@@ -33,6 +39,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _confirmDiscard = confirmDiscard;
         _time = time;
         _openingRunningText = new DelayedRunningText(time);
+        RecentRepositories = settings.GetRecentRepositories();
 
         OpenRepositoryCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
@@ -52,6 +59,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial WorkspaceViewModel? Workspace { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> RecentRepositories { get; private set; }
 
     public string OpeningText => _openingRunningText.Text;
 
@@ -100,15 +110,15 @@ public partial class MainWindowViewModel : ViewModelBase
     // A folder deleted since the last run is forgotten without an error.
     private async Task OpenLastRepositoryAsync()
     {
-        var path = _settings.GetLastRepositoryPath();
-        if (path is null)
+        if (RecentRepositories.Count == 0)
         {
             return;
         }
 
+        var path = RecentRepositories[0];
         if (!Directory.Exists(path))
         {
-            _settings.SetLastRepositoryPath(null);
+            ForgetRecentRepository(path);
             return;
         }
 
@@ -136,6 +146,7 @@ public partial class MainWindowViewModel : ViewModelBase
         UntrustedRepositoryPath = null;
         if (!Directory.Exists(folder))
         {
+            ForgetRecentRepository(folder);
             ErrorBanner.Show($"The folder {folder} does not exist.");
             return;
         }
@@ -161,6 +172,18 @@ public partial class MainWindowViewModel : ViewModelBase
         Workspace?.Dispose();
         Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirmDiscard, _time, ErrorBanner);
         PathInput = repository.Location.WorkingTree;
-        _settings.SetLastRepositoryPath(repository.Location.WorkingTree);
+        RememberRecentRepository(repository.Location.WorkingTree);
+    }
+
+    private void RememberRecentRepository(string path) =>
+        SetRecentRepositories([path, .. RecentRepositories.Where(recent => !PathComparer.Equals(recent, path)).Take(MaxRecentRepositories - 1)]);
+
+    private void ForgetRecentRepository(string path) =>
+        SetRecentRepositories([.. RecentRepositories.Where(recent => !PathComparer.Equals(recent, path))]);
+
+    private void SetRecentRepositories(IReadOnlyList<string> paths)
+    {
+        RecentRepositories = paths;
+        _settings.SetRecentRepositories(paths);
     }
 }

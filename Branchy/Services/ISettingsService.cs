@@ -4,9 +4,10 @@ namespace Branchy.Services;
 
 public interface ISettingsService
 {
-    string? GetLastRepositoryPath();
+    // Newest first.
+    IReadOnlyList<string> GetRecentRepositories();
 
-    void SetLastRepositoryPath(string? path);
+    void SetRecentRepositories(IReadOnlyList<string> paths);
 
     SavedWindowState? GetWindowState();
 

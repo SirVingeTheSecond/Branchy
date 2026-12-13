@@ -1,4 +1,5 @@
 using Branchy.Services;
+using Branchy.ViewModels;
 using FluentAssertions;
 using Xunit;
 
@@ -23,7 +24,7 @@ public class MainWindowViewModelTests : IDisposable
         await main.OpenRepositoryCommand.ExecuteAsync(null);
 
         main.Workspace!.Repository.Location.WorkingTree.Should().Be(_folder.FullName);
-        _context.Settings.LastRepositoryPath.Should().Be(_folder.FullName);
+        _context.Settings.RecentRepositories.Should().Equal(_folder.FullName);
     }
 
     [Fact]
@@ -69,5 +70,36 @@ public class MainWindowViewModelTests : IDisposable
         await main.OpenRepositoryCommand.ExecuteAsync(null);
 
         _context.FileWatcher.WatchedLocation!.WorkingTree.Should().Be(otherFolder.FullName);
+    }
+
+    public static TheoryData<string[], string[]> OpenedAndRecentFolders => new()
+    {
+        { ["a", "b"], ["b", "a"] },
+        { ["a", "b", "a"], ["a", "b"] },
+        {
+            [.. Enumerable.Range(0, MainWindowViewModel.MaxRecentRepositories + 1).Select(index => $"{index}")],
+            [.. Enumerable.Range(1, MainWindowViewModel.MaxRecentRepositories).Reverse().Select(index => $"{index}")]
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(OpenedAndRecentFolders))]
+    public async Task RecentRepositories_AfterOpeningFolders_ListsTheNewestFirstOnceEachUpToTheBound(string[] opened, string[] recent)
+    {
+        using var main = _context.CreateMainWindowViewModel();
+
+        foreach (var name in opened)
+        {
+            await OpenAsync(main, _folder.CreateSubdirectory(name).FullName);
+        }
+
+        main.RecentRepositories.Should().Equal(recent.Select(name => Path.Combine(_folder.FullName, name)));
+        _context.Settings.RecentRepositories.Should().Equal(main.RecentRepositories);
+    }
+
+    private static async Task OpenAsync(MainWindowViewModel main, string folder)
+    {
+        main.PathInput = folder;
+        await main.OpenRepositoryCommand.ExecuteAsync(null);
     }
 }
