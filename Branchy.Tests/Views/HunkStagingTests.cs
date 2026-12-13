@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
@@ -19,7 +17,6 @@ namespace Branchy.Tests.Views;
 public sealed class HunkStagingTests : IDisposable
 {
     private const string Path = "file.txt";
-    private static readonly TimeSpan GitWait = TimeSpan.FromSeconds(20);
 
     private readonly TempGitRepository _repository = new();
 
@@ -59,10 +56,10 @@ public sealed class HunkStagingTests : IDisposable
                 var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };
                 window.Show();
                 var open = viewModel.OpenRecentCommand.ExecuteAsync(_repository.Path);
-                WaitUntil(() => open.IsCompleted);
+                WindowInput.WaitUntil(() => open.IsCompleted);
                 var diff = viewModel.Workspace!.Diff;
                 WindowInput.FocusRow(window, "UnstagedList", 0);
-                WaitUntil(() => diff.Lines.Count > 0);
+                WindowInput.WaitUntil(() => diff.Lines.Count > 0);
                 var diffLines = window.FindControl<ListBox>("DiffLines")!;
                 diffLines.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
 
@@ -73,11 +70,11 @@ public sealed class HunkStagingTests : IDisposable
 
                 WindowInput.Press(window, new KeyGesture(Key.Down, KeyModifiers.Shift));
                 WindowInput.Press(window, new KeyGesture(Key.S));
-                WaitUntil(() => diff.Lines.All(line => line.Text != "+two") && diff.Selection.SelectedItem?.Text == "-11");
+                WindowInput.WaitUntil(() => diff.Lines.All(line => line.Text != "+two") && diff.Selection.SelectedItem?.Text == "-11");
                 WindowInput.Press(window, new KeyGesture(Key.S));
-                WaitUntil(() => diff.Lines.All(line => line.Text != "-11") && diff.Selection.SelectedItem?.Text == "+eleven");
+                WindowInput.WaitUntil(() => diff.Lines.All(line => line.Text != "-11") && diff.Selection.SelectedItem?.Text == "+eleven");
                 WindowInput.Press(window, new KeyGesture(Key.Delete, KeyModifiers.Shift));
-                WaitUntil(() => !diff.DiscardLinesCommand.IsRunning);
+                WindowInput.WaitUntil(() => !diff.DiscardLinesCommand.IsRunning);
 
                 errorBanner.Message.Should().BeNull();
                 var stagedLines = _repository.RunGit(["diff", "--cached"]).Split('\n');
@@ -87,16 +84,4 @@ public sealed class HunkStagingTests : IDisposable
                 window.Close();
             },
             CancellationToken.None);
-
-    // Git runs in other processes and its results reach the window through the dispatcher.
-    private static void WaitUntil(Func<bool> condition)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            stopwatch.Elapsed.Should().BeLessThan(GitWait, "git should have finished");
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(1);
-        }
-    }
 }

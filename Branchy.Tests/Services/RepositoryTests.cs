@@ -187,6 +187,26 @@ public sealed class RepositoryTests
         repository.Snapshot.Status.Should().Be(laterStatus);
     }
 
+    // The status changes while the drop runs and only a read of the status would show it.
+    [Fact]
+    public async Task RunAsync_WithAStashDrop_ReadsOnlyStashes()
+    {
+        var stash = new StashEntry(0, "1a2b3c4", ["5d6e7f8", "9a0b1c2"], DateTimeOffset.UnixEpoch, "On main: half done");
+        _git.Stashes = [stash];
+        var repository = await OpenAsync();
+        var statusBefore = repository.Snapshot.Status;
+        var holdDrop = HoldNextCommand();
+
+        var drop = repository.RunAsync(GitOperation.DropStash(stash), TestContext.Current.CancellationToken);
+        _git.Stashes = [];
+        _git.Status = statusBefore with { Changes = [UntrackedFile] };
+        holdDrop.SetResult();
+        await drop;
+
+        repository.Snapshot.Stashes.Should().BeEmpty();
+        repository.Snapshot.Status.Should().Be(statusBefore);
+    }
+
     [Fact]
     public async Task OpenAsync_RefreshesTheIndex()
     {

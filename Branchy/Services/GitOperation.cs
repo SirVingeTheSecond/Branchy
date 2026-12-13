@@ -10,6 +10,8 @@ namespace Branchy.Services;
 /// </summary>
 public sealed class GitOperation
 {
+    private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
+
     private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> run)
     {
         Name = name;
@@ -140,6 +142,29 @@ public sealed class GitOperation
     public static GitOperation Stash(StashRequest request) =>
         IndexWrite("Stashing", RepositoryArea.Status | RepositoryArea.Stashes, (git, path) => git.StashAsync(path, request));
 
+    // Apply leaves the list as it is.
+    // It still reads the list so that a refusal of StashWrite shows the list as it is now.
+    public static GitOperation ApplyStash(StashEntry stash) =>
+        StashWrite("Applying stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, (git, path) => git.ApplyStashAsync(path, stash.Index));
+
+    // Git keeps the stash after a pop that stops on a conflict.
+    // The pop starts no operation in progress and Repository therefore throws its failure.
+    public static GitOperation PopStash(StashEntry stash) =>
+        StashWrite("Popping stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, async (git, path) =>
+        {
+            try
+            {
+                await git.PopStashAsync(path, stash.Index);
+            }
+            catch (GitException exception) when (exception.Kind == GitErrorKind.Conflict)
+            {
+                throw new InvalidOperationException($"{exception.Message}\n{StashKeptAfterConflict}", exception);
+            }
+        });
+
+    public static GitOperation DropStash(StashEntry stash) =>
+        StashWrite("Dropping stash", RepositoryArea.Stashes, stash, (git, path) => git.DropStashAsync(path, stash.Index));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =
@@ -180,6 +205,22 @@ public sealed class GitOperation
     // A local write waits only for the index lock and runs to its end without a cancellation.
     private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, string, Task> run) =>
         new(name, changes, RepositoryLocks.Index, (git, path, _, _) => run(git, path));
+
+    // A stash made in a terminal after the last read moves every older stash down a row.
+    // Its stash@{N} would then name another stash and a drop would delete the wrong one.
+    // The list is read again under the index lock and the stash has to be at its row still.
+    // "rev-parse --verify --quiet stash@{N}" would exit with 128 and no message for a row past the end of the list.
+    private static GitOperation StashWrite(string name, RepositoryArea changes, StashEntry stash, Func<IGitService, string, Task> run) =>
+        IndexWrite(name, changes, async (git, path) =>
+        {
+            var stashes = await git.GetStashesAsync(path, CancellationToken.None);
+            if (stashes.ElementAtOrDefault(stash.Index)?.Id != stash.Id)
+            {
+                throw new InvalidOperationException("The stash list changed. Select the stash again.");
+            }
+
+            await run(git, path);
+        });
 
     // The diff is read again under the index lock and compared with the text the user selected the lines on.
     // A changed text would make the selection point at other lines.

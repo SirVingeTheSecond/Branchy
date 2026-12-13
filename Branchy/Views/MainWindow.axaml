@@ -215,6 +215,17 @@
                            SelectedItem="{Binding SelectedStash}"
                            SelectionChanged="OnListSelectionChanged"
                            GotFocus="OnListGotFocus">
+                  <TableView.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding PopCommand}" />
+                    <KeyBinding Gesture="Shift+Delete" Command="{Binding DropCommand}" />
+                  </TableView.KeyBindings>
+                  <TableView.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="_Apply" Command="{Binding ApplyCommand}" />
+                      <MenuItem Header="_Pop" Classes="default" Command="{Binding PopCommand}" />
+                      <MenuItem Header="_Drop..." Command="{Binding DropCommand}" />
+                    </ContextMenu>
+                  </TableView.ContextMenu>
                   <TableView.Columns>
                     <TableViewColumn Header="Message" Width="*" Binding="{Binding Message}" />
                     <TableViewColumn Header="Date" Width="Auto" Binding="{Binding DateText}" />

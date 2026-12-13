@@ -32,7 +32,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _localStatus = new DelayedStatus(time);
         Changes = new ChangesViewModel(repository, dialogs.Confirm, dialogs.OpenFile, errorBanner);
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
-        Stashes = new StashesViewModel(repository, dialogs.AskStash, errorBanner);
+        Stashes = new StashesViewModel(repository, dialogs.AskStash, dialogs.Confirm, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
         OperationBanner = new OperationBannerViewModel(repository, Commit, dialogs.Confirm, errorBanner);

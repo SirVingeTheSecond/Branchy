@@ -425,6 +425,20 @@ public sealed class GitCliServiceTests : IDisposable
         _repository.RunGit(["stash", "list", "--format=%gs"]).Trim().Should().Be("On main: half done");
     }
 
+    [Fact]
+    public async Task PopStashAsync_WithAStagedChangeInTheStash_RestoresItUnstaged()
+    {
+        _repository.CommitFile("file.txt", "content");
+        _repository.WriteFile("file.txt", "changed");
+        _repository.RunGit(["add", "file.txt"]);
+        _repository.RunGit(["stash"]);
+
+        await _git.PopStashAsync(_repository.Path, 0);
+
+        (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Should().Equal(
+            new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false));
+    }
+
     // Git writes the reason without a "fatal:" prefix.
     [Fact]
     public async Task StashAsync_OnUnbornBranch_ShowsGitsReason()

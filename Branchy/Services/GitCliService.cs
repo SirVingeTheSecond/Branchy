@@ -370,6 +370,17 @@ public sealed partial class GitCliService : IGitService
         return WriteAsync(repositoryPath, arguments);
     }
 
+    // Without "--index" git restores staged changes as unstaged ones.
+    // With it git refuses a stash whose index no longer applies where a plain apply succeeds.
+    public Task ApplyStashAsync(string repositoryPath, int stashIndex) =>
+        WriteAsync(repositoryPath, ["stash", "apply", StashRevision(stashIndex)]);
+
+    public Task PopStashAsync(string repositoryPath, int stashIndex) =>
+        WriteAsync(repositoryPath, ["stash", "pop", StashRevision(stashIndex)]);
+
+    public Task DropStashAsync(string repositoryPath, int stashIndex) =>
+        WriteAsync(repositoryPath, ["stash", "drop", StashRevision(stashIndex)]);
+
     // Git saves the time it last checked each file in the index and a status skips a file whose time still matches.
     // A status with "--no-optional-locks" never saves new times.
     // After a build or a checkout in another tool touched many files every status would check them all again.
@@ -545,6 +556,8 @@ public sealed partial class GitCliService : IGitService
         ConflictSide.Theirs => "--theirs",
         _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown conflict side.")
     };
+
+    private static string StashRevision(int stashIndex) => $"stash@{{{stashIndex}}}";
 
     // Returns the full commit id, or null when the revision does not exist.
     private async Task<string?> ReadRevisionAsync(string path, string revision, CancellationToken cancellationToken)

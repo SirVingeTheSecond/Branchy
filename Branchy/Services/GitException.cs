@@ -16,7 +16,8 @@ public enum GitErrorKind
     PushRejected,
     NothingToCommit,
     AuthenticationFailed,
-    BranchNotFullyMerged
+    BranchNotFullyMerged,
+    UntrackedFilesInTheWay
 }
 
 /// <summary>
@@ -45,6 +46,9 @@ public sealed partial class GitException : Exception
         // A pull from a remote that fetches every tag prints "[rejected]" for a tag it may not move.
         // Only the two reasons below mean that the remote branch has commits the local one lacks.
         (GitErrorKind.PushRejected, new Regex(@"\[rejected\].*\((fetch first|non-fast-forward)\)")),
+        // A stash pop or apply stops when an untracked file of the stash exists in the working tree.
+        // The status git prints after it on standard output says "nothing added to commit".
+        (GitErrorKind.UntrackedFilesInTheWay, UntrackedFileInTheWayPattern()),
         (GitErrorKind.NothingToCommit, new Regex("nothing to commit|no changes added to commit")),
         (GitErrorKind.AuthenticationFailed, new Regex(@"Authentication failed|could not read Username|Permission denied \(publickey")),
         // Git 2.56 starts the message with "the branch" and older versions with "The branch".
@@ -100,12 +104,17 @@ public sealed partial class GitException : Exception
         GitErrorKind.NothingToCommit => "Nothing is staged to commit.",
         GitErrorKind.AuthenticationFailed => "Git could not sign in to the remote.",
         GitErrorKind.BranchNotFullyMerged => "The branch has commits that no other branch has.",
+        GitErrorKind.UntrackedFilesInTheWay =>
+            $"Untracked files are in the way: {string.Join(", ", UntrackedFilesInTheWay(standardError))}. Move or delete them first.",
         GitErrorKind.Unknown => FirstErrorLine(standardError),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown git error kind.")
     };
 
     private static IEnumerable<string> ConflictLines(string standardOutput) =>
         LinesOf(standardOutput).Where(line => line.StartsWith(ConflictPrefix, StringComparison.Ordinal));
+
+    private static IEnumerable<string> UntrackedFilesInTheWay(string standardError) =>
+        UntrackedFileInTheWayPattern().Matches(standardError).Select(match => match.Groups[1].Value);
 
     private static string FirstErrorLine(string standardError)
     {
@@ -130,6 +139,10 @@ public sealed partial class GitException : Exception
     // Git names it in its message.
     [GeneratedRegex("Unable to create '(.+index\\.lock)'")]
     private static partial Regex IndexLockPattern();
+
+    // Git names each file on a line of its own without an "error:" prefix.
+    [GeneratedRegex("^(.+) already exists, no checkout$", RegexOptions.Multiline)]
+    private static partial Regex UntrackedFileInTheWayPattern();
 
     // The path is the root of the working tree that safe.directory has to name.
     [GeneratedRegex("detected dubious ownership in repository at '(.+)'")]

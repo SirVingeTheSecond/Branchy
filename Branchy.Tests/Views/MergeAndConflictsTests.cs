@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
@@ -18,7 +16,6 @@ namespace Branchy.Tests.Views;
 /// </summary>
 public sealed class MergeAndConflictsTests : IDisposable
 {
-    private static readonly TimeSpan GitWait = TimeSpan.FromSeconds(20);
 
     private readonly TempGitRepository _repository = new();
     private readonly List<Confirmation> _confirmations = [];
@@ -39,17 +36,17 @@ public sealed class MergeAndConflictsTests : IDisposable
                 WindowInput.Press(window, new KeyGesture(Key.Up));
 
                 WindowInput.ChooseMenuItem(window, Key.R, Key.M);
-                WaitUntil(() => workspace.Changes.ConflictedCount == 2 && workspace.Commit.Message.Length > 0);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 2 && workspace.Commit.Message.Length > 0);
                 var bannerWithConflicts = workspace.OperationBanner.Text;
                 WindowInput.FocusRow(window, "ConflictList", 0);
                 WindowInput.ChooseMenuItem(window, Key.C, Key.O);
-                WaitUntil(() => workspace.Changes.ConflictedCount == 1);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 1);
                 WindowInput.ChooseMenuItem(window, Key.C, Key.T);
-                WaitUntil(() => workspace.Changes.ConflictedCount == 0);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 0);
                 var bannerWithoutConflicts = workspace.OperationBanner.Text;
                 var canContinue = workspace.OperationBanner.ContinueCommand.CanExecute(null);
                 WindowInput.ChooseMenuItem(window, Key.R, Key.O);
-                WaitUntil(() => !workspace.OperationBanner.IsVisible);
+                WindowInput.WaitUntil(() => !workspace.OperationBanner.IsVisible);
 
                 _errorBanner.Message.Should().BeNull();
                 _confirmations.Select(confirmation => confirmation.Action).Should().Equal("Merge");
@@ -72,10 +69,10 @@ public sealed class MergeAndConflictsTests : IDisposable
                 CommitDivergingBranches();
                 _repository.StopOnConflict(_repository.Path, "merge", "feature");
                 var (window, workspace) = ShowWindow();
-                WaitUntil(() => workspace.Commit.Message.Length > 0);
+                WindowInput.WaitUntil(() => workspace.Commit.Message.Length > 0);
 
                 WindowInput.ChooseMenuItem(window, Key.R, Key.A);
-                WaitUntil(() => !workspace.OperationBanner.IsVisible);
+                WindowInput.WaitUntil(() => !workspace.OperationBanner.IsVisible);
 
                 _confirmations.Select(confirmation => confirmation.Action).Should().Equal("Abort");
                 workspace.Changes.IsClean.Should().BeTrue();
@@ -97,13 +94,13 @@ public sealed class MergeAndConflictsTests : IDisposable
                 _repository.CommitFile("d.txt", "main");
                 _repository.StopOnConflict(_repository.Path, "merge", "feature");
                 var (window, workspace) = ShowWindow();
-                WaitUntil(() => workspace.Diff.Lines.Count > 0);
+                WindowInput.WaitUntil(() => workspace.Diff.Lines.Count > 0);
                 var diffText = workspace.Diff.Lines.Single().Text;
                 var conflictText = workspace.Changes.ConflictedChanges.Single().ConflictText;
                 WindowInput.FocusRow(window, "ConflictList", 0);
 
                 WindowInput.ChooseMenuItem(window, Key.C, Key.T);
-                WaitUntil(() => workspace.Changes.ConflictedCount == 0);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 0);
 
                 diffText.Should().Be("* Unmerged path d.txt");
                 conflictText.Should().Be("Deleted by them");
@@ -148,7 +145,7 @@ public sealed class MergeAndConflictsTests : IDisposable
         var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };
         window.Show();
         var open = viewModel.OpenRecentCommand.ExecuteAsync(_repository.Path);
-        WaitUntil(() => open.IsCompleted);
+        WindowInput.WaitUntil(() => open.IsCompleted);
         return (window, viewModel.Workspace!);
     }
 
@@ -158,17 +155,5 @@ public sealed class MergeAndConflictsTests : IDisposable
     {
         window.Close();
         ((MainWindowViewModel)window.DataContext!).Dispose();
-    }
-
-    // Git runs in other processes and its results reach the window through the dispatcher.
-    private static void WaitUntil(Func<bool> condition)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            stopwatch.Elapsed.Should().BeLessThan(GitWait, "git should have finished");
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(1);
-        }
     }
 }

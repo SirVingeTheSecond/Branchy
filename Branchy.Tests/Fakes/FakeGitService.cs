@@ -161,6 +161,12 @@ public sealed class FakeGitService : IGitService
 
     public Task StashAsync(string repositoryPath, StashRequest request) => Record($"stash {request.Message}");
 
+    public Task ApplyStashAsync(string repositoryPath, int stashIndex) => Record($"apply stash {stashIndex}");
+
+    public Task PopStashAsync(string repositoryPath, int stashIndex) => Record($"pop stash {stashIndex}");
+
+    public Task DropStashAsync(string repositoryPath, int stashIndex) => Record($"drop stash {stashIndex}");
+
     public int IndexRefreshes { get; private set; }
 
     public Exception? NextIndexRefreshFailure { get; set; }

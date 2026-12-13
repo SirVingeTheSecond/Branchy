@@ -1,8 +1,6 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
@@ -19,7 +17,6 @@ namespace Branchy.Tests.Views;
 /// </summary>
 public sealed class BranchesTests : IDisposable
 {
-    private static readonly TimeSpan GitWait = TimeSpan.FromSeconds(20);
     private static readonly KeyGesture Enter = new(Key.Enter);
     private static readonly KeyGesture ShiftTab = new(Key.Tab, KeyModifiers.Shift);
     private static readonly KeyGesture ShiftDelete = new(Key.Delete, KeyModifiers.Shift);
@@ -66,36 +63,36 @@ public sealed class BranchesTests : IDisposable
                 window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };
                 window.Show();
                 var open = viewModel.OpenRecentCommand.ExecuteAsync(_repository.Path);
-                WaitUntil(() => open.IsCompleted);
+                WindowInput.WaitUntil(() => open.IsCompleted);
                 var branches = viewModel.Workspace!.Branches;
                 _otherClone.RunGit(["pull", _remote.Path, "main"]);
                 _otherClone.RunGit(["push", _remote.Path, "HEAD:refs/heads/fromremote"]);
 
                 WindowInput.Press(window, Shortcuts.Fetch);
-                WaitUntil(() => HasBranch(branches, "origin/fromremote"));
+                WindowInput.WaitUntil(() => HasBranch(branches, "origin/fromremote"));
 
                 WindowInput.Press(window, Shortcuts.NewBranch);
                 var nameWindow = WaitForDialog<BranchNameWindow>(window);
                 nameWindow.KeyTextInput("bad name");
                 WindowInput.Press(nameWindow, Enter);
                 var refusal = nameWindow.FindControl<TextBlock>("RefusalText")!;
-                WaitUntil(() => refusal.IsVisible);
+                WindowInput.WaitUntil(() => refusal.IsVisible);
                 refusal.Text.Should().Be("bad name is not a valid branch name.");
                 WindowInput.Press(nameWindow, SelectAll);
                 nameWindow.KeyTextInput("topic");
                 WindowInput.Press(nameWindow, Enter);
-                WaitUntil(() => !nameWindow.IsVisible && CurrentBranch(branches) == "topic");
+                WindowInput.WaitUntil(() => !nameWindow.IsVisible && CurrentBranch(branches) == "topic");
 
                 WindowInput.FocusRow(window, "BranchList", RowOf(branches, "topic"));
                 WindowInput.Press(window, new KeyGesture(Key.F2));
                 nameWindow = WaitForDialog<BranchNameWindow>(window);
                 nameWindow.KeyTextInput("topic2");
                 WindowInput.Press(nameWindow, Enter);
-                WaitUntil(() => !nameWindow.IsVisible && CurrentBranch(branches) == "topic2");
+                WindowInput.WaitUntil(() => !nameWindow.IsVisible && CurrentBranch(branches) == "topic2");
 
                 WindowInput.FocusRow(window, "BranchList", RowOf(branches, "main"));
                 WindowInput.Press(window, Enter);
-                WaitUntil(() => CurrentBranch(branches) == "main");
+                WindowInput.WaitUntil(() => CurrentBranch(branches) == "main");
 
                 DeleteWithKeys(window, branches, "topic2", questions: 1);
                 DeleteWithKeys(window, branches, "unmerged", questions: 2);
@@ -116,10 +113,10 @@ public sealed class BranchesTests : IDisposable
             var confirmWindow = WaitForDialog<ConfirmWindow>(window);
             WindowInput.Press(confirmWindow, ShiftTab);
             WindowInput.Press(confirmWindow, Enter);
-            WaitUntil(() => !confirmWindow.IsVisible);
+            WindowInput.WaitUntil(() => !confirmWindow.IsVisible);
         }
 
-        WaitUntil(() => !HasBranch(branches, name));
+        WindowInput.WaitUntil(() => !HasBranch(branches, name));
     }
 
     private static bool HasBranch(BranchesViewModel branches, string name) => branches.Branches.Any(branch => branch.Name == name);
@@ -132,19 +129,7 @@ public sealed class BranchesTests : IDisposable
     private static TDialog WaitForDialog<TDialog>(Window owner)
         where TDialog : Window
     {
-        WaitUntil(() => owner.OwnedWindows.OfType<TDialog>().Any(dialog => dialog.IsVisible));
+        WindowInput.WaitUntil(() => owner.OwnedWindows.OfType<TDialog>().Any(dialog => dialog.IsVisible));
         return owner.OwnedWindows.OfType<TDialog>().Single(dialog => dialog.IsVisible);
-    }
-
-    // Git runs in other processes and its results reach the window through the dispatcher.
-    private static void WaitUntil(Func<bool> condition)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            stopwatch.Elapsed.Should().BeLessThan(GitWait, "git should have finished");
-            Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(1);
-        }
     }
 }

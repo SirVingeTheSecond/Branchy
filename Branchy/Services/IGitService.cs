@@ -212,6 +212,19 @@ public interface IGitService
     Task StashAsync(string repositoryPath, StashRequest request);
 
     /// <summary>
+    /// Applies the stash at the index of <c>git stash list</c> to the working tree and keeps it.
+    /// </summary>
+    Task ApplyStashAsync(string repositoryPath, int stashIndex);
+
+    /// <summary>
+    /// Applies the stash at the index of <c>git stash list</c> to the working tree and drops it.
+    /// Git keeps the stash when it stops on a conflict.
+    /// </summary>
+    Task PopStashAsync(string repositoryPath, int stashIndex);
+
+    Task DropStashAsync(string repositoryPath, int stashIndex);
+
+    /// <summary>
     /// Saves in the index the times of the files git finds unchanged.
     /// Later status reads then skip those files.
     /// </summary>

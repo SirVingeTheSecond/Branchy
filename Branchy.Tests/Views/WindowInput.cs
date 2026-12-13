@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using FluentAssertions;
 
 namespace Branchy.Tests.Views;
 
@@ -10,6 +12,8 @@ namespace Branchy.Tests.Views;
 /// </summary>
 public static class WindowInput
 {
+    private static readonly TimeSpan GitWait = TimeSpan.FromSeconds(20);
+
     public static void FocusRow(Window window, string listName, int index)
     {
         var list = window.FindControl<TableView>(listName)!;
@@ -46,5 +50,17 @@ public static class WindowInput
         window.KeyPress(letter, modifiers, PhysicalKey.None, text);
         window.KeyRelease(letter, modifiers, PhysicalKey.None, text);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // Git runs in other processes and its results reach the window through the dispatcher.
+    public static void WaitUntil(Func<bool> condition)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (!condition())
+        {
+            stopwatch.Elapsed.Should().BeLessThan(GitWait, "git should have finished");
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
     }
 }
