@@ -303,6 +303,17 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetBranchesAsync_WithATagOfTheSameName_ReturnsTheLocalNameWithoutThePrefix()
+    {
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["tag", "main"]);
+
+        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
+
+        branches.Should().ContainSingle().Which.LocalName.Should().Be("main");
+    }
+
+    [Fact]
     public async Task GetVersionAsync_WithTheGitOnThePath_ReturnsAtLeastTheMinimum()
     {
         var version = await _git.GetVersionAsync();

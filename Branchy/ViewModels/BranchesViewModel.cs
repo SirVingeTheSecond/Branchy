@@ -37,7 +37,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
 
     // The remote branch of the current branch switches to the current branch and would do nothing.
     private bool CanSwitch() =>
-        SelectedBranch is { } selected && selected.LocalName != Branches.FirstOrDefault(branch => branch.IsCurrent)?.Name;
+        SelectedBranch is { } selected && selected.LocalName != Branches.FirstOrDefault(branch => branch.IsCurrent)?.LocalName;
 
     // A refresh after a switch lists the same branches.
     // Only the current marker moves then and the list keeps its scroll position and selection.

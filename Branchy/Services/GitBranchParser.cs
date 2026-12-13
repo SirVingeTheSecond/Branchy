@@ -47,7 +47,8 @@ public static class GitBranchParser
 
         // "lstrip=3" removes "refs/remotes/origin" from a remote branch.
         // From a local branch it would remove a part of the name.
-        var localName = isRemote ? fields[3] : name;
+        // The short name of a local branch is "heads/main" when a tag or a remote branch is also called "main".
+        var localName = isRemote ? fields[3] : fullName[GitCliService.BranchRefPrefix.Length..];
         return new Branch(name, localName, isCurrent, isRemote);
     }
 }

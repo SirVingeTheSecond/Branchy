@@ -31,7 +31,7 @@ public sealed partial class GitCliService : IGitService
 
     // Git reads this name as no file on every platform.
     private const string NoFile = "/dev/null";
-    private const string BranchRefPrefix = "refs/heads/";
+    internal const string BranchRefPrefix = "refs/heads/";
 
     // A rebase writes the branch it rebases into this file of its folder.
     private const string RebaseHeadNameFile = "head-name";
