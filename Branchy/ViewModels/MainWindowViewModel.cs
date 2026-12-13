@@ -13,7 +13,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly ISettingsService _settings;
     private readonly Func<string, Task<bool>> _confirmDiscard;
     private readonly TimeProvider _time;
-    private readonly IAsyncRelayCommand[] _openingCommands;
+    private readonly DelayedRunningText _openingRunningText;
     private bool _isWindowActive = true;
 
     public MainWindowViewModel(
@@ -32,6 +32,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings = settings;
         _confirmDiscard = confirmDiscard;
         _time = time;
+        _openingRunningText = new DelayedRunningText(time);
 
         OpenRepositoryCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
@@ -41,10 +42,8 @@ public partial class MainWindowViewModel : ViewModelBase
         // The generated setter notifies OpenRepositoryCommand and therefore runs after the command exists.
         PathInput = string.Empty;
 
-        _openingCommands = [OpenRepositoryCommand, OpenLastRepositoryCommand, BrowseCommand, TrustRepositoryCommand];
-        NotifyWhenRunning(nameof(IsBusy), _openingCommands);
-
         errorBanner.PropertyChanged += OnErrorBannerPropertyChanged;
+        _openingRunningText.TextChanged += OnOpeningTextChanged;
     }
 
     [ObservableProperty]
@@ -52,10 +51,9 @@ public partial class MainWindowViewModel : ViewModelBase
     public partial string PathInput { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBusy))]
     public partial WorkspaceViewModel? Workspace { get; private set; }
 
-    public bool IsBusy => _openingCommands.Any(command => command.IsRunning) || Workspace?.Repository.IsBusy == true;
+    public string OpeningText => _openingRunningText.Text;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanTrustRepository))]
@@ -75,6 +73,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public override void Dispose()
     {
         ErrorBanner.PropertyChanged -= OnErrorBannerPropertyChanged;
+        _openingRunningText.TextChanged -= OnOpeningTextChanged;
+        _openingRunningText.Dispose();
         Workspace?.Dispose();
     }
 
@@ -84,21 +84,9 @@ public partial class MainWindowViewModel : ViewModelBase
         Workspace?.SetWindowActive(isActive);
     }
 
-    partial void OnWorkspaceChanged(WorkspaceViewModel? oldValue, WorkspaceViewModel? newValue)
-    {
-        if (oldValue is not null)
-        {
-            oldValue.Repository.IsBusyChanged -= OnRepositoryBusyChanged;
-        }
+    partial void OnWorkspaceChanged(WorkspaceViewModel? value) => value?.SetWindowActive(_isWindowActive);
 
-        if (newValue is not null)
-        {
-            newValue.Repository.IsBusyChanged += OnRepositoryBusyChanged;
-            newValue.SetWindowActive(_isWindowActive);
-        }
-    }
-
-    private void OnRepositoryBusyChanged() => OnPropertyChanged(nameof(IsBusy));
+    private void OnOpeningTextChanged() => OnPropertyChanged(nameof(OpeningText));
 
     // The Trust repository button belongs to the message about the untrusted repository.
     private void OnErrorBannerPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -153,6 +141,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         Repository repository;
+        _openingRunningText.Start("Opening");
         try
         {
             repository = await Repository.OpenAsync(_git, folder);
@@ -162,6 +151,10 @@ public partial class MainWindowViewModel : ViewModelBase
             UntrustedRepositoryPath = exception.UntrustedRepositoryPath;
             ErrorBanner.Show("Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.");
             return;
+        }
+        finally
+        {
+            _openingRunningText.Stop();
         }
 
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
