@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Support;
 using FluentAssertions;
@@ -8,6 +9,33 @@ namespace Branchy.Tests.ViewModels;
 public class BranchesViewModelTests
 {
     private readonly ViewModelTestContext _context = new();
+
+    // The branch other changes the line of file.txt that main changes too.
+    // The answer to the question is no.
+    [Theory]
+    [InlineData("conflict", "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", null)]
+    [InlineData("unrelated histories", null, "Refusing to merge unrelated histories")]
+    public Task MergeCommand_WithPredictedConflicts_AsksFirst(string arrangement, string? expectedQuestion, string? expectedError) => UIThread.Run(async () =>
+    {
+        using var temp = new TemporaryGitRepository();
+        temp.CommitConflictingBranches();
+        if (arrangement == "unrelated histories")
+        {
+            temp.RunGit(["switch", "--quiet", "--orphan", "other-root"]);
+            temp.CommitFile("root.txt", "root");
+            temp.RunGit(["switch", "--quiet", "main"]);
+            temp.RunGit(["branch", "--quiet", "--force", "other", "other-root"]);
+        }
+
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), temp.Path);
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.Name == "other");
+
+        await workspace.Branches.MergeCommand.ExecuteAsync(null);
+
+        _context.Confirmations.Select(confirmation => confirmation.Question).Should().Equal(expectedQuestion is null ? [] : [expectedQuestion]);
+        workspace.Repository.Snapshot.Head.OperationInProgress.Should().Be(OperationInProgress.None);
+        _context.ErrorBanner.Message.Should().Be(expectedError);
+    });
 
     [Theory]
     [InlineData(false)]

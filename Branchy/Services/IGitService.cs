@@ -73,6 +73,10 @@ public interface IGitService
 
     Task RunMergeToolAsync(string workingTree, string relativePath);
 
+    Task<IReadOnlyList<string>> GetMergeConflictsAsync(string workingTree, string branchName, CancellationToken cancellationToken);
+
+    Task MergeAsync(string workingTree, string branchName);
+
     Task RestoreAsync(string workingTree, string relativePath);
 
     Task DeleteUntrackedAsync(string workingTree, string relativePath);

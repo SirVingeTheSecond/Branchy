@@ -174,6 +174,9 @@ public class Repository : IDisposable
 
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Location.WorkingTree, cancellationToken);
 
+    public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
+        _git.GetMergeConflictsAsync(Location.WorkingTree, branchName, cancellationToken);
+
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         try

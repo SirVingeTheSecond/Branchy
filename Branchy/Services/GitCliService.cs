@@ -21,6 +21,9 @@ public partial class GitCliService : IGitService
     // "config --get" exits with 1 when the setting is not set.
     private const int MissingConfigExitCode = 1;
 
+    // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
+    private const int MergeConflictsExitCode = 1;
+
     private const string ThreeContextLinesOption = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -255,6 +258,26 @@ public partial class GitCliService : IGitService
     // GitRunner closes standard input and a later question of git reads its end instead of waiting.
     public Task RunMergeToolAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["mergetool", "--no-prompt", "--", relativePath]);
+
+    // "merge-tree" merges in memory and leaves the index and the working tree alone.
+    // On conflicts it prints the id of the merged tree and then each conflicted path.
+    // GitHub Desktop asks merge-tree the same way before a merge.
+    public async Task<IReadOnlyList<string>> GetMergeConflictsAsync(string workingTree, string branchName, CancellationToken cancellationToken)
+    {
+        var result = await RunReadAsync(
+            workingTree,
+            ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", Repository.HeadRevision, branchName],
+            cancellationToken,
+            MergeConflictsExitCode);
+        return result.ExitCode == GitRunner.SuccessExitCode
+            ? []
+            : [.. result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries).Skip(1)];
+    }
+
+    // "--no-edit" keeps git's message where GIT_EDITOR would otherwise decide.
+    // Git fast-forwards when it can unless the user's merge.ff says otherwise.
+    public Task MergeAsync(string workingTree, string branchName) =>
+        WriteAsync(workingTree, ["merge", "--no-edit", branchName]);
 
     public Task RestoreAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["restore", "--worktree", "--", relativePath]);

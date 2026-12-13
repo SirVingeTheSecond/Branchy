@@ -19,6 +19,7 @@
         <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
         <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="{x:Static views:Shortcuts.Rename}" />
         <MenuItem Header="_Delete..." Command="{Binding DeleteCommand}" InputGesture="{x:Static views:Shortcuts.Delete}" />
+        <MenuItem Header="{Binding MergeHeader}" Command="{Binding MergeCommand}" />
       </ContextMenu>
     </TableView.ContextMenu>
     <TableView.Columns>
