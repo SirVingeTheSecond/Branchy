@@ -64,6 +64,8 @@ public class FakeGitService : IGitService
 
     public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) => Task.FromResult(Head);
 
+    public Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stash>>([]);
+
     public async Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
 

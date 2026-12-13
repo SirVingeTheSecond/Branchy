@@ -203,6 +203,7 @@
             <Border DockPanel.Dock="Top" Classes="paneHeader">
               <TextBlock Text="Branches" />
             </Border>
+            <views:StashesView DockPanel.Dock="Bottom" Height="180" DataContext="{Binding Stashes}" />
             <views:BranchesView DataContext="{Binding Branches}" />
           </DockPanel>
         </Border>

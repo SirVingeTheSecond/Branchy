@@ -19,6 +19,8 @@ public interface IGitService
 
     Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken);
+
     Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);

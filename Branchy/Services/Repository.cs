@@ -19,6 +19,7 @@ public class Repository : IDisposable
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
     private readonly LatestRead _headRead = new();
+    private readonly LatestRead _stashesRead = new();
 
     private bool _refreshIndexOnNextRefresh;
 
@@ -286,6 +287,13 @@ public class Repository : IDisposable
                 head => UpdateSnapshot(snapshot => snapshot with { Head = head })));
         }
 
+        if (areas.HasFlag(RepositoryAreas.Stashes))
+        {
+            reads.Add(_stashesRead.RunAsync(
+                token => _git.GetStashesAsync(Location.WorkingTree, token),
+                stashes => UpdateSnapshot(snapshot => snapshot with { Stashes = stashes })));
+        }
+
         return Task.WhenAll(reads);
     }
 
@@ -312,7 +320,8 @@ public class Repository : IDisposable
         var status = git.GetStatusAsync(location.WorkingTree, CancellationToken.None);
         var branches = git.GetBranchesAsync(location.WorkingTree, CancellationToken.None);
         var head = git.GetHeadAsync(location, CancellationToken.None);
-        return new RepositorySnapshot(await status, await branches, await head);
+        var stashes = git.GetStashesAsync(location.WorkingTree, CancellationToken.None);
+        return new RepositorySnapshot(await status, await branches, await head, await stashes);
     }
 
     // The git service reports the commands of every repository.

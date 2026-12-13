@@ -115,6 +115,23 @@ public class GitCliServiceTests : IDisposable
             .Should().Equal("refs/heads/main", "refs/tags/topic");
     }
 
+    [Fact]
+    public async Task GetStashesAsync_WithStashes_ListsThemNewestFirst()
+    {
+        _gitRepository.CommitFile("file.txt", "content");
+        _gitRepository.WriteFile("new.txt", "new");
+        _gitRepository.RunGit(["stash", "push", "--include-untracked", "-m", "first | with a bar"]);
+        _gitRepository.WriteFile("file.txt", "changed");
+        _gitRepository.RunGit(["stash", "push"]);
+
+        var stashes = await _git.GetStashesAsync(_gitRepository.Path, TestContext.Current.CancellationToken);
+
+        stashes.Select(stash => (stash.Index, stash.Message)).Should().Equal(
+            (0, "WIP on main: " + _gitRepository.RunGit(["log", "-1", "--format=%h %s"]).Trim()),
+            (1, "On main: first | with a bar"));
+        stashes[0].Id.Should().Be(_gitRepository.RunGit(["rev-parse", "stash@{0}"]).Trim());
+    }
+
     // Every operation below stops on a conflict.
     // A linked worktree starts on its own branch at the tip of main.
     [Theory]
