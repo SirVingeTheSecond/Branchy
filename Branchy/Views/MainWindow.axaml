@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Branchy.ViewModels"
         xmlns:converters="clr-namespace:Branchy.Converters"
+        xmlns:views="clr-namespace:Branchy.Views"
         x:Class="Branchy.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Branchy"
@@ -10,13 +11,22 @@
         MinWidth="800"
         MinHeight="500">
 
+  <!-- The keys are bound on the window because a HotKey on a submenu item does not fire before the submenu has opened. -->
+  <Window.KeyBindings>
+    <KeyBinding Gesture="{x:Static views:Shortcuts.OpenRepository}" Command="{Binding OpenCommand}" />
+    <KeyBinding Gesture="{x:Static views:Shortcuts.Refresh}" Command="{Binding Workspace.RefreshCommand}" />
+    <KeyBinding Gesture="{x:Static views:Shortcuts.Pull}" Command="{Binding Workspace.PullCommand}" />
+    <KeyBinding Gesture="{x:Static views:Shortcuts.Push}" Command="{Binding Workspace.PushCommand}" />
+    <KeyBinding Gesture="{x:Static views:Shortcuts.Commit}" Command="{Binding Workspace.Commit.CommitCommand}" />
+  </Window.KeyBindings>
+
   <DockPanel>
 
     <Border DockPanel.Dock="Top" Classes="chrome" BorderThickness="0,0,0,1">
       <StackPanel>
         <Menu>
           <MenuItem Header="_File">
-            <MenuItem Header="_Open repository..." Command="{Binding OpenCommand}" InputGesture="Ctrl+O" />
+            <MenuItem Header="_Open repository..." Command="{Binding OpenCommand}" InputGesture="{x:Static views:Shortcuts.OpenRepository}" />
             <MenuItem Header="Open _recent" ItemsSource="{Binding RecentRepositories}" IsEnabled="{Binding HasRecentRepositories}">
               <MenuItem.ItemContainerTheme>
                 <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="x:String">
@@ -40,10 +50,10 @@
                     DataContext="{Binding Workspace}"
                     x:DataType="vm:WorkspaceViewModel"
                     IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGesture="F5" />
+            <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGesture="{x:Static views:Shortcuts.Refresh}" />
             <Separator />
-            <MenuItem Header="P_ull" Command="{Binding PullCommand}" />
-            <MenuItem Header="_Push" Command="{Binding PushCommand}" />
+            <MenuItem Header="P_ull" Command="{Binding PullCommand}" InputGesture="{x:Static views:Shortcuts.Pull}" />
+            <MenuItem Header="_Push" Command="{Binding PushCommand}" InputGesture="{x:Static views:Shortcuts.Push}" />
             <MenuItem Header="_Cancel" Command="{Binding CancelRemoteCommand}" />
           </MenuItem>
           <MenuItem Header="_Changes"
@@ -57,7 +67,7 @@
             <MenuItem Header="Stage _all" Command="{Binding Changes.StageAllCommand}" />
             <MenuItem Header="U_nstage all" Command="{Binding Changes.UnstageAllCommand}" />
             <Separator />
-            <MenuItem Header="_Commit" Command="{Binding Commit.CommitCommand}" />
+            <MenuItem Header="_Commit" Command="{Binding Commit.CommitCommand}" InputGesture="{x:Static views:Shortcuts.Commit}" />
           </MenuItem>
         </Menu>
 
@@ -67,8 +77,7 @@
                       DataContext="{Binding Workspace}"
                       x:DataType="vm:WorkspaceViewModel"
                       IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <!-- The key is bound on this button because a HotKey on a submenu item does not fire before the submenu has opened. -->
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" HotKey="F5" />
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
             <Separator Classes="toolbar" />
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
