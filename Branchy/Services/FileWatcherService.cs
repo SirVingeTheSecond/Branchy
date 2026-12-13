@@ -16,10 +16,13 @@ public sealed class FileWatcherService : IFileWatcherService
     // A lock older than this was left behind by a git that crashed.
     private static readonly TimeSpan MaxIndexLockWait = TimeSpan.FromSeconds(10);
 
-    // Inside a git folder only these change when a commit, checkout, fetch or stage happens in a terminal.
+    // Inside a git folder only these change when a commit, checkout, fetch, stage or a stopped operation happens in a terminal.
     // Objects, logs and lock files change with them and add nothing.
     // A repository keeps its refs either in "refs" and "packed-refs" or in "reftable".
-    private static readonly string[] WatchedGitEntries = ["HEAD", "index", "packed-refs", "refs", "reftable"];
+    // The git folder of a worktree has its own HEAD, index and operation in progress.
+    // The common git folder of a linked worktree adds only the refs that every worktree shares.
+    private static readonly string[] WatchedSharedEntries = ["packed-refs", "refs", "reftable"];
+    private static readonly string[] WatchedWorktreeEntries = ["HEAD", "index", .. WatchedSharedEntries, .. OperationInProgressEntries.All];
     private const string GitEntry = ".git";
     private const string LockFileExtension = ".lock";
     private const string IndexLockFile = "index.lock";
@@ -54,10 +57,10 @@ public sealed class FileWatcherService : IFileWatcherService
                 // In most repositories the git folder is inside the working tree.
                 // The working tree watcher therefore skips it and the git folder watchers filter it.
                 _watchers.Add(CreateWatcher(folders.WorkingTree, relativePath => FirstEntryOf(relativePath) != GitEntry));
-                _watchers.Add(CreateWatcher(folders.GitFolder, IsWatchedGitEntry));
+                _watchers.Add(CreateWatcher(folders.GitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedWorktreeEntries)));
                 if (folders.GitFolder != folders.CommonGitFolder)
                 {
-                    _watchers.Add(CreateWatcher(folders.CommonGitFolder, IsWatchedGitEntry));
+                    _watchers.Add(CreateWatcher(folders.CommonGitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedSharedEntries)));
                 }
             }
             catch
@@ -188,8 +191,8 @@ public sealed class FileWatcherService : IFileWatcherService
         _isPaused = false;
     }
 
-    private static bool IsWatchedGitEntry(string relativePath) =>
-        WatchedGitEntries.Contains(FirstEntryOf(relativePath))
+    private static bool IsWatchedGitEntry(string relativePath, string[] watchedEntries) =>
+        watchedEntries.Contains(FirstEntryOf(relativePath))
         && !relativePath.EndsWith(LockFileExtension, StringComparison.Ordinal);
 
     private static string FirstEntryOf(string relativePath) =>

@@ -27,4 +27,6 @@ internal static class OperationInProgressEntries
     /// Its todo file lists the commits still to go after the user committed a resolved conflict.
     /// </summary>
     public const string Sequencer = "sequencer";
+
+    public static readonly string[] All = [MergeHead, CherryPickHead, RevertHead, RebaseMerge, RebaseApply, Sequencer];
 }

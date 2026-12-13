@@ -82,6 +82,21 @@ public sealed class FileWatcherServiceTests : IDisposable
         (await ChangesAfterQuietAsync()).Should().Be(1);
     }
 
+    // "git merge --quit" ends the merge and leaves HEAD, the index and the working tree as they are.
+    // A merge in a linked worktree keeps MERGE_HEAD in the worktree's own git folder.
+    [Fact]
+    public async Task Watch_InALinkedWorktreeWhenAMergeIsQuit_RaisesChanged()
+    {
+        _repository.CommitConflictingBranches();
+        var linked = _repository.AddLinkedWorktree();
+        _repository.StopOnConflict(linked, "merge", "other");
+        await WatchAsync(linked);
+
+        _repository.RunGit(["-C", linked, "merge", "--quit"]);
+
+        (await ChangesAfterQuietAsync()).Should().Be(1);
+    }
+
     public void Dispose()
     {
         _watcher.Dispose();
