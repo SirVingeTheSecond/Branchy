@@ -13,8 +13,8 @@ public sealed class HistoryRowViewModel(Commit commit, GraphRow graph)
     public GraphRow Graph { get; } = graph;
 
     /// <summary>
-    /// The author date in local time in the current culture's short date and short time.
+    /// The author date in local time in the current culture's short date and short time, or empty for the working tree.
     /// It is formatted only for the rows on screen.
     /// </summary>
-    public string DateText => Commit.AuthorDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    public string DateText => Commit.IsWorkingTree ? string.Empty : Commit.AuthorDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 }

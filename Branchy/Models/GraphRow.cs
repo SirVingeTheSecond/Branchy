@@ -23,12 +23,14 @@ public enum GraphEdgeKind
 /// Lanes are counted from 0 at the left.
 /// </summary>
 /// <param name="Color">An index into the lane colors, from 0 to <see cref="GraphRow.ColorCount"/> minus 1.</param>
-public readonly record struct GraphEdge(GraphEdgeKind Kind, int FromLane, int ToLane, int Color);
+/// <param name="IsDashed">Whether the edge is on the line from the working tree to HEAD.</param>
+public readonly record struct GraphEdge(GraphEdgeKind Kind, int FromLane, int ToLane, int Color, bool IsDashed);
 
 public enum GraphDotKind
 {
     Commit,
-    Head
+    Head,
+    WorkingTree
 }
 
 /// <summary>
@@ -53,12 +55,14 @@ public sealed class GraphRow
     private readonly GraphEdge[] _incoming;
     private readonly GraphEdge[] _outgoing;
     private readonly byte[] _topColors;
+    private readonly int _dashedTopLane;
     private readonly int _passingLaneCount;
 
     /// <param name="incoming">The incoming edges in the order of their lanes at the top.</param>
     /// <param name="outgoing">The outgoing edges, the first parent first.</param>
     /// <param name="topColors">The colors of the lanes at the top, the bottom colors of the row before.</param>
     /// <param name="bottomColors">The colors of the lanes at the bottom.</param>
+    /// <param name="dashedTopLane">The lane at the top on the line from the working tree to HEAD, or -1.</param>
     /// <param name="passingLaneCount">How many lanes at the bottom come from the top, the commit's continuing lane included.</param>
     public GraphRow(
         int commitLane,
@@ -69,6 +73,7 @@ public sealed class GraphRow
         GraphEdge[] outgoing,
         byte[] topColors,
         byte[] bottomColors,
+        int dashedTopLane,
         int passingLaneCount)
     {
         CommitLane = commitLane;
@@ -79,6 +84,7 @@ public sealed class GraphRow
         _outgoing = outgoing;
         _topColors = topColors;
         BottomColors = bottomColors;
+        _dashedTopLane = dashedTopLane;
         _passingLaneCount = passingLaneCount;
     }
 
@@ -129,14 +135,14 @@ public sealed class GraphRow
 
             if (bottomLane < shownBottomLanes)
             {
-                yield return new GraphEdge(GraphEdgeKind.Pass, topLane, bottomLane, _topColors[topLane]);
+                yield return new GraphEdge(GraphEdgeKind.Pass, topLane, bottomLane, _topColors[topLane], topLane == _dashedTopLane);
                 bottomLane++;
             }
         }
 
         for (; bottomLane < shownBottomLanes; bottomLane++)
         {
-            yield return new GraphEdge(GraphEdgeKind.Pass, MaxLanes, bottomLane, BottomColors[bottomLane]);
+            yield return new GraphEdge(GraphEdgeKind.Pass, MaxLanes, bottomLane, BottomColors[bottomLane], IsDashed: false);
         }
 
         for (; nextIncoming < _incoming.Length; nextIncoming++)

@@ -82,7 +82,7 @@ public sealed class CommitGraphCell : Control
     // An outgoing edge that changes lanes curves from the dot to the bottom of the other lane.
     private void DrawEdge(DrawingContext context, GraphEdge edge, int commitLane, double middle)
     {
-        var pen = new Pen(LaneBrush(edge.Color), LineThickness);
+        var pen = new Pen(LaneBrush(edge.Color), LineThickness, edge.IsDashed ? DashStyle.Dash : null);
         var from = CenterOf(edge.FromLane);
         var to = CenterOf(edge.ToLane);
         var bottom = Bounds.Height;
@@ -114,7 +114,7 @@ public sealed class CommitGraphCell : Control
         }
     }
 
-    // A commit is a filled dot and HEAD a ring.
+    // A commit is a filled dot and HEAD and the working tree are rings.
     private void DrawDot(DrawingContext context, GraphRow row, double middle)
     {
         var brush = LaneBrush(row.DotColor);

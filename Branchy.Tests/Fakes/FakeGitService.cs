@@ -34,6 +34,8 @@ public sealed class FakeGitService : IGitService
     /// </summary>
     public Exception? NextLogFailure { get; set; }
 
+    public int LogReads { get; private set; }
+
     public string Diff { get; set; } = string.Empty;
 
     public string StagedDiff { get; set; } = string.Empty;
@@ -90,6 +92,7 @@ public sealed class FakeGitService : IGitService
     // The commits are taken before the hold so that a held read reports the log of its own time.
     public async Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken)
     {
+        LogReads++;
         var commits = Commits;
         if (HoldNextLog is { } hold)
         {

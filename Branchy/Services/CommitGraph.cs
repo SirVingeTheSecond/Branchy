@@ -7,6 +7,8 @@ namespace Branchy.Services;
 /// It keeps the open lanes between commits.
 /// The next page of a log therefore continues where the last one ended.
 /// Every commit must come after all its children, as <c>git log --topo-order</c> lists them.
+/// The working tree is laid out like a commit.
+/// Its lane is dashed until it reaches HEAD and continues solid from there.
 /// </summary>
 /// <remarks>
 /// The algorithm is SourceGit's <c>CommitGraph.Generate</c> (src/Models/CommitGraph.cs, MIT license).
@@ -27,6 +29,7 @@ public sealed class CommitGraph(string? headCommitId)
     private readonly List<GraphEdge> _incoming = [];
     private readonly List<GraphEdge> _outgoing = [];
     private byte[] _bottomColors = [];
+    private Lane? _dashedLane;
 
     // A history can have a hundred lanes open at every commit.
     // The lanes that wait for a commit are therefore looked up by its id instead of by a walk over every lane.
@@ -34,6 +37,7 @@ public sealed class CommitGraph(string? headCommitId)
     {
         _incoming.Clear();
         var laneCountBefore = _lanes.Count;
+        var dashedTopLane = _dashedLane?.Index ?? -1;
         var waiting = TakeLanesWaitingFor(commit.Id);
 
         // The first lane that waits for the commit becomes its lane.
@@ -42,10 +46,15 @@ public sealed class CommitGraph(string? headCommitId)
         var commitLaneIndex = commitLane?.Index ?? laneCountBefore;
         foreach (var lane in waiting)
         {
-            AddIfStored(_incoming, new GraphEdge(GraphEdgeKind.Incoming, lane.Index, commitLaneIndex, lane.Color));
+            AddIfStored(_incoming, new GraphEdge(GraphEdgeKind.Incoming, lane.Index, commitLaneIndex, lane.Color, lane == _dashedLane));
         }
 
         RemoveEndingLanes(commit, waiting);
+        // The dashed lane waits for HEAD and therefore continues solid or ends here.
+        if (commit.Id == headCommitId)
+        {
+            _dashedLane = null;
+        }
 
         var passingLaneCount = _lanes.Count;
         var dotColor = commitLane?.Color ?? AddTip(commit);
@@ -55,7 +64,7 @@ public sealed class CommitGraph(string? headCommitId)
         _bottomColors = BottomColors(topColors);
         var laneCount = Math.Max(Math.Max(laneCountBefore, _lanes.Count), commitLaneIndex + 1);
         return new GraphRow(
-            commitLaneIndex, dotColor, DotKindOf(commit), laneCount, [.. _incoming], [.. _outgoing], topColors, _bottomColors, passingLaneCount);
+            commitLaneIndex, dotColor, DotKindOf(commit), laneCount, [.. _incoming], [.. _outgoing], topColors, _bottomColors, dashedTopLane, passingLaneCount);
     }
 
     // Returns the lanes that wait for the commit from left to right.
@@ -158,7 +167,12 @@ public sealed class CommitGraph(string? headCommitId)
         return true;
     }
 
-    private GraphDotKind DotKindOf(Commit commit) => commit.Id == headCommitId ? GraphDotKind.Head : GraphDotKind.Commit;
+    private GraphDotKind DotKindOf(Commit commit) => commit switch
+    {
+        { IsWorkingTree: true } => GraphDotKind.WorkingTree,
+        _ when commit.Id == headCommitId => GraphDotKind.Head,
+        _ => GraphDotKind.Commit
+    };
 
     // A commit no lane waits for is a branch tip and starts a lane at the right end.
     // A tip that is also a root starts no lane and gets the first color.
@@ -169,11 +183,18 @@ public sealed class CommitGraph(string? headCommitId)
             return 0;
         }
 
-        return AddLane(commit.ParentIds[0]).Color;
+        var lane = AddLane(commit.ParentIds[0]);
+        if (commit.IsWorkingTree)
+        {
+            _dashedLane = lane;
+        }
+
+        return lane.Color;
     }
 
     // The first parent continues the commit's lane.
     // Every other parent joins the lane that already waits for it or starts one at the right end.
+    // Only the working tree row draws its line dashed, also when a merge joins the dashed lane to HEAD.
     private void AddOutgoingEdges(Commit commit, int commitLaneIndex)
     {
         _outgoing.Clear();
@@ -181,7 +202,7 @@ public sealed class CommitGraph(string? headCommitId)
         {
             var parentId = commit.ParentIds[parent];
             var lane = parent == 0 ? _lanes[commitLaneIndex] : LeftmostLaneWaitingFor(parentId) ?? AddLane(parentId);
-            AddIfStored(_outgoing, new GraphEdge(GraphEdgeKind.Outgoing, commitLaneIndex, lane.Index, lane.Color));
+            AddIfStored(_outgoing, new GraphEdge(GraphEdgeKind.Outgoing, commitLaneIndex, lane.Index, lane.Color, commit.IsWorkingTree));
         }
     }
 

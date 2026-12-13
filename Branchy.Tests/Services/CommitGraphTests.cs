@@ -8,7 +8,9 @@ namespace Branchy.Tests.Services;
 public sealed class CommitGraphTests
 {
     // A history lists commits top down as "id:parent,parent".
-    // A row reads "lane/lane count" and then its edges as "kind from>to".
+    // The working tree has the empty id.
+    // A row reads "lane/lane count" with h for the HEAD dot and w for the working tree dot.
+    // Its edges follow as "kind from>to" with ~ for a dashed edge.
     // P is a passing edge, I an incoming one and O an outgoing one.
     [Theory]
     [InlineData("c:b b:a a:", "0/1 O0>0 | 0/1 I0>0 O0>0 | 0/1 I0>0")]
@@ -18,9 +20,11 @@ public sealed class CommitGraphTests
     [InlineData("d:a c:a b:a a:", "0/1 O0>0 | 1/2 P0>0 O1>1 | 2/3 P0>0 P1>1 O2>2 | 0/3 I0>0 I1>0 I2>0")]
     [InlineData("m:c,r r: c:a a:", "0/2 O0>0 O0>1 | 1/2 P0>0 I1>1 | 0/1 I0>0 O0>0 | 0/1 I0>0")]
     [InlineData("b:a x: a:", "0/1 O0>0 | 1/2 P0>0 | 0/1 I0>0")]
-    public void Add_WithCommits_DrawsTheExpectedRows(string history, string expectedRows)
+    [InlineData(":h m:x,h x:a h:a a:", "0/1w O0>0~ | 1/2 P0>0~ O1>1 O1>0 | 1/2 P0>0~ I1>1 O1>1 | 0/2h I0>0~ P1>1 O0>0 | 0/2 I0>0 I1>0", "h")]
+    [InlineData(":b c:b b:a a:", "0/1w O0>0~ | 1/2 P0>0~ O1>1 | 0/2h I0>0~ I1>0 O0>0 | 0/1 I0>0", "b")]
+    public void Add_WithCommits_DrawsTheExpectedRows(string history, string expectedRows, string? headCommitId = null)
     {
-        var graph = new CommitGraph(headCommitId: null);
+        var graph = new CommitGraph(headCommitId);
 
         var rows = CommitsOf(history).Select(graph.Add);
 
@@ -52,7 +56,7 @@ public sealed class CommitGraphTests
         var row = CommitsOf($"{tips} p0:").Select(graph.Add).ToList()[^1];
 
         row.LaneCount.Should().Be(GraphRow.MaxLanes + 2);
-        row.Edges().Should().Contain(new GraphEdge(GraphEdgeKind.Pass, GraphRow.MaxLanes, GraphRow.MaxLanes - 1, row.BottomColors[^1]));
+        row.Edges().Should().Contain(new GraphEdge(GraphEdgeKind.Pass, GraphRow.MaxLanes, GraphRow.MaxLanes - 1, row.BottomColors[^1], IsDashed: false));
         row.Edges().Should().OnlyContain(edge => edge.ToLane < GraphRow.MaxLanes);
     }
 
@@ -67,7 +71,15 @@ public sealed class CommitGraphTests
             []));
 
     private static string Describe(GraphRow row) =>
-        string.Join(' ', row.Edges().Select(Describe).Prepend($"{row.CommitLane}/{row.LaneCount}"));
+        string.Join(' ', row.Edges().Select(Describe).Prepend($"{row.CommitLane}/{row.LaneCount}{DotLetters[row.DotKind]}"));
 
-    private static string Describe(GraphEdge edge) => $"{edge.Kind.ToString()[0]}{edge.FromLane}>{edge.ToLane}";
+    private static string Describe(GraphEdge edge) =>
+        $"{edge.Kind.ToString()[0]}{edge.FromLane}>{edge.ToLane}{(edge.IsDashed ? "~" : string.Empty)}";
+
+    private static readonly Dictionary<GraphDotKind, string> DotLetters = new()
+    {
+        [GraphDotKind.Commit] = string.Empty,
+        [GraphDotKind.Head] = "h",
+        [GraphDotKind.WorkingTree] = "w"
+    };
 }

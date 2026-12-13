@@ -88,6 +88,54 @@ public sealed class HistoryViewModelTests
             },
             CancellationToken.None);
 
+    // The working tree turns dirty and clean again.
+    [Fact]
+    public async Task History_AfterTheTreeTurnsDirty_AddsTheWorkingTreeRowWithoutRunningGitLog()
+    {
+        _context.Git.Commits = [CommitOf("head")];
+        _context.Git.Head = _context.Git.Head with { CommitId = "head" };
+        using var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
+        var history = workspace.History;
+        var logReadsAfterOpen = _context.Git.LogReads;
+
+        _context.Git.Status = _context.Git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false)] };
+        await workspace.RefreshCommand.ExecuteAsync(null);
+        await history.LatestLoad;
+        var dirtyRows = history.Rows.Select(row => row.Graph.DotKind).ToList();
+        _context.Git.Status = _context.Git.Status with { Changes = [] };
+        await workspace.RefreshCommand.ExecuteAsync(null);
+        await history.LatestLoad;
+
+        dirtyRows.Should().Equal(GraphDotKind.WorkingTree, GraphDotKind.Head);
+        history.Rows.Select(row => row.Graph.DotKind).Should().Equal(GraphDotKind.Head);
+        _context.Git.LogReads.Should().Be(logReadsAfterOpen);
+    }
+
+    // The file is staged on a branch without a commit.
+    [Theory]
+    [InlineData(false, new string[0])]
+    [InlineData(true, new[] { "Adding main.txt" })]
+    public async Task History_OnUnbornBranch_ShowsTheWorkingTreeFirst(bool besideABranchWithCommits, string[] expectedCommits)
+    {
+        using var repository = new TempGitRepository();
+        if (besideABranchWithCommits)
+        {
+            repository.CommitFile("main.txt", "content");
+            repository.RunGit(["switch", "--orphan", "unborn"]);
+        }
+
+        repository.WriteFile("staged.txt", "content");
+        repository.RunGit(["add", "staged.txt"]);
+        using var workspace = new WorkspaceViewModel(
+            await Repository.OpenAsync(new GitCliService(), repository.Path), new FakeFileWatcherService(), _context.Dialogs, TimeProvider.System, _context.ErrorBanner);
+
+        await workspace.History.LatestLoad;
+
+        _context.ErrorBanner.Message.Should().BeNull();
+        workspace.History.Rows.Select(row => row.Commit.Subject).Should().Equal(["Uncommitted changes", .. expectedCommits]);
+    }
+
     private static Commit CommitOf(string id) => new(id, id, [], "Author", DateTimeOffset.UnixEpoch, "Subject", []);
 
     private static IEnumerable<string> LabelsOfTheFirstRow(HistoryViewModel history) =>
