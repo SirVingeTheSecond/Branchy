@@ -10,11 +10,11 @@ public class StatusParserTests
     private const string BranchHead = "# branch.head main\0";
 
     [Fact]
-    public void Parse_WithBranchHeaders_ReadsNameAndCounts()
+    public void Parse_WithBranchHeaders_ReadsTheCounts()
     {
         var status = StatusParser.Parse("# branch.oid abc\0# branch.head main\0# branch.upstream origin/main\0# branch.ab +2 -3\0");
 
-        status.Branch.Should().Be(new BranchStatus("main", 2, 3));
+        status.Upstream.Should().Be(new UpstreamCounts(2, 3));
     }
 
     // A summary lists each change as its path, kind, side and original path.

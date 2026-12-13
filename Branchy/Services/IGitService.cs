@@ -17,6 +17,8 @@ public interface IGitService
 
     Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken);
 
+    Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken);
+
     Task<string> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task<string> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);

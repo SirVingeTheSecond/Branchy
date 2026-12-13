@@ -9,11 +9,14 @@ public class Repository : IDisposable
 {
     public static readonly Version MinimumGitVersion = new(2, 41);
 
+    public const string HeadRevision = "HEAD";
+
     private readonly IGitService _git;
     private readonly SemaphoreSlim _remoteLock = new(1, 1);
     private readonly SemaphoreSlim _indexLock = new(1, 1);
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
+    private readonly LatestRead _headRead = new();
 
     private bool _refreshIndexOnNextRefresh;
 
@@ -58,7 +61,7 @@ public class Repository : IDisposable
 
         var location = await git.GetLocationAsync(folder);
         await GitOperation.RefreshIndexUnlessLockedAsync(git, location.WorkingTree);
-        var snapshot = await ReadSnapshotAsync(git, location.WorkingTree);
+        var snapshot = await ReadSnapshotAsync(git, location);
         return new Repository(git, location, snapshot);
     }
 
@@ -216,6 +219,13 @@ public class Repository : IDisposable
                 branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })));
         }
 
+        if (areas.HasFlag(RepositoryAreas.Head))
+        {
+            reads.Add(_headRead.RunAsync(
+                token => _git.GetHeadAsync(Location, token),
+                head => UpdateSnapshot(snapshot => snapshot with { Head = head })));
+        }
+
         return Task.WhenAll(reads);
     }
 
@@ -237,11 +247,12 @@ public class Repository : IDisposable
         }
     }
 
-    private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, string path)
+    private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, RepositoryLocation location)
     {
-        var status = git.GetStatusAsync(path, CancellationToken.None);
-        var branches = git.GetBranchesAsync(path, CancellationToken.None);
-        return new RepositorySnapshot(await status, await branches);
+        var status = git.GetStatusAsync(location.WorkingTree, CancellationToken.None);
+        var branches = git.GetBranchesAsync(location.WorkingTree, CancellationToken.None);
+        var head = git.GetHeadAsync(location, CancellationToken.None);
+        return new RepositorySnapshot(await status, await branches, await head);
     }
 
     // The git service reports the commands of every repository.

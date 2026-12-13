@@ -13,7 +13,9 @@ public class FakeGitService : IGitService
     private static readonly Version GitVersion = new(2, 56, 1);
     private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, IsRemote: false);
 
-    public RepositoryStatus Status { get; set; } = new(new BranchStatus("main", 0, 0), []);
+    public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
+
+    public RepositoryHead Head { get; set; } = new("main", CommitId: null, OperationInProgress.None);
 
     public string Diff { get; set; } = string.Empty;
 
@@ -63,6 +65,8 @@ public class FakeGitService : IGitService
 
     public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
+
+    public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<string> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         HeldOrCurrentDiffAsync(cancellationToken);

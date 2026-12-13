@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using FluentAssertions;
 
 namespace Branchy.Tests.Support;
 
@@ -36,6 +37,40 @@ public class TemporaryGitRepository : IDisposable
         WriteFile(relativePath, content);
         RunGit(["add", "--", relativePath]);
         RunGit(["commit", "-m", $"Adding {relativePath}"]);
+    }
+
+    /// <summary>
+    /// Commits file.txt and then a different line of it on main and on a new branch "other".
+    /// A merge, rebase or cherry-pick of other into main then stops on a conflict.
+    /// </summary>
+    public void CommitConflictingBranches()
+    {
+        CommitFile("file.txt", "base");
+        RunGit(["switch", "-c", "other"]);
+        CommitFile("file.txt", "other");
+        RunGit(["switch", "main"]);
+        CommitFile("file.txt", "main");
+    }
+
+    /// <summary>
+    /// Runs a git command in the folder that is expected to stop on a conflict.
+    /// Git then exits with 1.
+    /// </summary>
+    public void StopOnConflict(string folder, params string[] arguments)
+    {
+        var run = () => RunGit(["-C", folder, .. arguments]);
+        run.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    /// Adds a linked worktree on a new branch in another temporary folder and returns that folder.
+    /// </summary>
+    public string AddLinkedWorktree()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"branchy-linked-{Guid.NewGuid():N}");
+        RunGit(["worktree", "add", "-b", System.IO.Path.GetFileName(folder), folder]);
+        _linkedWorktrees.Add(folder);
+        return folder;
     }
 
     public string RunGit(IReadOnlyList<string> arguments)

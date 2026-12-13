@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.Input;
 
@@ -6,6 +7,11 @@ namespace Branchy.ViewModels;
 
 public class WorkspaceViewModel : ViewModelBase
 {
+    // Git abbreviates a commit id to at least 7 characters.
+    // A large repository can need more characters to be unique.
+    // Branchy shows 7 without asking git.
+    private const int ShortCommitIdLength = 7;
+
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
     private readonly DelayedRunningText _localRunningText;
@@ -66,10 +72,24 @@ public class WorkspaceViewModel : ViewModelBase
     {
         get
         {
-            var branch = Repository.Snapshot.Status.Branch;
-            return $"{branch.Name} +{branch.AheadBy}/-{branch.BehindBy}";
+            var head = Repository.Snapshot.Head;
+            var counts = Repository.Snapshot.Status.Upstream;
+
+            // A detached HEAD always points at a commit.
+            var name = head.BranchName ?? $"Detached at {head.CommitId![..ShortCommitIdLength]}";
+            return $"{name} +{counts.AheadBy}/-{counts.BehindBy}";
         }
     }
+
+    public string OperationInProgressText => Repository.Snapshot.Head.OperationInProgress switch
+    {
+        OperationInProgress.None => string.Empty,
+        OperationInProgress.Merge => "Merging",
+        OperationInProgress.Rebase => "Rebasing",
+        OperationInProgress.CherryPick => "Cherry-picking",
+        OperationInProgress.Revert => "Reverting",
+        var operation => throw new ArgumentOutOfRangeException(nameof(OperationInProgress), operation, "Unknown operation in progress.")
+    };
 
     public string ProgressText => Repository.Progress switch
     {
@@ -162,7 +182,11 @@ public class WorkspaceViewModel : ViewModelBase
 
     private void OnProgressTextChanged() => OnPropertyChanged(nameof(ProgressText));
 
-    private void OnSnapshotChanged() => OnPropertyChanged(nameof(BranchText));
+    private void OnSnapshotChanged()
+    {
+        OnPropertyChanged(nameof(BranchText));
+        OnPropertyChanged(nameof(OperationInProgressText));
+    }
 
     private void OnChangesPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {

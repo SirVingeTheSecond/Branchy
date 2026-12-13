@@ -1,3 +1,3 @@
 namespace Branchy.Models;
 
-public record RepositorySnapshot(RepositoryStatus Status, IReadOnlyList<Branch> Branches);
+public record RepositorySnapshot(RepositoryStatus Status, IReadOnlyList<Branch> Branches, RepositoryHead Head);

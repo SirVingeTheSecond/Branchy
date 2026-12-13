@@ -5,6 +5,7 @@ namespace Branchy.Services;
 // A NUL byte separates the fields because a branch name can contain any other separator such as "|".
 public static class BranchParser
 {
+    public const string LocalRefPrefix = "refs/heads/";
     public const string RemoteRefPrefix = "refs/remotes/";
 
     // refs/remotes/origin/HEAD points at the remote's default branch and is not a branch itself.
