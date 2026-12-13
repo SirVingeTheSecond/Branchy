@@ -7,11 +7,11 @@ public sealed class FakeSettingsService : ISettingsService
 {
     private SavedWindowState? _windowState;
 
-    public string? LastRepositoryPath { get; set; }
+    public IReadOnlyList<string> RecentRepositories { get; set; } = [];
 
-    public string? GetLastRepositoryPath() => LastRepositoryPath;
+    public IReadOnlyList<string> GetRecentRepositories() => RecentRepositories;
 
-    public void SetLastRepositoryPath(string? path) => LastRepositoryPath = path;
+    public void SetRecentRepositories(IReadOnlyList<string> paths) => RecentRepositories = paths;
 
     public SavedWindowState? GetWindowState() => _windowState;
 

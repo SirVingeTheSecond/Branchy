@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Branchy.Models;
 
 namespace Branchy.Services;
@@ -30,16 +31,16 @@ public sealed class JsonSettingsService : ISettingsService
         _data = Load();
     }
 
-    public string? GetLastRepositoryPath() => _data.LastRepositoryPath;
+    public IReadOnlyList<string> GetRecentRepositories() => _data.RecentRepositories;
 
-    public void SetLastRepositoryPath(string? path)
+    public void SetRecentRepositories(IReadOnlyList<string> paths)
     {
-        if (_data.LastRepositoryPath == path)
+        if (_data.RecentRepositories.SequenceEqual(paths))
         {
             return;
         }
 
-        _data.LastRepositoryPath = path;
+        _data.RecentRepositories = paths;
         Save();
     }
 
@@ -106,10 +107,29 @@ public sealed class JsonSettingsService : ISettingsService
         }
     }
 
-    private sealed class SettingsData
+    private sealed class SettingsData : IJsonOnDeserialized
     {
+        public IReadOnlyList<string> RecentRepositories { get; set; } = [];
+
+        /// <summary>
+        /// The one repository that settings files before <see cref="RecentRepositories"/> remember.
+        /// It is read once and never written.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? LastRepositoryPath { get; set; }
 
         public SavedWindowState? WindowState { get; set; }
+
+        // An explicit null in the file replaces the empty default.
+        public void OnDeserialized()
+        {
+            RecentRepositories ??= [];
+            if (LastRepositoryPath is not null && RecentRepositories.Count == 0)
+            {
+                RecentRepositories = [LastRepositoryPath];
+            }
+
+            LastRepositoryPath = null;
+        }
     }
 }

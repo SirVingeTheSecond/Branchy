@@ -15,6 +15,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private const string OpeningOperationName = "Opening";
 
+    /// <summary>
+    /// The most repositories that <see cref="RecentRepositories"/> keeps.
+    /// </summary>
+    public const int MaxRecentRepositories = 10;
+
+    // Windows and macOS compare file names without case by default.
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private readonly IGitService _git;
     private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
@@ -41,6 +50,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _confirmDiscard = confirmDiscard;
         _time = time;
         _openingStatus = new DelayedStatus(time);
+        RecentRepositories = settings.GetRecentRepositories();
 
         OpenCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
@@ -68,6 +78,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty]
     public partial WorkspaceViewModel? Workspace { get; private set; }
+
+    /// <summary>
+    /// The roots of the repositories opened last, newest first and without duplicates.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> RecentRepositories { get; private set; }
 
     /// <summary>
     /// "Opening..." while git reads a repository that takes longer than <see cref="DelayedStatus.Delay"/> to open.
@@ -127,15 +143,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     // A folder deleted since the last run is forgotten without an error.
     private async Task OpenLastRepositoryAsync()
     {
-        var path = _settings.GetLastRepositoryPath();
-        if (path is null)
+        if (RecentRepositories.Count == 0)
         {
             return;
         }
 
+        var path = RecentRepositories[0];
         if (!Directory.Exists(path))
         {
-            _settings.SetLastRepositoryPath(null);
+            ForgetRecentRepository(path);
             return;
         }
 
@@ -163,6 +179,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         UntrustedPath = null;
         if (!Directory.Exists(folder))
         {
+            ForgetRecentRepository(folder);
             ErrorBanner.Show($"The folder {folder} does not exist.");
             return;
         }
@@ -189,6 +206,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Workspace?.Dispose();
         Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirmDiscard, _time, ErrorBanner);
         PathInput = repository.Path;
-        _settings.SetLastRepositoryPath(repository.Path);
+        RememberRecentRepository(repository.Path);
+    }
+
+    private void RememberRecentRepository(string path) =>
+        SetRecentRepositories([path, .. RecentRepositories.Where(recent => !PathComparer.Equals(recent, path)).Take(MaxRecentRepositories - 1)]);
+
+    private void ForgetRecentRepository(string path) =>
+        SetRecentRepositories([.. RecentRepositories.Where(recent => !PathComparer.Equals(recent, path))]);
+
+    private void SetRecentRepositories(IReadOnlyList<string> paths)
+    {
+        RecentRepositories = paths;
+        _settings.SetRecentRepositories(paths);
     }
 }
