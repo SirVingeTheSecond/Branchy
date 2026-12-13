@@ -77,6 +77,21 @@ public interface IGitService
 
     Task StageAllAsync(string repositoryPath);
 
+    /// <summary>
+    /// Applies the patch of <see cref="PatchBuilder.ForStage"/> to the index.
+    /// </summary>
+    Task StagePatchAsync(string repositoryPath, string patch);
+
+    /// <summary>
+    /// Applies the patch of <see cref="PatchBuilder.ForReverse"/> to the index in reverse.
+    /// </summary>
+    Task UnstagePatchAsync(string repositoryPath, string patch);
+
+    /// <summary>
+    /// Applies the patch of <see cref="PatchBuilder.ForReverse"/> to the working tree in reverse.
+    /// </summary>
+    Task DiscardPatchAsync(string repositoryPath, string patch);
+
     Task UnstageAllAsync(string repositoryPath);
 
     /// <summary>

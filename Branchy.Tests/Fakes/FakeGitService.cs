@@ -95,6 +95,12 @@ public sealed class FakeGitService : IGitService
 
     public Task StageAllAsync(string repositoryPath) => Record("stage all");
 
+    public Task StagePatchAsync(string repositoryPath, string patch) => Record("stage patch");
+
+    public Task UnstagePatchAsync(string repositoryPath, string patch) => Record("unstage patch");
+
+    public Task DiscardPatchAsync(string repositoryPath, string patch) => Record("discard patch");
+
     public Task UnstageAllAsync(string repositoryPath) => Record("unstage all");
 
     public Task RestoreAsync(string repositoryPath, string relativePath) => Record($"restore {relativePath}");

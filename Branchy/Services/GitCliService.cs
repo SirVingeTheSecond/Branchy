@@ -24,6 +24,11 @@ public sealed partial class GitCliService : IGitService
     // "diff --no-index" exits with 1 when the files differ.
     private const int NoIndexDifferencesExitCode = 1;
 
+    private const string ApplyWhitespace = "--whitespace=nowarn";
+
+    // Git reads the patch from standard input for this file name.
+    private const string StandardInputFile = "-";
+
     // Git reads this name as no file on every platform.
     private const string NoFile = "/dev/null";
     private const string BranchRefPrefix = "refs/heads/";
@@ -191,6 +196,18 @@ public sealed partial class GitCliService : IGitService
 
     public Task StageAllAsync(string repositoryPath) =>
         WriteAsync(repositoryPath, ["add", "--all"]);
+
+    // The patch goes through standard input as git-gui and GitHub Desktop pass it.
+    // "--whitespace=nowarn" keeps a user's apply.whitespace from refusing or changing the lines.
+    // Git apply checks the three context lines of each hunk against the file.
+    public Task StagePatchAsync(string repositoryPath, string patch) =>
+        WriteAsync(repositoryPath, ["apply", "--cached", ApplyWhitespace, StandardInputFile], standardInput: patch);
+
+    public Task UnstagePatchAsync(string repositoryPath, string patch) =>
+        WriteAsync(repositoryPath, ["apply", "--cached", "--reverse", ApplyWhitespace, StandardInputFile], standardInput: patch);
+
+    public Task DiscardPatchAsync(string repositoryPath, string patch) =>
+        WriteAsync(repositoryPath, ["apply", "--reverse", ApplyWhitespace, StandardInputFile], standardInput: patch);
 
     public Task UnstageAllAsync(string repositoryPath) =>
         WriteAsync(repositoryPath, ["reset"]);
