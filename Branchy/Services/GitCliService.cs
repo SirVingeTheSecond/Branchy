@@ -158,9 +158,10 @@ public sealed partial class GitCliService : IGitService
     // After a build or a checkout in another tool touched many files every status would check them all again.
     // "update-index --refresh" saves the new times and is a write like any other.
     // "-q" keeps it from failing on a file whose content changed.
+    // "--unmerged" keeps it from failing on a file with a conflict during a merge.
     // Branchy saves the times on its own and leaves the command out of the command log.
     public Task RefreshIndexAsync(string repositoryPath) =>
-        WriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--refresh"]), CancellationToken.None);
+        WriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
 
     // Git does not trust the repository yet and refuses to run inside it.
     // It therefore runs in the temporary folder.
