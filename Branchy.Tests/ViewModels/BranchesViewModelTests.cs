@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Services;
 using Branchy.ViewModels;
@@ -50,6 +51,79 @@ public sealed class BranchesViewModelTests
         await workspace.Branches.SwitchCommand.ExecuteAsync(null);
 
         _context.Git.Commands.Should().Equal("switch feature");
+    }
+
+    // The branches are main, the current one, its remote branch origin/main and feature.
+    [Theory]
+    [InlineData("main", "1a2b3c4d", OperationInProgress.None, false)]
+    [InlineData("feature", "1a2b3c4d", OperationInProgress.None, true)]
+    [InlineData("origin/main", "1a2b3c4d", OperationInProgress.None, true)]
+    [InlineData("feature", null, OperationInProgress.None, false)]
+    [InlineData("feature", "1a2b3c4d", OperationInProgress.Rebase, false)]
+    public async Task MergeCommand_ForSelection_IsEnabledOnlyForAnotherBranch(string selected, string? commitId, OperationInProgress operation, bool isEnabled)
+    {
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Local("feature"), TestBranch.Remote("origin", "main")];
+        _context.Git.Head = new RepositoryHead("main", commitId, operation);
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == selected);
+
+        workspace.Branches.MergeCommand.CanExecute(null).Should().Be(isEnabled);
+    }
+
+    // The branch other changes the line of file.txt that main changes too.
+    // The answer to the question is the first argument.
+    [Theory]
+    [InlineData("conflict", false, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.None, null)]
+    [InlineData("conflict", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.Merge, "Git stopped on a conflict.*")]
+    [InlineData("conflict with file.txt changed", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.None, "Local changes would be overwritten.*")]
+    [InlineData("unrelated histories", true, null, OperationInProgress.None, "Refusing to merge unrelated histories")]
+    public async Task Merge_WithPredictedConflicts_AsksFirst(
+        string arrangement,
+        bool confirms,
+        string? expectedQuestion,
+        OperationInProgress expectedOperation,
+        string? expectedMessage)
+    {
+        using var temp = new TempGitRepository();
+        temp.CommitConflictingBranches();
+        if (arrangement == "conflict with file.txt changed")
+        {
+            temp.WriteFile("file.txt", "changed");
+        }
+        else if (arrangement == "unrelated histories")
+        {
+            temp.RunGit(["switch", "--quiet", "--orphan", "other-root"]);
+            temp.CommitFile("root.txt", "root");
+            temp.RunGit(["switch", "--quiet", "main"]);
+            temp.RunGit(["branch", "--quiet", "--force", "other", "other-root"]);
+        }
+
+        using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
+        var questions = new List<string>();
+        using var branches = new BranchesViewModel(
+            repository,
+            confirmation =>
+            {
+                questions.Add(confirmation.Question);
+                return Task.FromResult(confirms);
+            },
+            (_, _) => Task.CompletedTask,
+            _context.ErrorBanner);
+        branches.SelectedBranch = branches.Branches.Single(branch => branch.Name == "other");
+
+        await branches.MergeCommand.ExecuteAsync(null);
+
+        questions.Should().Equal(expectedQuestion is null ? [] : [expectedQuestion]);
+        repository.Snapshot.Head.OperationInProgress.Should().Be(expectedOperation);
+        if (expectedMessage is null)
+        {
+            _context.ErrorBanner.Message.Should().BeNull();
+        }
+        else
+        {
+            _context.ErrorBanner.Message.Should().Match(expectedMessage);
+        }
     }
 
     [Fact]

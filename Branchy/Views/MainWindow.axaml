@@ -59,6 +59,7 @@
             <Separator />
             <MenuItem Header="New _branch..." Command="{Binding Branches.NewBranchCommand}" InputGesture="{x:Static views:Shortcuts.NewBranch}" />
             <MenuItem Header="_Switch branch" Command="{Binding Branches.SwitchCommand}" />
+            <MenuItem Header="_Merge selected branch" Command="{Binding Branches.MergeCommand}" />
             <Separator />
             <MenuItem Header="P_ull" Command="{Binding PullCommand}" InputGesture="{x:Static views:Shortcuts.Pull}" />
             <MenuItem Header="_Push" Command="{Binding PushCommand}" InputGesture="{x:Static views:Shortcuts.Push}" />
@@ -196,6 +197,7 @@
                   <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
                   <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="F2" />
                   <MenuItem Header="_Delete..." Command="{Binding DeleteCommand}" InputGesture="Shift+Delete" />
+                  <MenuItem Header="{Binding MergeHeader}" Command="{Binding MergeCommand}" />
                 </ContextMenu>
               </TableView.ContextMenu>
               <TableView.Columns>

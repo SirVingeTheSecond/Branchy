@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +12,9 @@ namespace Branchy.ViewModels;
 /// </summary>
 public sealed partial class BranchesViewModel : ViewModelBase
 {
+    // The question before a merge names this many conflicted files and counts the rest.
+    private const int MaxListedConflicts = 5;
+
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
@@ -44,6 +48,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
         DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { IsCurrent: false });
         DeleteRemoteBranchCommand = CreateCommand<BranchViewModel>((branch, cancellationToken) =>
             repository.RunAsync(GitOperation.DeleteRemoteBranch(branch.RemoteName!, branch.LocalName), cancellationToken));
+        MergeCommand = CreateCommand(MergeAsync, CanMerge);
 
         Update();
         repository.SnapshotChanged += Update;
@@ -53,6 +58,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MergeCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
@@ -83,6 +89,17 @@ public sealed partial class BranchesViewModel : ViewModelBase
     /// <see cref="DeleteCommand"/> runs it after its question so that Cancel stops only the network part.
     /// </summary>
     public IAsyncRelayCommand<BranchViewModel> DeleteRemoteBranchCommand { get; }
+
+    /// <summary>
+    /// Merges the selected branch into HEAD.
+    /// It asks first when git predicts conflicts.
+    /// </summary>
+    public IAsyncRelayCommand MergeCommand { get; }
+
+    /// <summary>
+    /// The menu text of <see cref="MergeCommand"/>, such as "_Merge into main" with M as its access key.
+    /// </summary>
+    public string MergeHeader => $"_Merge into {_repository.Snapshot.Head.CurrentName.Replace("_", "__", StringComparison.Ordinal)}";
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;
 
@@ -175,6 +192,36 @@ public sealed partial class BranchesViewModel : ViewModelBase
         }
     }
 
+    // Merging the current branch does nothing and git refuses a merge while another operation is stopped.
+    // A HEAD without a commit has nothing to merge into.
+    // The remote branch of the current branch stays enabled because merging origin/main after a fetch brings its commits in.
+    private bool CanMerge()
+    {
+        var head = _repository.Snapshot.Head;
+        var hasCommit = head.CommitId is not null;
+        var isIdle = head.OperationInProgress == OperationInProgress.None;
+        return SelectedBranch is { IsCurrent: false } && hasCommit && isIdle;
+    }
+
+    // The branch is read before the question because a refresh can change the selection while the user decides.
+    private async Task MergeAsync()
+    {
+        var branchName = SelectedBranch!.Name;
+        var conflicts = await _repository.GetMergeConflictsAsync(branchName, CancellationToken.None);
+        if (conflicts.Count == 0 || await _confirm(new Confirmation(MergeQuestion(branchName, conflicts), "Merge")))
+        {
+            await _repository.RunAsync(GitOperation.Merge(branchName));
+        }
+    }
+
+    private string MergeQuestion(string branchName, IReadOnlyList<string> conflicts)
+    {
+        var files = conflicts.Count == 1 ? "1 file" : $"{conflicts.Count} files";
+        var listed = string.Join(", ", conflicts.Take(MaxListedConflicts));
+        var more = conflicts.Count > MaxListedConflicts ? $" and {conflicts.Count - MaxListedConflicts} more" : string.Empty;
+        return $"Merging {branchName} into {_repository.Snapshot.Head.CurrentName} stops on conflicts in {files}: {listed}{more}. Merge anyway?";
+    }
+
     // A refresh after a switch lists the same branches.
     // Only the current marker moves then and the list keeps its scroll position and selection.
     // A local branch and a remote branch can have the same short name and the full name tells them apart.
@@ -203,5 +250,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
         SwitchCommand.NotifyCanExecuteChanged();
         NewBranchCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
+        MergeCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(MergeHeader));
     }
 }

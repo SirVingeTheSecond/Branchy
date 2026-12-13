@@ -136,6 +136,11 @@ public sealed class FakeGitService : IGitService
 
     public Task RunMergeToolAsync(string repositoryPath, string relativePath) => Record($"mergetool {relativePath}");
 
+    public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string repositoryPath, string branchName, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
+    public Task MergeAsync(string repositoryPath, string branchName) => Record($"merge {branchName}");
+
     public Task RestoreAsync(string repositoryPath, string relativePath) => Record($"restore {relativePath}");
 
     public Task DeleteUntrackedAsync(string repositoryPath, string relativePath) => Record($"delete {relativePath}");

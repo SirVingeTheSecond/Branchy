@@ -245,6 +245,13 @@ public sealed class Repository : IDisposable
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
 
     /// <summary>
+    /// Returns the files a merge of the branch would stop on.
+    /// The read takes no lock.
+    /// </summary>
+    public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
+        _git.GetMergeConflictsAsync(Path, branchName, cancellationToken);
+
+    /// <summary>
     /// Reads the diff of the staged or unstaged change.
     /// An untracked file is shown as a new file.
     /// </summary>

@@ -166,6 +166,17 @@ public interface IGitService
     Task RunMergeToolAsync(string repositoryPath, string relativePath);
 
     /// <summary>
+    /// Returns the files a merge of the branch into HEAD would stop on, or none when it would merge cleanly.
+    /// It reads the commits only and changes nothing.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetMergeConflictsAsync(string repositoryPath, string branchName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Merges the branch into HEAD with git's default message.
+    /// </summary>
+    Task MergeAsync(string repositoryPath, string branchName);
+
+    /// <summary>
     /// Restores the working tree file from the index.
     /// Staged changes to the file are kept.
     /// </summary>

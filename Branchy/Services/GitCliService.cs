@@ -24,6 +24,9 @@ public sealed partial class GitCliService : IGitService
     // "config --get" exits with 1 when the setting is not set.
     private const int MissingConfigExitCode = 1;
 
+    // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
+    private const int MergeConflictsExitCode = 1;
+
     private const string Head = "HEAD";
     private const string ContextLines = "-U3";
 
@@ -284,6 +287,27 @@ public sealed partial class GitCliService : IGitService
     // GitRunner closes standard input and a later question of git reads its end instead of waiting.
     public Task RunMergeToolAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["mergetool", "--no-prompt", "--", relativePath]);
+
+    // "merge-tree" merges in memory and leaves the index and the working tree alone.
+    // It exits with 1 on conflicts and then prints the id of the merged tree and each conflicted path.
+    // A NUL byte ends each of them.
+    // GitHub Desktop asks merge-tree the same way before a merge.
+    public async Task<IReadOnlyList<string>> GetMergeConflictsAsync(string repositoryPath, string branchName, CancellationToken cancellationToken)
+    {
+        var result = await RunReadAsync(
+            repositoryPath,
+            ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", Head, branchName],
+            cancellationToken,
+            MergeConflictsExitCode);
+        return result.ExitCode == GitRunner.SuccessExitCode
+            ? []
+            : [.. result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries).Skip(1)];
+    }
+
+    // "--no-edit" keeps git's message where GIT_EDITOR would otherwise decide.
+    // Git fast-forwards when it can unless the user's merge.ff says otherwise.
+    public Task MergeAsync(string repositoryPath, string branchName) =>
+        WriteAsync(repositoryPath, ["merge", "--no-edit", branchName]);
 
     public Task RestoreAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["restore", "--worktree", "--", relativePath]);

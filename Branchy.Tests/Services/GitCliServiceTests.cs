@@ -412,6 +412,32 @@ public sealed class GitCliServiceTests : IDisposable
         (await _git.IsPartialCloneAsync(_repository.Path)).Should().Be(isPartialClone);
     }
 
+    // A diverged branch always needs a merge commit.
+    // A branch ahead of main fast-forwards unless merge.ff is false.
+    [Theory]
+    [InlineData("diverged")]
+    [InlineData("ahead with merge.ff false")]
+    public async Task MergeAsync_ThatNeedsAMergeCommit_CommitsGitsMessage(string arrangement)
+    {
+        _repository.CommitFile("file.txt", "base");
+        _repository.RunGit(["switch", "--quiet", "-c", "feature"]);
+        _repository.CommitFile("feature.txt", "feature");
+        _repository.RunGit(["switch", "--quiet", "main"]);
+        if (arrangement == "diverged")
+        {
+            _repository.CommitFile("main.txt", "main");
+        }
+        else
+        {
+            _repository.RunGit(["config", "merge.ff", "false"]);
+        }
+
+        await _git.MergeAsync(_repository.Path, "feature");
+
+        _repository.RunGit(["log", "-1", "--format=%s"]).Trim().Should().Be("Merge branch 'feature'");
+        _repository.RunGit(["log", "-1", "--format=%p"]).Trim().Split(' ').Should().HaveCount(2);
+    }
+
     // Every operation below stops on a conflict.
     // A linked worktree starts on its own branch at the tip of main.
     [Theory]

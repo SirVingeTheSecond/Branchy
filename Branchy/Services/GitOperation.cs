@@ -127,6 +127,8 @@ public sealed class GitOperation
 
     public static GitOperation ForceDeleteBranch(string localBranchName) =>
         IndexWrite("Deleting branch", RepositoryArea.Branches, (git, path) => git.ForceDeleteBranchAsync(path, localBranchName));
+    public static GitOperation Merge(string branchName) =>
+        IndexWrite("Merging", RepositoryArea.All, (git, path) => git.MergeAsync(path, branchName));
 
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
