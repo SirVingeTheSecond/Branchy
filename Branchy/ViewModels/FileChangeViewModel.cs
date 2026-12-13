@@ -29,13 +29,9 @@ public class FileChangeViewModel
 
     public string Path => Change.Path;
 
-    public FileChangeKind Kind => Change.Kind;
-
     public string FileName { get; }
 
     public string Folder { get; }
-
-    public bool HasFolder => Folder.Length > 0;
 
     public string KindLetter { get; }
 }
