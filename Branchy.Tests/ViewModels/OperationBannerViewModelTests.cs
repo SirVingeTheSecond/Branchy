@@ -142,9 +142,7 @@ public sealed class OperationBannerViewModelTests : IDisposable
         return new WorkspaceViewModel(
             await Repository.OpenAsync(new GitCliService(), _repository.Path),
             _context.FileWatcher,
-            _ => Task.FromResult(true),
-            (_, _) => Task.CompletedTask,
-            _ => Task.CompletedTask,
+            _context.Dialogs with { Confirm = _ => Task.FromResult(true) },
             TimeProvider.System,
             _context.ErrorBanner);
     }

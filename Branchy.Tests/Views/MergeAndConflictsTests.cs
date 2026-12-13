@@ -134,13 +134,14 @@ public sealed class MergeAndConflictsTests : IDisposable
             new FakeFileDialogService(),
             new FakeFileWatcherService(),
             new FakeSettingsService(),
-            confirmation =>
-            {
-                _confirmations.Add(confirmation);
-                return Task.FromResult(true);
-            },
-            (_, _) => Task.CompletedTask,
-            _ => Task.CompletedTask,
+            new Dialogs(
+                confirmation =>
+                {
+                    _confirmations.Add(confirmation);
+                    return Task.FromResult(true);
+                },
+                (_, _) => Task.CompletedTask,
+                _ => Task.CompletedTask),
             TimeProvider.System,
             _errorBanner);
         var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

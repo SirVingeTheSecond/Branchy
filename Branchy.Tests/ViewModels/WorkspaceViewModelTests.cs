@@ -123,9 +123,7 @@ public sealed class WorkspaceViewModelTests
         using var workspace = new WorkspaceViewModel(
             await Repository.OpenAsync(new GitCliService(), repository.Path),
             watcher,
-            _ => Task.FromResult(false),
-            (_, _) => Task.CompletedTask,
-            _ => Task.CompletedTask,
+            _context.Dialogs,
             TimeProvider.System,
             _context.ErrorBanner);
         var shown = new TaskCompletionSource();

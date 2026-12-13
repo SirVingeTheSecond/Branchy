@@ -42,16 +42,21 @@ public sealed class ViewModelTestContext
     /// </summary>
     public List<string> OpenedFiles { get; } = [];
 
+    /// <summary>
+    /// Records each window the view models open and answers it as the properties above say.
+    /// </summary>
+    public Dialogs Dialogs => new(ConfirmAsync, AskBranchNameAsync, OpenFileAsync);
+
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
         var repository = await Repository.OpenAsync(git, folder);
-        return new WorkspaceViewModel(repository, FileWatcher, ConfirmAsync, AskBranchNameAsync, OpenFileAsync, Time, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, Dialogs, Time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindow() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmAsync, AskBranchNameAsync, OpenFileAsync, Time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, Settings, Dialogs, Time, ErrorBanner);
 
     private Task<bool> ConfirmAsync(Confirmation confirmation)
     {

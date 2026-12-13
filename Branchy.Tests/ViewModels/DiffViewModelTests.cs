@@ -79,9 +79,7 @@ public sealed class DiffViewModelTests : IDisposable
         using var workspace = new WorkspaceViewModel(
             await Repository.OpenAsync(new GitCliService(), repository.Path),
             new FakeFileWatcherService(),
-            _ => Task.FromResult(false),
-            (_, _) => Task.CompletedTask,
-            _ => Task.CompletedTask,
+            _context.Dialogs,
             TimeProvider.System,
             _context.ErrorBanner);
         var change = workspace.Changes.UnstagedChanges.Single();
@@ -124,9 +122,7 @@ public sealed class DiffViewModelTests : IDisposable
         using var workspace = new WorkspaceViewModel(
             await Repository.OpenAsync(new GitCliService(), repository.Path),
             new FakeFileWatcherService(),
-            _ => Task.FromResult(false),
-            (_, _) => Task.CompletedTask,
-            _ => Task.CompletedTask,
+            _context.Dialogs,
             TimeProvider.System,
             _context.ErrorBanner);
         IEnumerable<FileChangeViewModel> changes = isStaged

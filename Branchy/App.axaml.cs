@@ -40,9 +40,10 @@ public sealed class App : Application
             new FileDialogService(),
             fileWatcher,
             settings,
-            confirmation => ConfirmWindow.AskAsync(window, confirmation),
-            (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
-            window.OpenFileAsync,
+            new Dialogs(
+                confirmation => ConfirmWindow.AskAsync(window, confirmation),
+                (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
+                window.OpenFileAsync),
             TimeProvider.System,
             errorBanner);
 
