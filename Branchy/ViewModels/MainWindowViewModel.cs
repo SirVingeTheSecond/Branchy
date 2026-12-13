@@ -12,6 +12,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly Func<string, Task<bool>> _confirmDiscard;
+    private readonly TimeProvider _time;
     private readonly IAsyncRelayCommand[] _openingCommands;
     private bool _isWindowActive = true;
 
@@ -21,6 +22,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IFileWatcherService fileWatcher,
         ISettingsService settings,
         Func<string, Task<bool>> confirmDiscard,
+        TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
@@ -29,6 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileWatcher = fileWatcher;
         _settings = settings;
         _confirmDiscard = confirmDiscard;
+        _time = time;
 
         OpenRepositoryCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
@@ -163,7 +166,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
-        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirmDiscard, ErrorBanner);
+        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirmDiscard, _time, ErrorBanner);
         PathInput = repository.Location.WorkingTree;
         _settings.SetLastRepositoryPath(repository.Location.WorkingTree);
     }

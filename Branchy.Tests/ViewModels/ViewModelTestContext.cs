@@ -1,11 +1,14 @@
 using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.ViewModels;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Branchy.Tests.ViewModels;
 
 public class ViewModelTestContext
 {
+    private readonly FakeTimeProvider _time = new();
+
     public FakeGitService Git { get; } = new();
 
     public FakeFileWatcherService FileWatcher { get; } = new();
@@ -20,11 +23,11 @@ public class ViewModelTestContext
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync()
     {
         var repository = await Repository.OpenAsync(Git, "repo");
-        return new WorkspaceViewModel(repository, FileWatcher, ConfirmDiscardAsync, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, ConfirmDiscardAsync, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmDiscardAsync, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmDiscardAsync, _time, ErrorBanner);
 
     private Task<bool> ConfirmDiscardAsync(string question) => Task.FromResult(ConfirmsDiscard);
 }

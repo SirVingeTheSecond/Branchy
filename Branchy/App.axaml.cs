@@ -36,6 +36,7 @@ public class App : Application
             fileWatcher,
             settings,
             question => ConfirmDiscardWindow.AskAsync(window, question),
+            TimeProvider.System,
             errorBanner);
 
         window.DataContext = viewModel;

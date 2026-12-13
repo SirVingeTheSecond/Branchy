@@ -35,11 +35,15 @@ public class Repository
 
     public event Action? ProgressChanged;
 
+    public event Action? LocalOperationNameChanged;
+
     public RepositorySnapshot Snapshot { get; private set; }
 
     public bool IsBusy { get; private set; }
 
     public OperationProgress? Progress { get; private set; }
+
+    public string? LocalOperationName { get; private set; }
 
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
@@ -59,14 +63,17 @@ public class Repository
     {
         var locks = await TakeLocksAsync(operation, cancellationToken);
 
-        // Only a remote operation shows progress.
-        // The remote lock lets one run at a time.
-        // An index command that runs beside it therefore never replaces its progress.
+        // The remote lock lets one remote operation run at a time.
+        // An index command that runs beside it sets only its own name and never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperationCount(1);
         if (showsProgress)
         {
             SetProgress(new OperationProgress(operation.Name, Step: null));
+        }
+        else
+        {
+            SetLocalOperationName(operation.Name);
         }
 
         // Git reports steps on the thread that reads its output.
@@ -84,6 +91,10 @@ public class Repository
             if (showsProgress)
             {
                 SetProgress(null);
+            }
+            else
+            {
+                SetLocalOperationName(null);
             }
 
             ChangeRunningOperationCount(-1);
@@ -163,6 +174,12 @@ public class Repository
     {
         Progress = progress;
         ProgressChanged?.Invoke();
+    }
+
+    private void SetLocalOperationName(string? name)
+    {
+        LocalOperationName = name;
+        LocalOperationNameChanged?.Invoke();
     }
 
     private void ChangeRunningOperationCount(int change)

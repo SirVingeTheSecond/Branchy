@@ -8,17 +8,20 @@ public class WorkspaceViewModel : ViewModelBase
 {
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
+    private readonly DelayedRunningText _localRunningText;
 
     public WorkspaceViewModel(
         Repository repository,
         IFileWatcherService fileWatcher,
         Func<string, Task<bool>> confirmDiscard,
+        TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         Repository = repository;
         _fileWatcher = fileWatcher;
-        _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), TimeProvider.System);
+        _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), time);
+        _localRunningText = new DelayedRunningText(time);
         Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
@@ -40,6 +43,8 @@ public class WorkspaceViewModel : ViewModelBase
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
         repository.ProgressChanged += OnProgressChanged;
+        repository.LocalOperationNameChanged += OnLocalOperationNameChanged;
+        _localRunningText.TextChanged += OnProgressTextChanged;
         fileWatcher.Changed += OnFilesChanged;
         fileWatcher.Watch(repository.Location);
     }
@@ -65,10 +70,16 @@ public class WorkspaceViewModel : ViewModelBase
 
     public string ProgressText => Repository.Progress switch
     {
-        null => string.Empty,
-        { Step: null } progress => progress.OperationName,
+        null => _localRunningText.Text,
+        { Step: null } progress => DelayedRunningText.RunningText(progress.OperationName),
         { Step: { } step } progress => $"{progress.OperationName}: {step.Title} {step.Percent}%"
     };
+
+    public bool IsProgressVisible => Repository.Progress is not null;
+
+    public bool IsProgressIndeterminate => Repository.Progress?.Step is null;
+
+    public double ProgressPercent => Repository.Progress?.Step?.Percent ?? 0;
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
@@ -88,6 +99,9 @@ public class WorkspaceViewModel : ViewModelBase
         Repository.SnapshotChanged -= OnSnapshotChanged;
         Repository.IsBusyChanged -= OnRepositoryBusyChanged;
         Repository.ProgressChanged -= OnProgressChanged;
+        Repository.LocalOperationNameChanged -= OnLocalOperationNameChanged;
+        _localRunningText.TextChanged -= OnProgressTextChanged;
+        _localRunningText.Dispose();
         Changes.Dispose();
         Branches.Dispose();
         Diff.Dispose();
@@ -121,7 +135,27 @@ public class WorkspaceViewModel : ViewModelBase
         }
     }
 
-    private void OnProgressChanged() => OnPropertyChanged(nameof(ProgressText));
+    private void OnProgressChanged()
+    {
+        OnProgressTextChanged();
+        OnPropertyChanged(nameof(IsProgressVisible));
+        OnPropertyChanged(nameof(IsProgressIndeterminate));
+        OnPropertyChanged(nameof(ProgressPercent));
+    }
+
+    private void OnLocalOperationNameChanged()
+    {
+        if (Repository.LocalOperationName is { } name)
+        {
+            _localRunningText.Start(name);
+        }
+        else
+        {
+            _localRunningText.Stop();
+        }
+    }
+
+    private void OnProgressTextChanged() => OnPropertyChanged(nameof(ProgressText));
 
     private void OnSnapshotChanged() => OnPropertyChanged(nameof(BranchText));
 
