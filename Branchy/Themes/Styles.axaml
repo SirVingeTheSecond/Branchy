@@ -1,6 +1,17 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- Scroll bars stay visible as on the Windows 10 desktop. -->
+  <!-- The attached property is not inherited and each of these controls passes it to the ScrollViewer in its template. -->
+  <Style Selector="ScrollViewer, ListBox, TextBox">
+    <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
+  </Style>
+
+  <!-- The Fluent buttons shrink to 98 percent while they are pressed. -->
+  <Style Selector=":is(Button):pressed">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+
   <Style Selector="Border.panel">
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
     <Setter Property="BorderThickness" Value="1" />
