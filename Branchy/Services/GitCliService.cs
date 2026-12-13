@@ -24,6 +24,8 @@ public partial class GitCliService : IGitService
     // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
     private const int MergeConflictsExitCode = 1;
 
+    // Git Extensions stops at the same number.
+    private const int MaxLogCommits = 100_000;
     private const string ThreeContextLinesOption = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -139,6 +141,27 @@ public partial class GitCliService : IGitService
             cancellationToken);
         return StashParser.Parse(output);
     }
+
+    // The graph layout needs every commit after all its children.
+    // "--topo-order" lists them in that order.
+    // Git's default order breaks that when a commit's date is older than its parent's.
+    // The commit HEAD points at is passed by its id because git fails on HEAD before the first commit.
+    // A detached HEAD still gets its label from "--decorate-refs=HEAD".
+    // "--branches --remotes --tags" leaves out the stash and notes that "--all" would add.
+    public Task ReadLogAsync(string workingTree, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        _runner.RunAsync(
+            new GitCommand(
+                workingTree,
+                [
+                    "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--topo-order", $"--max-count={MaxLogCommits}",
+                    "--decorate=full", "--decorate-refs=HEAD", "--decorate-refs=refs/heads", "--decorate-refs=refs/remotes", "--decorate-refs=refs/tags",
+                    LogParser.FormatOption, "--branches", "--remotes", "--tags", .. headCommitId is null ? Array.Empty<string>() : [headCommitId], "--"
+                ])
+            {
+                Timeout = GitRunner.ReadTimeout,
+                OnOutputLine = line => onCommit(LogParser.Parse(line))
+            },
+            cancellationToken);
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.

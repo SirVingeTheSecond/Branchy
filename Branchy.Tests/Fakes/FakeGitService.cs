@@ -62,6 +62,9 @@ public class FakeGitService : IGitService
     public Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
 
+    public Task ReadLogAsync(string workingTree, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stash>>([]);

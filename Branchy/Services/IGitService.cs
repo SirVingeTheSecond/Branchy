@@ -21,6 +21,9 @@ public interface IGitService
 
     Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken);
 
+    // Passes each commit to onCommit on a thread of the thread pool as soon as git prints it.
+    Task ReadLogAsync(string workingTree, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken);
+
     Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);

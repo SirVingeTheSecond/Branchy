@@ -174,6 +174,49 @@ public class GitCliServiceTests : IDisposable
         head.Should().Be(new RepositoryHead(branchName, commitId, operation, mergeSourceName));
     }
 
+    // The branch remote-only exists only as the remote branch origin/remote-only.
+    // The stash is a commit too but no branch.
+    [Fact]
+    public async Task ReadLogAsync_WithRefsOfEachKind_LabelsTheirCommits()
+    {
+        _gitRepository.CommitFile("tagged.txt", "content");
+        _gitRepository.RunGit(["tag", "v1"]);
+        _gitRepository.RunGit(["switch", "-c", "remote-only"]);
+        _gitRepository.CommitFile("remote.txt", "content");
+        _gitRepository.RunGit(["update-ref", "refs/remotes/origin/remote-only", "HEAD"]);
+        _gitRepository.RunGit(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/remote-only"]);
+        _gitRepository.RunGit(["switch", "main"]);
+        _gitRepository.RunGit(["branch", "-D", "remote-only"]);
+        _gitRepository.CommitFile("main.txt", "content");
+        _gitRepository.WriteFile("main.txt", "changed");
+        _gitRepository.RunGit(["stash"]);
+
+        var attached = await ReadLabelsBySubjectAsync();
+        _gitRepository.RunGit(["switch", "--detach", "v1"]);
+        var detached = await ReadLabelsBySubjectAsync();
+
+        attached.Should().BeEquivalentTo(new Dictionary<string, CommitLabel[]>
+        {
+            ["Adding main.txt"] = [new("main", CommitLabelKind.LocalBranch, IsHead: true)],
+            ["Adding remote.txt"] = [new("origin/remote-only", CommitLabelKind.RemoteBranch, IsHead: false)],
+            ["Adding tagged.txt"] = [new("v1", CommitLabelKind.Tag, IsHead: false)]
+        });
+        detached["Adding tagged.txt"].Should().Equal(
+            new CommitLabel("HEAD", CommitLabelKind.DetachedHead, IsHead: true),
+            new CommitLabel("v1", CommitLabelKind.Tag, IsHead: false));
+    }
+
+    private async Task<List<Commit>> ReadLogAsync()
+    {
+        var commits = new List<Commit>();
+        var head = _gitRepository.RunGit(["rev-parse", "HEAD"]).Trim();
+        await _git.ReadLogAsync(_gitRepository.Path, head, commits.Add, TestContext.Current.CancellationToken);
+        return commits;
+    }
+
+    private async Task<Dictionary<string, IReadOnlyList<CommitLabel>>> ReadLabelsBySubjectAsync() =>
+        (await ReadLogAsync()).ToDictionary(commit => commit.Subject, commit => commit.Labels);
+
     // Returns the folder of the worktree to read.
     private string ArrangeHeadState(string state)
     {
