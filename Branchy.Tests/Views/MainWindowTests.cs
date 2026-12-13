@@ -72,6 +72,22 @@ public sealed class MainWindowTests
             },
             CancellationToken.None);
 
+    [Fact]
+    public Task BranchList_Enter_SwitchesToTheSelectedBranch() =>
+        HeadlessTestApp.Session.Dispatch(
+            () =>
+            {
+                _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("feature", "feature", IsCurrent: false, IsRemote: false)];
+                var window = ShowWindowWithChanges();
+                FocusRow(window, "BranchList", 1);
+
+                Press(window, new KeyGesture(Key.Enter));
+
+                _context.Git.Commands.Should().Equal("switch feature");
+                window.Close();
+            },
+            CancellationToken.None);
+
     // The fake git status does not change and the refresh after the stage replaces the rows with equal ones.
     [Fact]
     public Task FileList_RefreshThatReplacesTheFocusedRow_KeepsTheKeysWorking() =>

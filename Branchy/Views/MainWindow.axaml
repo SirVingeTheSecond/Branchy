@@ -51,6 +51,8 @@
                     IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
             <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGesture="{x:Static views:Shortcuts.Refresh}" />
             <Separator />
+            <MenuItem Header="_Switch branch" Command="{Binding Branches.SwitchCommand}" />
+            <Separator />
             <MenuItem Header="P_ull" Command="{Binding PullCommand}" InputGesture="{x:Static views:Shortcuts.Pull}" />
             <MenuItem Header="_Push" Command="{Binding PushCommand}" InputGesture="{x:Static views:Shortcuts.Push}" />
             <MenuItem Header="_Cancel" Command="{Binding CancelRemoteCommand}" />
@@ -164,6 +166,14 @@
                        SelectedItem="{Binding SelectedBranch}"
                        SelectionChanged="OnListSelectionChanged"
                        DoubleTapped="OnBranchListDoubleTapped">
+              <TableView.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
+              </TableView.KeyBindings>
+              <TableView.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
+                </ContextMenu>
+              </TableView.ContextMenu>
               <TableView.Columns>
                 <TableViewColumn Width="20">
                   <TableViewColumn.CellTemplate>
