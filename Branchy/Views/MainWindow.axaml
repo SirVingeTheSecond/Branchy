@@ -101,19 +101,24 @@
             Classes="chrome"
             BorderThickness="0,1,0,0"
             Height="24">
-      <Grid DataContext="{Binding Workspace}"
-            x:DataType="vm:WorkspaceViewModel"
-            IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
-            ColumnDefinitions="Auto,*,Auto"
-            ColumnSpacing="12"
-            Margin="8,0,2,0">
-        <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        <Button Grid.Column="2"
+      <!-- Each part has its own column so progress and Cancel appear without moving anything to their left. -->
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="8,0,2,0">
+        <TextBlock Text="{Binding Workspace.BranchText}" VerticalAlignment="Center" />
+        <DockPanel Grid.Column="1">
+          <TextBlock DockPanel.Dock="Left" Margin="0,0,12,0" Text="{Binding OpeningText}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Workspace.StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <ProgressBar Grid.Column="2"
+                     Width="120"
+                     VerticalAlignment="Center"
+                     IsVisible="{Binding Workspace.IsProgressVisible, FallbackValue=False}"
+                     IsIndeterminate="{Binding Workspace.IsProgressIndeterminate}"
+                     Value="{Binding Workspace.ProgressPercent}" />
+        <Button Grid.Column="3"
                 Classes="status"
                 Content="Cancel"
-                Command="{Binding CancelRemoteCommand}"
-                IsVisible="{Binding IsRemoteRunning}" />
+                Command="{Binding Workspace.CancelRemoteCommand}"
+                IsVisible="{Binding Workspace.IsRemoteRunning, FallbackValue=False}" />
       </Grid>
     </Border>
 

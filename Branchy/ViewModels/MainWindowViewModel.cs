@@ -13,13 +13,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private const string UntrustedRepositoryMessage =
         "Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.";
 
+    private const string OpeningOperationName = "Opening";
+
     private readonly IGitService _git;
     private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly Func<string, Task<bool>> _confirmDiscard;
     private readonly TimeProvider _time;
-    private readonly IAsyncRelayCommand[] _openingCommands;
+    private readonly DelayedStatus _openingStatus;
     private bool _isWindowActive = true;
 
     public MainWindowViewModel(
@@ -38,6 +40,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _settings = settings;
         _confirmDiscard = confirmDiscard;
         _time = time;
+        _openingStatus = new DelayedStatus(time);
 
         OpenCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
@@ -47,10 +50,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // The generated setter notifies OpenCommand and therefore runs after the command exists.
         PathInput = string.Empty;
 
-        _openingCommands = [OpenCommand, OpenLastRepositoryCommand, BrowseCommand, TrustRepositoryCommand];
-        NotifyWhenRunning(nameof(IsBusy), _openingCommands);
-
         errorBanner.PropertyChanged += OnErrorBannerPropertyChanged;
+        _openingStatus.TextChanged += OnOpeningTextChanged;
     }
 
     /// <summary>
@@ -66,13 +67,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// It is null while none is open.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBusy))]
     public partial WorkspaceViewModel? Workspace { get; private set; }
 
     /// <summary>
-    /// Whether a repository opens or a git command runs in the open one.
+    /// "Opening..." while git reads a repository that takes longer than <see cref="DelayedStatus.Delay"/> to open.
+    /// Empty otherwise.
     /// </summary>
-    public bool IsBusy => _openingCommands.Any(command => command.IsRunning) || Workspace?.Repository.IsBusy == true;
+    public string OpeningText => _openingStatus.Text;
 
     /// <summary>
     /// The repository that git refused because it does not trust its owner.
@@ -96,6 +97,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public override void Dispose()
     {
         ErrorBanner.PropertyChanged -= OnErrorBannerPropertyChanged;
+        _openingStatus.TextChanged -= OnOpeningTextChanged;
+        _openingStatus.Dispose();
         Workspace?.Dispose();
     }
 
@@ -108,21 +111,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Workspace?.SetWindowActive(isActive);
     }
 
-    partial void OnWorkspaceChanged(WorkspaceViewModel? oldValue, WorkspaceViewModel? newValue)
-    {
-        if (oldValue is not null)
-        {
-            oldValue.Repository.IsBusyChanged -= OnRepositoryBusyChanged;
-        }
+    partial void OnWorkspaceChanged(WorkspaceViewModel? value) => value?.SetWindowActive(_isWindowActive);
 
-        if (newValue is not null)
-        {
-            newValue.Repository.IsBusyChanged += OnRepositoryBusyChanged;
-            newValue.SetWindowActive(_isWindowActive);
-        }
-    }
-
-    private void OnRepositoryBusyChanged() => OnPropertyChanged(nameof(IsBusy));
+    private void OnOpeningTextChanged() => OnPropertyChanged(nameof(OpeningText));
 
     // The Trust repository button belongs to the message about the untrusted repository.
     private void OnErrorBannerPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -177,6 +168,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         Repository repository;
+        _openingStatus.Start(OpeningOperationName);
         try
         {
             repository = await Repository.OpenAsync(_git, folder);
@@ -186,6 +178,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             UntrustedPath = exception.UntrustedRepositoryPath;
             ErrorBanner.Show(UntrustedRepositoryMessage);
             return;
+        }
+        finally
+        {
+            _openingStatus.Stop();
         }
 
         // The old workspace stops the shared file watcher when it is disposed.
