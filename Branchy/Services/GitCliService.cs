@@ -15,6 +15,9 @@ public partial class GitCliService : IGitService
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
+    // "check-ref-format --branch" exits with 128 when the name is not a valid branch name.
+    private const int InvalidBranchNameExitCode = 128;
+
     private const string ThreeContextLinesOption = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -160,6 +163,24 @@ public partial class GitCliService : IGitService
     // A name that only a remote has creates a local branch that tracks the remote one.
     public Task SwitchAsync(string workingTree, string localBranchName) =>
         WriteAsync(workingTree, ["switch", localBranchName]);
+
+    // GitHub Desktop leaves out the upstream when it branches from a remote branch.
+    // Push sets the upstream to the new name through push.autoSetupRemote.
+    // "--no-track" also overrides a branch.autoSetupMerge of "always" or "inherit" for a local start point.
+    public Task CreateBranchAsync(string workingTree, string localBranchName, string startPoint) =>
+        WriteAsync(workingTree, ["branch", "--no-track", localBranchName, startPoint]);
+
+    public Task SwitchToNewBranchAsync(string workingTree, string localBranchName, string startPoint) =>
+        WriteAsync(workingTree, ["switch", "--no-track", "-c", localBranchName, startPoint]);
+
+    // "--branch" refuses a leading dash that "refs/heads/<name>" would allow.
+    // It runs in the repository because it expands "@{-1}" to the branch checked out before the current one.
+    public async Task<string?> FormatBranchNameAsync(string workingTree, string typedName)
+    {
+        var result = await RunReadAsync(
+            workingTree, ["check-ref-format", "--branch", typedName], CancellationToken.None, InvalidBranchNameExitCode);
+        return result.ExitCode == GitRunner.SuccessExitCode ? result.StandardOutput.Trim() : null;
+    }
 
     public Task StageAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["add", "--", relativePath]);

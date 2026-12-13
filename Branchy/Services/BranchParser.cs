@@ -45,10 +45,21 @@ public static class BranchParser
             return null;
         }
 
-        // "lstrip=3" removes "refs/remotes/origin" from a remote branch.
-        // From a local branch it would remove a part of the name.
         // The short name of a local branch is "heads/main" when a tag or a remote branch is also called "main".
-        var localName = isRemote ? fields[3] : fullName[LocalRefPrefix.Length..];
-        return new Branch(name, localName, isCurrent, isRemote);
+        if (!isRemote)
+        {
+            return new Branch(name, fullName[LocalRefPrefix.Length..], isCurrent, fullName, RemoteName: null);
+        }
+
+        // "lstrip=3" removes "refs/remotes/origin" and assumes a remote name without a slash.
+        // git-svn can make a ref such as "refs/remotes/git-svn" that names no branch of a remote.
+        var localName = fields[3];
+        if (localName.Length == 0)
+        {
+            return null;
+        }
+
+        var remoteName = fullName[RemoteRefPrefix.Length..^(localName.Length + 1)];
+        return new Branch(name, localName, isCurrent, fullName, remoteName);
     }
 }

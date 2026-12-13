@@ -126,6 +126,34 @@ public class Repository : IDisposable
         return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadAsync(RepositoryAreas.All);
     }
 
+    public async Task<string?> ValidateBranchNameAsync(string typedName, string? renamedLocalName = null)
+    {
+        if (typedName.Length == 0)
+        {
+            return "Type a name for the branch.";
+        }
+
+        // On Windows and macOS "refs/heads/Main" and "refs/heads/main" are one file.
+        var isTaken = Snapshot.Branches.Any(branch =>
+            !branch.IsRemote
+            && branch.LocalName != renamedLocalName
+            && string.Equals(branch.LocalName, typedName, StringComparison.OrdinalIgnoreCase));
+        if (isTaken)
+        {
+            return $"A branch named {typedName} already exists.";
+        }
+
+        // SourceGit refuses HEAD before git runs because git versions differ in what they do with it.
+        var invalidNameMessage = $"{typedName} is not a valid branch name.";
+        if (typedName == HeadRevision)
+        {
+            return invalidNameMessage;
+        }
+
+        // Git expands a name such as "@{-1}" to another branch.
+        return await _git.FormatBranchNameAsync(Location.WorkingTree, typedName) == typedName ? null : invalidNameMessage;
+    }
+
     // A diff takes no lock so that a slow push never delays it.
     public Task<DiffOutput> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
         GitOperation.GetWorkingTreeDiffAsync(_git, Location, change, cancellationToken);

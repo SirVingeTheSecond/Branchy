@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
              x:Class="Branchy.Views.ChangesView"
              x:DataType="vm:ChangesViewModel">
   <DockPanel>
@@ -43,7 +44,7 @@
           <TableView.KeyBindings>
             <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
             <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
-            <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DiscardCommand}" />
           </TableView.KeyBindings>
           <TableView.ContextMenu>
             <ContextMenu>

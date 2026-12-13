@@ -13,6 +13,7 @@
     <TableView.ContextMenu>
       <ContextMenu>
         <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
+        <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
       </ContextMenu>
     </TableView.ContextMenu>
     <TableView.Columns>

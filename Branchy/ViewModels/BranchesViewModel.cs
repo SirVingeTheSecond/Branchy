@@ -9,14 +9,25 @@ namespace Branchy.ViewModels;
 public partial class BranchesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
+    private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
 
-    public BranchesViewModel(Repository repository, ErrorBannerViewModel errorBanner)
+    public BranchesViewModel(
+        Repository repository,
+        Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
+        ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
+        _askBranchName = askBranchName;
         SwitchCommand = CreateCommand(
             () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.Branch.LocalName)),
             CanSwitch);
+        NewBranchCommand = CreateCommand(
+            () => CreateBranchAsync(Repository.HeadRevision, repository.Snapshot.Head.BranchName ?? Repository.HeadRevision),
+            () => repository.Snapshot.Head.CommitId is not null);
+        NewBranchFromSelectedCommand = CreateCommand(
+            () => CreateBranchAsync(SelectedBranch!.Branch.FullName, SelectedBranch.Branch.Name),
+            () => SelectedBranch is not null);
 
         OnSnapshotChanged();
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -25,10 +36,14 @@ public partial class BranchesViewModel : ViewModelBase
     public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SwitchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
+
+    public IAsyncRelayCommand NewBranchCommand { get; }
+
+    public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
 
@@ -36,12 +51,38 @@ public partial class BranchesViewModel : ViewModelBase
     private bool CanSwitch() =>
         SelectedBranch is { } selected && selected.Branch.LocalName != Branches.FirstOrDefault(row => row.Branch.IsCurrent)?.Branch.LocalName;
 
+    private Task CreateBranchAsync(string startPoint, string shownStartPoint) =>
+        _askBranchName(
+            new BranchNameRequest("New branch", "Create", InitialName: string.Empty, shownStartPoint, OffersSwitch: true),
+            async answer =>
+            {
+                var refusal = await _repository.ValidateBranchNameAsync(answer.Name);
+                return refusal ?? await RunOrRefuseAsync(answer.SwitchesToBranch
+                    ? GitOperation.SwitchToNewBranch(answer.Name, startPoint)
+                    : GitOperation.CreateBranch(answer.Name, startPoint));
+            });
+
+    // Git's refusal goes to the name window so that the user can correct the typed name.
+    private async Task<string?> RunOrRefuseAsync(GitOperation operation)
+    {
+        try
+        {
+            await _repository.RunAsync(operation);
+            return null;
+        }
+        catch (GitException exception)
+        {
+            return exception.Message;
+        }
+    }
+
     // A refresh after a switch lists the same branches.
     // Only the current marker moves then and the list keeps its scroll position and selection.
+    // A local branch and a remote branch can have the same short name and the full name tells them apart.
     private void OnSnapshotChanged()
     {
         var branches = _repository.Snapshot.Branches;
-        if (Branches.Select(row => row.Branch.Name).SequenceEqual(branches.Select(branch => branch.Name)))
+        if (Branches.Select(row => row.Branch.FullName).SequenceEqual(branches.Select(branch => branch.FullName)))
         {
             foreach (var (shownBranch, branch) in Branches.Zip(branches))
             {
@@ -50,16 +91,17 @@ public partial class BranchesViewModel : ViewModelBase
         }
         else
         {
-            var selectedName = SelectedBranch?.Branch.Name;
+            var selectedFullName = SelectedBranch?.Branch.FullName;
             Branches.Clear();
             foreach (var branch in branches)
             {
                 Branches.Add(new BranchViewModel(branch));
             }
 
-            SelectedBranch = Branches.FirstOrDefault(row => row.Branch.Name == selectedName);
+            SelectedBranch = Branches.FirstOrDefault(row => row.Branch.FullName == selectedFullName);
         }
 
         SwitchCommand.NotifyCanExecuteChanged();
+        NewBranchCommand.NotifyCanExecuteChanged();
     }
 }

@@ -19,14 +19,16 @@ public class ViewModelTestContext
     // The answer to every confirmation.
     public bool Confirms { get; set; }
 
-    public async Task<WorkspaceViewModel> OpenWorkspaceAsync()
+    public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
+
+    public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
-        var repository = await Repository.OpenAsync(Git, "repo");
-        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmAsync, _time, ErrorBanner);
+        var repository = await Repository.OpenAsync(git, folder);
+        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmAsync, (_, _) => Task.CompletedTask, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, _time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _time, ErrorBanner);
 
     private Task<bool> ConfirmAsync(Confirmation confirmation) => Task.FromResult(Confirms);
 }

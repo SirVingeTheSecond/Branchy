@@ -41,6 +41,7 @@ public class DiffViewModelTests : IDisposable
             await Repository.OpenAsync(new GitCliService(), repository.Path),
             new FakeFileWatcherService(),
             _ => Task.FromResult(false),
+            (_, _) => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
         var changes = isStaged ? workspace.Changes.StagedChanges : workspace.Changes.UnstagedChanges;

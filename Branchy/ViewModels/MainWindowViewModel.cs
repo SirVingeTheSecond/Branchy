@@ -18,6 +18,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly Func<Confirmation, Task<bool>> _confirm;
+    private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
     private readonly TimeProvider _time;
     private readonly DelayedRunningText _openingRunningText;
     private int _openRequestCount;
@@ -29,6 +30,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IFileWatcherService fileWatcher,
         ISettingsService settings,
         Func<Confirmation, Task<bool>> confirm,
+        Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
         TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
@@ -38,6 +40,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileWatcher = fileWatcher;
         _settings = settings;
         _confirm = confirm;
+        _askBranchName = askBranchName;
         _time = time;
         _openingRunningText = new DelayedRunningText(time);
         RecentRepositories = settings.GetRecentRepositories();
@@ -178,7 +181,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
-        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirm, _time, ErrorBanner);
+        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirm, _askBranchName, _time, ErrorBanner);
         RememberRecentRepository(repository.Location.WorkingTree);
     }
 

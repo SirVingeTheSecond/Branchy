@@ -10,12 +10,13 @@ namespace Branchy.Tests.Fakes;
 /// </summary>
 public class FakeGitService : IGitService
 {
+    private static readonly string HeadCommitId = new('a', 40);
     private static readonly Version GitVersion = new(2, 56, 1);
-    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, IsRemote: false);
+    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, "refs/heads/main", RemoteName: null);
 
     public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 
-    public RepositoryHead Head { get; set; } = new("main", CommitId: null, OperationInProgress.None);
+    public RepositoryHead Head { get; set; } = new("main", HeadCommitId, OperationInProgress.None);
 
     public string Diff { get; set; } = string.Empty;
 
@@ -82,6 +83,14 @@ public class FakeGitService : IGitService
         RecordRemoteAsync("fetch", cancellationToken);
 
     public Task SwitchAsync(string workingTree, string localBranchName) => RecordAsync($"switch {localBranchName}");
+
+    public Task CreateBranchAsync(string workingTree, string localBranchName, string startPoint) =>
+        RecordAsync($"branch {localBranchName} {startPoint}");
+
+    public Task SwitchToNewBranchAsync(string workingTree, string localBranchName, string startPoint) =>
+        RecordAsync($"switch -c {localBranchName} {startPoint}");
+
+    public Task<string?> FormatBranchNameAsync(string workingTree, string typedName) => Task.FromResult<string?>(typedName);
 
     public Task StageAsync(string workingTree, string relativePath) => RecordAsync($"stage {relativePath}");
 

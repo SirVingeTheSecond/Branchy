@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
              x:Class="Branchy.Views.DiffView"
              x:DataType="vm:DiffViewModel">
   <Panel>
@@ -19,15 +20,15 @@
                  SelectionMode="Multiple"
                  KeyDown="OnDiffListKeyDown">
           <ListBox.KeyBindings>
-            <KeyBinding Gesture="S" Command="{Binding StageLinesCommand}" />
-            <KeyBinding Gesture="U" Command="{Binding UnstageLinesCommand}" />
-            <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardLinesCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.StageLines}" Command="{Binding StageLinesCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.UnstageLines}" Command="{Binding UnstageLinesCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DiscardLinesCommand}" />
           </ListBox.KeyBindings>
           <ListBox.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="S" />
-              <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="U" />
-              <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="Shift+Delete" />
+              <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="{x:Static views:Shortcuts.StageLines}" />
+              <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="{x:Static views:Shortcuts.UnstageLines}" />
+              <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="{x:Static views:Shortcuts.Delete}" />
               <Separator />
               <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
             </ContextMenu>
