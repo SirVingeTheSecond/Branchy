@@ -231,6 +231,21 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FetchAsync_WithABranchDeletedOnTheRemote_RemovesItsRemoteBranch()
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["push", "origin", "main", "main:gone"]);
+        remote.RunGit(["branch", "-D", "gone"]);
+
+        await _git.FetchAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
+
+        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
+        branches.Select(branch => branch.Name).Should().Equal("main", "origin/main");
+    }
+
+    [Fact]
     public async Task PullAsync_WithADivergedBranch_MergesWithoutAskingForAMessage()
     {
         using var remote = new TempGitRepository(isBare: true);

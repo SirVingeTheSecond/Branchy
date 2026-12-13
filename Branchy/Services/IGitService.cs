@@ -66,6 +66,13 @@ public interface IGitService
     Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Fetches from every remote and removes the remote branches that their remote no longer has.
+    /// Each step git reports goes to <paramref name="onProgress"/>.
+    /// A cancellation kills git and every process it started.
+    /// </summary>
+    Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Switches to the local branch.
     /// A name that only a remote has creates a local branch that tracks the remote one.
     /// </summary>

@@ -25,15 +25,18 @@ public sealed class WorkspaceViewModelTests
         (_context.Git.IndexRefreshes - indexRefreshesAfterOpen).Should().Be(1);
     }
 
-    [Fact]
-    public async Task CancelRemoteCommand_WhileAPushRuns_StopsItWithoutAnError()
+    [Theory]
+    [InlineData(nameof(WorkspaceViewModel.PushCommand))]
+    [InlineData(nameof(WorkspaceViewModel.FetchCommand))]
+    public async Task CancelRemoteCommand_WhileARemoteCommandRuns_StopsItWithoutAnError(string remoteCommand)
     {
         using var workspace = await _context.OpenWorkspaceAsync();
         _context.Git.HoldNextCommand = new TaskCompletionSource();
-        var push = workspace.PushCommand.ExecuteAsync(null);
+        var command = remoteCommand == nameof(WorkspaceViewModel.PushCommand) ? workspace.PushCommand : workspace.FetchCommand;
+        var running = command.ExecuteAsync(null);
 
         workspace.CancelRemoteCommand.Execute(null);
-        await push;
+        await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         workspace.IsRemoteRunning.Should().BeFalse();
         _context.ErrorBanner.HasMessage.Should().BeFalse();

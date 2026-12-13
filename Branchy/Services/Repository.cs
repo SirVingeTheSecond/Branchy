@@ -13,10 +13,10 @@ public sealed class Repository : IDisposable
 {
     /// <summary>
     /// The oldest git Branchy supports.
-    /// Every option Branchy passes exists since 2.37.
+    /// 2.41 added "diff --default-prefix" that the diff of an untracked file passes.
+    /// Every other option Branchy passes exists since 2.37.
     /// That version added push.autoSetupRemote.
     /// An older git ignores that setting silently.
-    /// 2.41 adds "fetch --porcelain" that the fetch of version 1 will read.
     /// </summary>
     public static readonly Version MinimumGitVersion = new(2, 41);
 

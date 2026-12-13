@@ -21,6 +21,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
     private readonly DelayedStatus _localStatus;
+    private readonly IAsyncRelayCommand[] _remoteCommands;
 
     public WorkspaceViewModel(
         Repository repository,
@@ -41,16 +42,20 @@ public sealed class WorkspaceViewModel : ViewModelBase
         CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
+        FetchCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Fetch, cancellationToken));
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
         PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
+        _remoteCommands = [FetchCommand, PullCommand, PushCommand];
         CancelRemoteCommand = new RelayCommand(
             () =>
             {
-                PullCommand.Cancel();
-                PushCommand.Cancel();
+                foreach (var command in _remoteCommands)
+                {
+                    command.Cancel();
+                }
             },
             () => IsRemoteRunning);
-        NotifyWhenRunning(nameof(IsRemoteRunning), PullCommand, PushCommand);
+        NotifyWhenRunning(nameof(IsRemoteRunning), _remoteCommands);
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -133,16 +138,18 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
+    public IAsyncRelayCommand FetchCommand { get; }
+
     public IAsyncRelayCommand PullCommand { get; }
 
     public IAsyncRelayCommand PushCommand { get; }
 
     /// <summary>
-    /// Stops a running pull or push.
+    /// Stops a running remote command such as a pull.
     /// </summary>
     public IRelayCommand CancelRemoteCommand { get; }
 
-    public bool IsRemoteRunning => PullCommand.IsRunning || PushCommand.IsRunning;
+    public bool IsRemoteRunning => _remoteCommands.Any(command => command.IsRunning);
 
     public override void Dispose()
     {

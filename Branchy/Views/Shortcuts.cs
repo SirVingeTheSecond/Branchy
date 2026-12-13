@@ -18,5 +18,8 @@ public static class Shortcuts
 
     public static KeyGesture Push { get; } = new(Key.K, KeyModifiers.Control);
 
+    // A fetch is a pull without the merge and gets the pull key with Shift.
+    public static KeyGesture Fetch { get; } = new(Key.L, KeyModifiers.Control | KeyModifiers.Shift);
+
     public static KeyGesture Commit { get; } = new(Key.Enter, KeyModifiers.Control);
 }

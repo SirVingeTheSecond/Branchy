@@ -25,6 +25,7 @@ public sealed class MainWindowTests
     [InlineData(nameof(Shortcuts.Refresh))]
     [InlineData(nameof(Shortcuts.Pull))]
     [InlineData(nameof(Shortcuts.Push))]
+    [InlineData(nameof(Shortcuts.Fetch))]
     [InlineData(nameof(Shortcuts.Commit))]
     public Task Shortcut_PressedInTheCommitMessageBox_RunsItsCommandAndItsMenuItemShowsIt(string shortcut) =>
         HeadlessTestApp.Session.Dispatch(
@@ -128,6 +129,7 @@ public sealed class MainWindowTests
             nameof(Shortcuts.Refresh) => (Shortcuts.Refresh, workspace.RefreshCommand),
             nameof(Shortcuts.Pull) => (Shortcuts.Pull, workspace.PullCommand),
             nameof(Shortcuts.Push) => (Shortcuts.Push, workspace.PushCommand),
+            nameof(Shortcuts.Fetch) => (Shortcuts.Fetch, workspace.FetchCommand),
             nameof(Shortcuts.Commit) => (Shortcuts.Commit, workspace.Commit.CommitCommand),
             _ => throw new ArgumentOutOfRangeException(nameof(shortcut), shortcut, "Shortcuts has no gesture of this name."),
         };

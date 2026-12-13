@@ -180,6 +180,11 @@ public sealed partial class GitCliService : IGitService
     public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         WriteRemoteAsync(repositoryPath, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress, cancellationToken);
 
+    // "--prune" applies even when the user's fetch.prune is false.
+    // A branch deleted on the remote would otherwise stay in the list until the user prunes by hand.
+    public Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        WriteRemoteAsync(repositoryPath, ["fetch", "--all", "--prune", "--progress"], onProgress, cancellationToken);
+
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
 

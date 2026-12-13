@@ -27,7 +27,7 @@ public sealed class FakeGitService : IGitService
     public Exception? NextFailure { get; set; }
 
     /// <summary>
-    /// Reported by the next pull or push before it is recorded.
+    /// Reported by the next remote command before it is recorded.
     /// </summary>
     public GitProgress? NextProgress { get; set; }
 
@@ -85,6 +85,9 @@ public sealed class FakeGitService : IGitService
 
     public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         RecordRemote("push", onProgress, cancellationToken);
+
+    public Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        RecordRemote("fetch", onProgress, cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
 

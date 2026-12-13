@@ -16,6 +16,7 @@
     <KeyBinding Gesture="{x:Static views:Shortcuts.Refresh}" Command="{Binding Workspace.RefreshCommand}" />
     <KeyBinding Gesture="{x:Static views:Shortcuts.Pull}" Command="{Binding Workspace.PullCommand}" />
     <KeyBinding Gesture="{x:Static views:Shortcuts.Push}" Command="{Binding Workspace.PushCommand}" />
+    <KeyBinding Gesture="{x:Static views:Shortcuts.Fetch}" Command="{Binding Workspace.FetchCommand}" />
     <KeyBinding Gesture="{x:Static views:Shortcuts.Commit}" Command="{Binding Workspace.Commit.CommitCommand}" />
   </Window.KeyBindings>
 
@@ -53,6 +54,7 @@
                     x:DataType="vm:WorkspaceViewModel"
                     IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
             <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGesture="{x:Static views:Shortcuts.Refresh}" />
+            <MenuItem Header="_Fetch" Command="{Binding FetchCommand}" InputGesture="{x:Static views:Shortcuts.Fetch}" />
             <Separator />
             <MenuItem Header="_Switch branch" Command="{Binding Branches.SwitchCommand}" />
             <Separator />
@@ -81,6 +83,7 @@
                       DataContext="{Binding Workspace}"
                       x:DataType="vm:WorkspaceViewModel"
                       IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Content="Fetch" Command="{Binding FetchCommand}" />
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
           </StackPanel>

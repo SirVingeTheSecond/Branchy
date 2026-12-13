@@ -104,6 +104,14 @@ public sealed class GitOperation
             RepositoryLocks.Remote,
             (git, path, onProgress, cancellationToken) => git.PushAsync(path, onProgress, cancellationToken));
 
+    // A fetch moves only the remote branches and the counts of commits ahead and behind.
+    public static GitOperation Fetch { get; } =
+        new(
+            "Fetching",
+            RepositoryArea.Status | RepositoryArea.Branches,
+            RepositoryLocks.Remote,
+            (git, path, onProgress, cancellationToken) => git.FetchAsync(path, onProgress, cancellationToken));
+
     // A refresh saves file times first and then reads every area.
     internal static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);
