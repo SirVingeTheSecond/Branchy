@@ -7,7 +7,16 @@ public record Commit(
     string AuthorName,
     DateTimeOffset AuthorDate,
     string Subject,
-    IReadOnlyList<CommitLabel> Labels);
+    IReadOnlyList<CommitLabel> Labels)
+{
+    private const string WorkingTreeId = "";
+
+    public bool IsWorkingTree => Id == WorkingTreeId;
+
+    // Gittyup and Git Extensions show the uncommitted changes as a commit on top of HEAD as well.
+    public static Commit WorkingTree(string? headCommitId) =>
+        new(WorkingTreeId, WorkingTreeId, headCommitId is null ? [] : [headCommitId], string.Empty, DateTimeOffset.MinValue, "Uncommitted changes", []);
+}
 
 public enum CommitLabelKind
 {

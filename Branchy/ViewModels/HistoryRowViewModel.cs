@@ -9,5 +9,6 @@ public class HistoryRowViewModel(Commit commit, GraphRow graphRow)
 
     public GraphRow GraphRow { get; } = graphRow;
 
-    public string DateText => Commit.AuthorDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    // The date is formatted only for the rows on screen.
+    public string DateText => Commit.IsWorkingTree ? string.Empty : Commit.AuthorDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 }

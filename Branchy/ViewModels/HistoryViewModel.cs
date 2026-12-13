@@ -48,7 +48,7 @@ public partial class HistoryViewModel : ViewModelBase
         _logRead.Cancel();
     }
 
-    // A status change alone, such as a staged file, moves no commit.
+    // A status change alone, such as a staged file, moves no commit and only adds or removes the working tree row.
     // The lists of branches are new objects after every read and are therefore compared by their items.
     private void OnSnapshotChanged()
     {
@@ -57,13 +57,22 @@ public partial class HistoryViewModel : ViewModelBase
         {
             Load();
         }
+        else if (HasChanges(snapshot) != _load.HasWorkingTreeRow)
+        {
+            LayOutAgain();
+        }
     }
+
+    private static bool HasChanges(RepositorySnapshot snapshot) => snapshot.Status.Changes.Count > 0;
+
+    private static Commit? WorkingTreeOf(RepositorySnapshot snapshot) =>
+        HasChanges(snapshot) ? Commit.WorkingTree(snapshot.Head.CommitId) : null;
 
     [MemberNotNull(nameof(_load))]
     private void Load()
     {
         var snapshot = _repository.Snapshot;
-        var load = new HistoryLoad(snapshot.Head, snapshot.Branches);
+        var load = new HistoryLoad(snapshot.Head, snapshot.Branches, WorkingTreeOf(snapshot));
         _load = load;
         LatestLoad = ReportFailuresAsync(() => ReadLogAsync(load));
     }
@@ -110,33 +119,78 @@ public partial class HistoryViewModel : ViewModelBase
         }
 
         load.Append(rows);
-        LaneCount = load.LaneCount;
-        Rows = load.Rows;
-        IsEmpty = false;
+        ShowRows(load);
     }
 
+    // A load without a commit shows its rows only at its end.
     private void End(HistoryLoad load)
     {
-        if (_isDisposed || load != _load)
+        load.HasEnded = true;
+        if (!_isDisposed && load == _load)
         {
+            ShowRows(load);
+        }
+    }
+
+    // A load that has ended is laid out again from its commits on the thread pool without running git.
+    // A load that still runs starts over because its commits are not all read yet.
+    private void LayOutAgain()
+    {
+        if (!_load.HasEnded)
+        {
+            Load();
             return;
         }
 
+        var snapshot = _repository.Snapshot;
+        var commits = _load.Commits();
+        var load = new HistoryLoad(_load.Head, _load.Branches, WorkingTreeOf(snapshot));
+        _load = load;
+        LatestLoad = LayOutAgainAsync(load, commits);
+    }
+
+    private async Task LayOutAgainAsync(HistoryLoad load, List<Commit> commits)
+    {
+        var rows = await Task.Run(() => load.LayOut(commits));
+        Show(load, rows);
+        End(load);
+    }
+
+    private void ShowRows(HistoryLoad load)
+    {
         Rows = load.Rows;
+        LaneCount = load.LaneCount;
         IsEmpty = load.Rows.Count == 0;
     }
 
     // The UI thread creates the graph and then the thread pool lays out its pages, one thread at a time.
     // The rows and the lane count belong to the UI thread.
-    private class HistoryLoad(RepositoryHead head, IReadOnlyList<Branch> branches)
+    private class HistoryLoad
     {
-        private readonly CommitGraph _graph = new(head.CommitId);
+        private readonly CommitGraph _graph;
 
-        public RepositoryHead Head { get; } = head;
+        public HistoryLoad(RepositoryHead head, IReadOnlyList<Branch> branches, Commit? workingTree)
+        {
+            Head = head;
+            Branches = branches;
+            HasWorkingTreeRow = workingTree is not null;
+            _graph = new CommitGraph(head.CommitId);
+            Rows = [];
+            if (workingTree is not null)
+            {
+                Append(LayOut([workingTree]));
+            }
+        }
 
-        public IReadOnlyList<Branch> Branches { get; } = branches;
+        public RepositoryHead Head { get; }
 
-        public AvaloniaList<HistoryRowViewModel> Rows { get; } = [];
+        public IReadOnlyList<Branch> Branches { get; }
+
+        public bool HasWorkingTreeRow { get; }
+
+        public bool HasEnded { get; set; }
+
+        public AvaloniaList<HistoryRowViewModel> Rows { get; }
 
         public int LaneCount { get; private set; }
 
@@ -148,5 +202,7 @@ public partial class HistoryViewModel : ViewModelBase
             LaneCount = rows.Select(row => row.GraphRow.LaneCount).Append(LaneCount).Max();
             Rows.AddRange(rows);
         }
+
+        public List<Commit> Commits() => [.. Rows.Select(row => row.Commit).Where(commit => !commit.IsWorkingTree)];
     }
 }

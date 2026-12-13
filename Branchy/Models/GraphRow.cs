@@ -9,12 +9,14 @@ public enum GraphEdgeKind
 }
 
 // Color is an index into the lane colors below GraphRow.ColorCount.
-public readonly record struct GraphEdge(GraphEdgeKind Kind, int FromLane, int ToLane, int Color);
+// IsDashed marks the line from the working tree to HEAD.
+public readonly record struct GraphEdge(GraphEdgeKind Kind, int FromLane, int ToLane, int Color, bool IsDashed);
 
 public enum GraphDotKind
 {
     Commit,
-    Head
+    Head,
+    WorkingTree
 }
 
 // A row stores no edge for a lane that passes the commit.
@@ -29,8 +31,10 @@ public class GraphRow
     private readonly GraphEdge[] _incoming;
     private readonly GraphEdge[] _outgoing;
     private readonly byte[] _topColors;
+    private readonly int _dashedTopLane;
     private readonly int _passingLaneCount;
 
+    // dashedTopLane is -1 when no lane at the top leads from the working tree to HEAD.
     // passingLaneCount counts the lanes at the bottom that come from the top, the commit's continuing lane included.
     public GraphRow(
         int commitLane,
@@ -41,6 +45,7 @@ public class GraphRow
         GraphEdge[] outgoing,
         byte[] topColors,
         byte[] bottomColors,
+        int dashedTopLane,
         int passingLaneCount)
     {
         CommitLane = commitLane;
@@ -51,6 +56,7 @@ public class GraphRow
         _outgoing = outgoing;
         _topColors = topColors;
         BottomColors = bottomColors;
+        _dashedTopLane = dashedTopLane;
         _passingLaneCount = passingLaneCount;
     }
 
@@ -91,14 +97,14 @@ public class GraphRow
 
             if (bottomLane < shownBottomLanes)
             {
-                yield return new GraphEdge(GraphEdgeKind.Pass, topLane, bottomLane, _topColors[topLane]);
+                yield return new GraphEdge(GraphEdgeKind.Pass, topLane, bottomLane, _topColors[topLane], topLane == _dashedTopLane);
                 bottomLane++;
             }
         }
 
         for (; bottomLane < shownBottomLanes; bottomLane++)
         {
-            yield return new GraphEdge(GraphEdgeKind.Pass, MaxLanes, bottomLane, BottomColors[bottomLane]);
+            yield return new GraphEdge(GraphEdgeKind.Pass, MaxLanes, bottomLane, BottomColors[bottomLane], IsDashed: false);
         }
 
         for (; nextIncoming < _incoming.Length; nextIncoming++)
