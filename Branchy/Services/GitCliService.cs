@@ -15,6 +15,8 @@ public partial class GitCliService : IGitService
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
+    private const string ThreeContextLinesOption = "-U3";
+
     private const string RebaseHeadNameFile = "head-name";
 
     // "git am" uses the folder of an apply rebase and marks it with this file.
@@ -105,13 +107,15 @@ public partial class GitCliService : IGitService
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
+    // Every hunk gets three lines of context whatever the user's diff.context says.
+    // A patch of selected lines then has context that git apply checks.
     public Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        ReadDiffAsync(location, ["diff-files", "-p", "--", relativePath], cancellationToken);
+        ReadDiffAsync(location, ["diff-files", "-p", ThreeContextLinesOption, "--", relativePath], cancellationToken);
 
     public async Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await ReadHeadTreeAsync(location.WorkingTree, cancellationToken);
-        return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
+        return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", ThreeContextLinesOption, headTree, "--", relativePath], cancellationToken);
     }
 
     // A promisor remote makes the repository a partial clone.
