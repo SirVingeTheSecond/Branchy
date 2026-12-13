@@ -55,11 +55,7 @@ public sealed class ChangesViewModel : ViewModelBase
 
     public int UnstagedCount => UnstagedChanges.Count;
 
-    public bool HasStagedChanges => StagedCount > 0;
-
-    public bool HasUnstagedChanges => UnstagedCount > 0;
-
-    public bool IsClean => !HasStagedChanges && !HasUnstagedChanges;
+    public bool IsClean => StagedCount == 0 && UnstagedCount == 0;
 
     public IAsyncRelayCommand StageCommand { get; }
 
@@ -122,8 +118,6 @@ public sealed class ChangesViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(StagedCount));
         OnPropertyChanged(nameof(UnstagedCount));
-        OnPropertyChanged(nameof(HasStagedChanges));
-        OnPropertyChanged(nameof(HasUnstagedChanges));
         OnPropertyChanged(nameof(IsClean));
     }
 

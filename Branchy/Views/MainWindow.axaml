@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Branchy.ViewModels"
-        xmlns:converters="clr-namespace:Branchy.Converters"
         xmlns:views="clr-namespace:Branchy.Views"
         x:Class="Branchy.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -195,26 +194,6 @@
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
         <Border Grid.Column="2" Classes="pane" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
-          <Border.Resources>
-            <DataTemplate x:Key="FileChangeTemplate" x:DataType="vm:FileChangeViewModel">
-              <DockPanel>
-                <Border DockPanel.Dock="Left"
-                        Background="{Binding Kind, Converter={x:Static converters:FileChangeKindToBrushConverter.Instance}}"
-                        MinWidth="18"
-                        Padding="4,0"
-                        VerticalAlignment="Center">
-                  <TextBlock Text="{Binding KindLetter}" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                </Border>
-                <TextBlock Text="{Binding Folder}"
-                           DockPanel.Dock="Right"
-                           Margin="8,0,0,0"
-                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                           TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding HasFolder}" />
-                <TextBlock Text="{Binding FileName}" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </DataTemplate>
-          </Border.Resources>
           <DockPanel>
             <Border DockPanel.Dock="Top" Classes="paneHeader">
               <TextBlock Text="Changes" />
@@ -226,31 +205,35 @@
                 <Button Content="Discard..." Command="{Binding DiscardCommand}" ToolTip.Tip="Throw away the unstaged changes to this file" />
               </StackPanel>
             </Border>
-            <Panel>
-              <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
-              <ScrollViewer IsVisible="{Binding !IsClean}">
-                <StackPanel>
-                  <StackPanel IsVisible="{Binding HasStagedChanges}">
-                    <DockPanel Margin="8,2,4,2">
-                      <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
-                      <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
-                    </DockPanel>
-                    <ListBox ItemsSource="{Binding StagedChanges}"
-                             SelectedItem="{Binding SelectedStagedChange}"
-                             ItemTemplate="{StaticResource FileChangeTemplate}" />
-                  </StackPanel>
-                  <StackPanel IsVisible="{Binding HasUnstagedChanges}">
-                    <DockPanel Margin="8,2,4,2">
-                      <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
-                      <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
-                    </DockPanel>
-                    <ListBox ItemsSource="{Binding UnstagedChanges}"
-                             SelectedItem="{Binding SelectedUnstagedChange}"
-                             ItemTemplate="{StaticResource FileChangeTemplate}" />
-                  </StackPanel>
-                </StackPanel>
-              </ScrollViewer>
-            </Panel>
+            <!-- Each list has its own columns because a TableViewColumn belongs to one TableView only. -->
+            <Grid RowDefinitions="Auto,*,Auto,Auto,*">
+              <DockPanel Margin="8,2,4,2">
+                <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
+                <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
+              </DockPanel>
+              <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}">
+                <TableView.Columns>
+                  <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+                  <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                  <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                </TableView.Columns>
+              </TableView>
+              <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+              <DockPanel Grid.Row="3" Margin="8,2,4,2">
+                <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
+                <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
+              </DockPanel>
+              <Panel Grid.Row="4">
+                <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}">
+                  <TableView.Columns>
+                    <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+                    <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                    <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                  </TableView.Columns>
+                </TableView>
+                <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
+              </Panel>
+            </Grid>
           </DockPanel>
         </Border>
 

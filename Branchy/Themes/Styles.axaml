@@ -3,7 +3,7 @@
 
   <!-- Scroll bars stay visible as on the Windows 10 desktop. -->
   <!-- The attached property is not inherited and each of these controls passes it to the ScrollViewer in its template. -->
-  <Style Selector="ScrollViewer, ListBox, TextBox">
+  <Style Selector="ScrollViewer, TableView, TextBox">
     <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
   </Style>
 
@@ -68,7 +68,8 @@
     <Setter Property="Padding" Value="4" />
   </Style>
 
-  <Style Selector="ListBox">
+  <!-- A list has the background of its pane like the diff and the commit message. -->
+  <Style Selector="TableView">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
