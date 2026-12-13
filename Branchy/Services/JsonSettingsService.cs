@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Branchy.Models;
 
 namespace Branchy.Services;
@@ -10,8 +9,7 @@ public class JsonSettingsService : ISettingsService
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() }
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
     public const string UnreadableSuffix = ".bad";
@@ -23,19 +21,6 @@ public class JsonSettingsService : ISettingsService
     {
         _settingsFile = settingsFile;
         _settings = Load();
-    }
-
-    public AppTheme GetTheme() => _settings.Theme;
-
-    public void SetTheme(AppTheme theme)
-    {
-        if (_settings.Theme == theme)
-        {
-            return;
-        }
-
-        _settings.Theme = theme;
-        Save();
     }
 
     public string? GetLastRepositoryPath() => _settings.LastRepositoryPath;
@@ -116,8 +101,6 @@ public class JsonSettingsService : ISettingsService
 
     private class StoredSettings
     {
-        public AppTheme Theme { get; set; } = AppTheme.Dark;
-
         public string? LastRepositoryPath { get; set; }
 
         public SavedWindowState? WindowState { get; set; }

@@ -34,7 +34,6 @@ public class App : Application
             new GitCliService(askpass.Variables),
             new FileDialogService(),
             fileWatcher,
-            new ThemeService(settings),
             settings,
             question => ConfirmDiscardWindow.AskAsync(window, question),
             errorBanner);

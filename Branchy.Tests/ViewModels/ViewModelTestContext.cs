@@ -24,7 +24,7 @@ public class ViewModelTestContext
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, new FakeThemeService(), Settings, ConfirmDiscardAsync, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmDiscardAsync, ErrorBanner);
 
     private Task<bool> ConfirmDiscardAsync(string question) => Task.FromResult(ConfirmsDiscard);
 }
