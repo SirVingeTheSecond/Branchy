@@ -8,6 +8,8 @@ public static class GitQuotedPath
     private const char Escape = '\\';
     private const int OctalDigits = 3;
     private const int OctalBase = 8;
+    private const char DeleteCharacter = '\x7f';
+    private const char FirstPrintableCharacter = ' ';
 
     private static readonly Dictionary<char, char> CharactersByEscapeLetter = new()
     {
@@ -21,6 +23,9 @@ public static class GitQuotedPath
         [QuoteMark] = QuoteMark,
         [Escape] = Escape
     };
+
+    private static readonly Dictionary<char, char> EscapeLettersByCharacter =
+        CharactersByEscapeLetter.ToDictionary(pair => pair.Value, pair => pair.Key);
 
     public static string Unquote(string text)
     {
@@ -53,4 +58,34 @@ public static class GitQuotedPath
 
         return Encoding.UTF8.GetString([.. bytes]);
     }
+
+    public static string Quote(string path)
+    {
+        if (!path.Any(NeedsEscape))
+        {
+            return path;
+        }
+
+        var quoted = new StringBuilder().Append(QuoteMark);
+        foreach (var character in path)
+        {
+            if (EscapeLettersByCharacter.TryGetValue(character, out var letter))
+            {
+                quoted.Append(Escape).Append(letter);
+            }
+            else if (NeedsEscape(character))
+            {
+                quoted.Append(Escape).Append(Convert.ToString(character, OctalBase).PadLeft(OctalDigits, '0'));
+            }
+            else
+            {
+                quoted.Append(character);
+            }
+        }
+
+        return quoted.Append(QuoteMark).ToString();
+    }
+
+    private static bool NeedsEscape(char character) =>
+        character is QuoteMark or Escape or DeleteCharacter or < FirstPrintableCharacter;
 }

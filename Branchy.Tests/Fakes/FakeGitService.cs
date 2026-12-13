@@ -87,6 +87,12 @@ public class FakeGitService : IGitService
 
     public Task StageAllAsync(string workingTree) => RecordAsync("stage all");
 
+    public Task StagePatchAsync(string workingTree, string patch) => RecordAsync("stage patch");
+
+    public Task UnstagePatchAsync(string workingTree, string patch) => RecordAsync("unstage patch");
+
+    public Task DiscardPatchAsync(string workingTree, string patch) => RecordAsync("discard patch");
+
     public Task UnstageAllAsync(string workingTree) => RecordAsync("unstage all");
 
     public Task RestoreAsync(string workingTree, string relativePath) => RecordAsync($"restore {relativePath}");

@@ -37,6 +37,15 @@ public interface IGitService
 
     Task StageAllAsync(string workingTree);
 
+    // Takes a patch of PatchBuilder.Forward.
+    Task StagePatchAsync(string workingTree, string patch);
+
+    // Takes a patch of PatchBuilder.Reverse.
+    Task UnstagePatchAsync(string workingTree, string patch);
+
+    // Takes a patch of PatchBuilder.Reverse.
+    Task DiscardPatchAsync(string workingTree, string patch);
+
     Task UnstageAllAsync(string workingTree);
 
     Task RestoreAsync(string workingTree, string relativePath);

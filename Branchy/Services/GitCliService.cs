@@ -20,6 +20,10 @@ public partial class GitCliService : IGitService
     // "diff --no-index" exits with 1 when the files differ.
     private const int NoIndexDifferencesExitCode = 1;
 
+    private const string NoWhitespaceWarningsOption = "--whitespace=nowarn";
+
+    private const string StandardInputFile = "-";
+
     // Git reads this name as no file on every platform.
 
     private const string RebaseHeadNameFile = "head-name";
@@ -167,6 +171,17 @@ public partial class GitCliService : IGitService
 
     public Task StageAllAsync(string workingTree) =>
         WriteAsync(workingTree, ["add", "--all"]);
+
+    // The patch goes through standard input as git-gui and GitHub Desktop pass it.
+    // "--whitespace=nowarn" keeps a user's apply.whitespace from refusing or changing the lines.
+    public Task StagePatchAsync(string workingTree, string patch) =>
+        WriteAsync(workingTree, ["apply", "--cached", NoWhitespaceWarningsOption, StandardInputFile], standardInput: patch);
+
+    public Task UnstagePatchAsync(string workingTree, string patch) =>
+        WriteAsync(workingTree, ["apply", "--cached", "--reverse", NoWhitespaceWarningsOption, StandardInputFile], standardInput: patch);
+
+    public Task DiscardPatchAsync(string workingTree, string patch) =>
+        WriteAsync(workingTree, ["apply", "--reverse", NoWhitespaceWarningsOption, StandardInputFile], standardInput: patch);
 
     public Task UnstageAllAsync(string workingTree) =>
         WriteAsync(workingTree, ["reset"]);
