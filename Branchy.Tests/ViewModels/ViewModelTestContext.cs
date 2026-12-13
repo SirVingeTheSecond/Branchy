@@ -25,11 +25,11 @@ public class ViewModelTestContext
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
         var repository = await Repository.OpenAsync(git, folder);
-        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmAsync, (_, _) => Task.CompletedTask, _time, ErrorBanner);
+        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmAsync, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _time, ErrorBanner);
 
     private Task<bool> ConfirmAsync(Confirmation confirmation)
     {

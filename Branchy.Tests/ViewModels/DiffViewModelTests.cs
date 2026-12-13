@@ -1,7 +1,6 @@
 using System.Text;
 using Branchy.Models;
 using Branchy.Services;
-using Branchy.Tests.Fakes;
 using Branchy.Tests.Support;
 using Branchy.ViewModels;
 using FluentAssertions;
@@ -63,13 +62,7 @@ public class DiffViewModelTests : IDisposable
         using var repository = new TemporaryGitRepository();
         repository.RunGit(["config", "core.autocrlf", "false"]);
         var (path, isStaged) = ArrangeFile(repository, fileKind);
-        using var workspace = new WorkspaceViewModel(
-            await Repository.OpenAsync(new GitCliService(), repository.Path),
-            new FakeFileWatcherService(),
-            _ => Task.FromResult(false),
-            (_, _) => Task.CompletedTask,
-            TimeProvider.System,
-            _context.ErrorBanner);
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
         IEnumerable<FileChangeViewModel> changes = isStaged
             ? workspace.Changes.StagedChanges
             : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];

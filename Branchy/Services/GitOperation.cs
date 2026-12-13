@@ -63,6 +63,11 @@ public class GitOperation
         });
     }
 
+    // Git stages the file after the tool exits.
+    // The index lock therefore stays taken for as long as the tool is open.
+    public static GitOperation ResolveInMergeTool(FileChange change) =>
+        IndexWrite("Resolving in merge tool", RepositoryAreas.Status, (git, location) => git.RunMergeToolAsync(location.WorkingTree, change.Path));
+
     public static GitOperation StageLines(FileChange change, string shownDiff, LineSelection selection) =>
         LineWrite(
             "Staging lines",

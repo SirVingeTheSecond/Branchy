@@ -17,6 +17,7 @@ public class WorkspaceViewModel : ViewModelBase
         IFileWatcherService fileWatcher,
         Func<Confirmation, Task<bool>> confirm,
         Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
+        Func<string, Task> openFile,
         TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
@@ -25,7 +26,7 @@ public class WorkspaceViewModel : ViewModelBase
         _fileWatcher = fileWatcher;
         _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), time);
         _localRunningText = new DelayedRunningText(time);
-        Changes = new ChangesViewModel(repository, confirm, errorBanner);
+        Changes = new ChangesViewModel(repository, confirm, openFile, errorBanner);
         Branches = new BranchesViewModel(repository, confirm, askBranchName, errorBanner);
         Diff = new DiffViewModel(repository, confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);

@@ -172,6 +172,8 @@ public class Repository : IDisposable
     public Task<DiffOutput> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
         GitOperation.GetWorkingTreeDiffAsync(_git, Location, change, cancellationToken);
 
+    public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Location.WorkingTree, cancellationToken);
+
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         try

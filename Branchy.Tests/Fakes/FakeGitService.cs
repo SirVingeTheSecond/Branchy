@@ -123,6 +123,10 @@ public class FakeGitService : IGitService
 
     public Task RemoveAsync(string workingTree, string relativePath) => RecordAsync($"remove {relativePath}");
 
+    public Task<string?> GetMergeToolAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+    public Task RunMergeToolAsync(string workingTree, string relativePath) => RecordAsync($"mergetool {relativePath}");
+
     public Task RestoreAsync(string workingTree, string relativePath) => RecordAsync($"restore {relativePath}");
 
     public Task DeleteUntrackedAsync(string workingTree, string relativePath) => RecordAsync($"delete {relativePath}");

@@ -10,8 +10,10 @@ public partial class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;
+    private readonly LatestRead _mergeToolRead = new();
+    private bool _hasMergeTool;
 
-    public ChangesViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, ErrorBannerViewModel errorBanner)
+    public ChangesViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, Func<string, Task> openFile, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
@@ -24,6 +26,12 @@ public partial class ChangesViewModel : ViewModelBase
         TakeOursCommand = CreateCommand(() => TakeSideAsync(ConflictSide.Ours), () => SelectedConflictedChange is not null);
         TakeTheirsCommand = CreateCommand(() => TakeSideAsync(ConflictSide.Theirs), () => SelectedConflictedChange is not null);
         MarkResolvedCommand = CreateCommand(MarkResolvedAsync, () => SelectedConflictedChange is not null);
+        OpenFileCommand = CreateCommand(
+            () => openFile(Path.Combine(repository.Location.WorkingTree, SelectedConflictedChange!.Path)),
+            CanOpenFile);
+        OpenInMergeToolCommand = CreateCommand(
+            () => repository.RunAsync(GitOperation.ResolveInMergeTool(SelectedConflictedChange!.Change)),
+            CanOpenInMergeTool);
 
         OnSnapshotChanged();
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -61,7 +69,9 @@ public partial class ChangesViewModel : ViewModelBase
         nameof(DiscardCommand),
         nameof(TakeOursCommand),
         nameof(TakeTheirsCommand),
-        nameof(MarkResolvedCommand))]
+        nameof(MarkResolvedCommand),
+        nameof(OpenFileCommand),
+        nameof(OpenInMergeToolCommand))]
     public partial FileChangeViewModel? SelectedChange { get; private set; }
 
     public bool HasConflicts => ConflictedChanges.Count > 0;
@@ -84,11 +94,19 @@ public partial class ChangesViewModel : ViewModelBase
 
     public IAsyncRelayCommand MarkResolvedCommand { get; }
 
+    public IAsyncRelayCommand OpenFileCommand { get; }
+
+    public IAsyncRelayCommand OpenInMergeToolCommand { get; }
+
     public string TakeOursToolTip => KeepVersionText(ConflictSide.Ours);
 
     public string TakeTheirsToolTip => KeepVersionText(ConflictSide.Theirs);
 
-    public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
+    public override void Dispose()
+    {
+        _repository.SnapshotChanged -= OnSnapshotChanged;
+        _mergeToolRead.Cancel();
+    }
 
     // The change is read before the question because a refresh can change the selection while the user decides.
     private async Task DiscardAsync()
@@ -99,6 +117,25 @@ public partial class ChangesViewModel : ViewModelBase
             await _repository.RunAsync(GitOperation.Discard(change));
         }
     }
+
+    // Without merge.tool git guesses a tool and can start one such as vimdiff that waits for a terminal Branchy does not have.
+    // A merge tool shows two versions and git asks on standard input for a conflict with one side only.
+    private bool CanOpenInMergeTool() =>
+        _hasMergeTool && SelectedConflictedChange?.Change.Conflict is { } conflict && ConflictSides.Of(conflict) is { HasOurs: true, HasTheirs: true };
+
+    // The setting is read again after every change of the snapshot while a conflict is listed.
+    // A user who sets merge.tool in a terminal sees the command enabled after the next refresh.
+    private Task ReadMergeToolAsync() => ReportFailuresAsync(() => _mergeToolRead.RunAsync(
+        _repository.GetMergeToolAsync,
+        mergeTool =>
+        {
+            _hasMergeTool = mergeTool is not null;
+            OpenInMergeToolCommand.NotifyCanExecuteChanged();
+        }));
+
+    // A path that both sides deleted has no file in the working tree.
+    private bool CanOpenFile() =>
+        SelectedConflictedChange?.Change.Conflict is { } conflict && conflict != ConflictKind.BothDeleted;
 
     private Task TakeSideAsync(ConflictSide side) =>
         _repository.RunAsync(GitOperation.TakeSide(SelectedConflictedChange!.Change, side));
@@ -172,6 +209,10 @@ public partial class ChangesViewModel : ViewModelBase
         OnPropertyChanged(nameof(TakeOursToolTip));
         OnPropertyChanged(nameof(TakeTheirsToolTip));
         StageAllCommand.NotifyCanExecuteChanged();
+        if (HasConflicts)
+        {
+            _ = ReadMergeToolAsync();
+        }
     }
 
     private static ChangeSection SectionOf(FileChange change)

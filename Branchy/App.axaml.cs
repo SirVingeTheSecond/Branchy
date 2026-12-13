@@ -37,6 +37,7 @@ public class App : Application
             settings,
             confirmation => ConfirmWindow.AskAsync(window, confirmation),
             (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
+            window.OpenFileAsync,
             TimeProvider.System,
             errorBanner);
 

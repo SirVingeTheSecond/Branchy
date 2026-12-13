@@ -18,6 +18,9 @@ public partial class GitCliService : IGitService
     // "check-ref-format --branch" exits with 128 when the name is not a valid branch name.
     private const int InvalidBranchNameExitCode = 128;
 
+    // "config --get" exits with 1 when the setting is not set.
+    private const int MissingConfigExitCode = 1;
+
     private const string ThreeContextLinesOption = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -240,6 +243,18 @@ public partial class GitCliService : IGitService
 
     public Task RemoveAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["rm", "--quiet", "--", relativePath]);
+
+    // An empty merge.tool counts as none because git would then guess a tool.
+    public async Task<string?> GetMergeToolAsync(string workingTree, CancellationToken cancellationToken)
+    {
+        var result = await RunReadAsync(workingTree, ["config", "--get", "merge.tool"], cancellationToken, MissingConfigExitCode);
+        var mergeTool = result.StandardOutput.Trim();
+        return result.ExitCode == GitRunner.SuccessExitCode && mergeTool.Length > 0 ? mergeTool : null;
+    }
+
+    // GitRunner closes standard input and a later question of git reads its end instead of waiting.
+    public Task RunMergeToolAsync(string workingTree, string relativePath) =>
+        WriteAsync(workingTree, ["mergetool", "--no-prompt", "--", relativePath]);
 
     public Task RestoreAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["restore", "--worktree", "--", relativePath]);

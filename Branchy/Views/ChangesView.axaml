@@ -18,12 +18,15 @@
       <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}">
         <TableView.KeyBindings>
           <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
+          <KeyBinding Gesture="Enter" Command="{Binding OpenFileCommand}" />
         </TableView.KeyBindings>
         <TableView.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
             <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
             <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
+            <MenuItem Header="Open _file" Classes="default" Command="{Binding OpenFileCommand}" />
+            <MenuItem Header="Open in merge too_l" Command="{Binding OpenInMergeToolCommand}" />
           </ContextMenu>
         </TableView.ContextMenu>
         <TableView.Columns>

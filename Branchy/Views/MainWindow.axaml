@@ -78,6 +78,8 @@
             <MenuItem Header="Take _ours" Command="{Binding Changes.TakeOursCommand}" ToolTip.Tip="{Binding Changes.TakeOursToolTip}" />
             <MenuItem Header="Take _theirs" Command="{Binding Changes.TakeTheirsCommand}" ToolTip.Tip="{Binding Changes.TakeTheirsToolTip}" />
             <MenuItem Header="_Mark resolved..." Command="{Binding Changes.MarkResolvedCommand}" />
+            <MenuItem Header="Open _file" Command="{Binding Changes.OpenFileCommand}" />
+            <MenuItem Header="Open in merge too_l" Command="{Binding Changes.OpenInMergeToolCommand}" />
             <Separator />
             <MenuItem Header="_Commit" Command="{Binding CommitMessage.CommitCommand}" InputGesture="{x:Static views:Shortcuts.Commit}" />
           </MenuItem>
