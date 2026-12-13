@@ -32,6 +32,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _localStatus = new DelayedStatus(time);
         Changes = new ChangesViewModel(repository, dialogs.Confirm, dialogs.OpenFile, errorBanner);
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
+        Stashes = new StashesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
         OperationBanner = new OperationBannerViewModel(repository, Commit, dialogs.Confirm, errorBanner);
@@ -71,6 +72,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
     public ChangesViewModel Changes { get; }
 
     public BranchesViewModel Branches { get; }
+
+    public StashesViewModel Stashes { get; }
 
     public DiffViewModel Diff { get; }
 
@@ -157,6 +160,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _localStatus.Dispose();
         Changes.Dispose();
         Branches.Dispose();
+        Stashes.Dispose();
         Diff.Dispose();
         Commit.Dispose();
         OperationBanner.Dispose();

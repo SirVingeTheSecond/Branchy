@@ -394,6 +394,24 @@ public sealed class GitCliServiceTests : IDisposable
         branches.Should().ContainSingle().Which.LocalName.Should().Be("main");
     }
 
+    // A stash with untracked files has a third parent.
+    [Fact]
+    public async Task GetStashesAsync_WithStashes_ListsThemNewestFirst()
+    {
+        _repository.CommitFile("file.txt", "content");
+        _repository.WriteFile("new.txt", "new");
+        _repository.RunGit(["stash", "push", "--include-untracked", "-m", "first | with a bar"]);
+        _repository.WriteFile("file.txt", "changed");
+        _repository.RunGit(["stash", "push"]);
+
+        var stashes = await _git.GetStashesAsync(_repository.Path, TestContext.Current.CancellationToken);
+
+        stashes.Select(stash => (stash.Index, stash.Message, stash.ParentIds.Count)).Should().Equal(
+            (0, "WIP on main: " + _repository.RunGit(["log", "-1", "--format=%h %s"]).Trim(), 2),
+            (1, "On main: first | with a bar", 3));
+        stashes[0].Id.Should().Be(_repository.RunGit(["rev-parse", "stash@{0}"]).Trim());
+    }
+
     [Fact]
     public async Task GetVersionAsync_WithTheGitOnThePath_ReturnsAtLeastTheMinimum()
     {

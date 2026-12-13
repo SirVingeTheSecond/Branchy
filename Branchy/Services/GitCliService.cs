@@ -155,6 +155,16 @@ public sealed partial class GitCliService : IGitService
         return new RepositoryHead(shownBranchName, await commitId, mergeSourceName is null ? OperationInProgress.None : operation, mergeSourceName);
     }
 
+    // "--no-show-signature" keeps a user's log.showSignature from adding signature lines to the entries.
+    public async Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken)
+    {
+        var output = await ReadAsync(
+            repositoryPath,
+            ["stash", "list", "-z", "--no-show-signature", GitStashParser.Format],
+            cancellationToken);
+        return GitStashParser.Parse(output);
+    }
+
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also rewrite the index when its cached file times are out of date.
     // That takes the index lock a git command in a terminal may need.

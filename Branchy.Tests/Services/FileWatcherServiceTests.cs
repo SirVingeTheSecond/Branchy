@@ -97,6 +97,22 @@ public sealed class FileWatcherServiceTests : IDisposable
         (await ChangesAfterQuietAsync()).Should().Be(1);
     }
 
+    // Dropping an older stash leaves refs/stash on the same commit.
+    // Git still writes refs/stash again and the watched refs folder sees the drop.
+    [Fact]
+    public async Task Watch_OlderStashDropped_RaisesChanged()
+    {
+        _repository.WriteFile("file.txt", "first");
+        _repository.RunGit(["stash"]);
+        _repository.WriteFile("file.txt", "second");
+        _repository.RunGit(["stash"]);
+        await WatchAsync(_repository.Path);
+
+        _repository.RunGit(["stash", "drop", "stash@{1}"]);
+
+        (await ChangesAfterQuietAsync()).Should().Be(1);
+    }
+
     public void Dispose()
     {
         _watcher.Dispose();

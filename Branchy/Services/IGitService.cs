@@ -36,6 +36,11 @@ public interface IGitService
     Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the stashes, newest first.
+    /// </summary>
+    Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the diff of the working tree file against the index.
     /// </summary>
     Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);

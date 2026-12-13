@@ -198,6 +198,28 @@
             <Border DockPanel.Dock="Top" Classes="paneHeader">
               <TextBlock Text="Branches" />
             </Border>
+            <!-- The stashes are a section of the left pane below the branches. -->
+            <DockPanel DockPanel.Dock="Bottom"
+                       Height="180"
+                       DataContext="{Binding $parent[Grid].((vm:WorkspaceViewModel)DataContext).Stashes}"
+                       x:DataType="vm:StashesViewModel">
+              <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="8,2,4,2">
+                <TextBlock Classes="section" Text="{Binding Count, StringFormat='Stashes ({0})'}" />
+              </Border>
+              <Panel>
+                <TableView Name="StashList"
+                           ItemsSource="{Binding Stashes}"
+                           SelectedItem="{Binding SelectedStash}"
+                           SelectionChanged="OnListSelectionChanged"
+                           GotFocus="OnListGotFocus">
+                  <TableView.Columns>
+                    <TableViewColumn Header="Message" Width="*" Binding="{Binding Message}" />
+                    <TableViewColumn Header="Date" Width="Auto" Binding="{Binding DateText}" />
+                  </TableView.Columns>
+                </TableView>
+                <TextBlock Classes="placeholder" Text="No stashes" IsVisible="{Binding !Count}" />
+              </Panel>
+            </DockPanel>
             <TableView Name="BranchList"
                        ItemsSource="{Binding Branches}"
                        SelectedItem="{Binding SelectedBranch}"

@@ -32,6 +32,7 @@ public sealed class Repository : IDisposable
     private readonly LatestRead _statusRead = new();
     private readonly LatestRead _branchesRead = new();
     private readonly LatestRead _headRead = new();
+    private readonly LatestRead _stashesRead = new();
     private readonly Lock _snapshotLock = new();
     private readonly Lock _busyLock = new();
 
@@ -70,7 +71,7 @@ public sealed class Repository : IDisposable
     public event Action<GitCommandRecord>? CommandLogged;
 
     /// <summary>
-    /// The newest status, branches and head.
+    /// The newest status, branches, head and stashes.
     /// </summary>
     public RepositorySnapshot Snapshot { get; private set; }
 
@@ -389,6 +390,13 @@ public sealed class Repository : IDisposable
                 head => UpdateSnapshot(snapshot => snapshot with { Head = head })));
         }
 
+        if (areas.HasFlag(RepositoryArea.Stashes))
+        {
+            reads.Add(_stashesRead.RunAsync(
+                token => _git.GetStashesAsync(Path, token),
+                stashes => UpdateSnapshot(snapshot => snapshot with { Stashes = stashes })));
+        }
+
         return Task.WhenAll(reads);
     }
 
@@ -422,7 +430,8 @@ public sealed class Repository : IDisposable
         var status = git.GetStatusAsync(folders.WorkingTree, CancellationToken.None);
         var branches = git.GetBranchesAsync(folders.WorkingTree, CancellationToken.None);
         var head = git.GetHeadAsync(folders, CancellationToken.None);
-        return new RepositorySnapshot(await status, await branches, await head);
+        var stashes = git.GetStashesAsync(folders.WorkingTree, CancellationToken.None);
+        return new RepositorySnapshot(await status, await branches, await head, await stashes);
     }
 
     // Git reports the commands of every repository.

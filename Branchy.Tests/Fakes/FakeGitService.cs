@@ -16,6 +16,8 @@ public sealed class FakeGitService : IGitService
 
     public RepositoryHead Head { get; set; } = new("main", CommitId: new string('a', 40), OperationInProgress.None);
 
+    public IReadOnlyList<StashEntry> Stashes { get; set; } = [];
+
     public string Diff { get; set; } = string.Empty;
 
     public string StagedDiff { get; set; } = string.Empty;
@@ -70,6 +72,8 @@ public sealed class FakeGitService : IGitService
     }
 
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
+
+    public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult(Stashes);
 
     public async Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
