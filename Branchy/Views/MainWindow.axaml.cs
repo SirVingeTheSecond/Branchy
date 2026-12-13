@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private PixelPoint _normalPosition;
     private Size _normalSize;
+    private CommandLogWindow? _commandLogWindow;
 
     // The settings come through a required property because Avalonia's XAML loader needs a constructor without parameters.
     public MainWindow()
@@ -83,6 +84,20 @@ public partial class MainWindow : Window
     private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
 
     private void OnExitClick(object? sender, RoutedEventArgs args) => Close();
+
+    // One log window follows the main window and shows the log of whichever repository is open.
+    private void OnCommandLogClick(object? sender, RoutedEventArgs args)
+    {
+        if (_commandLogWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        _commandLogWindow = new CommandLogWindow { DataContext = DataContext };
+        _commandLogWindow.Closed += (_, _) => _commandLogWindow = null;
+        _commandLogWindow.Show(this);
+    }
 
     // A refresh replaces the items of a list and removes the focused row with them.
     // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.

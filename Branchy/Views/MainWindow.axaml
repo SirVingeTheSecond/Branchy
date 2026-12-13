@@ -45,6 +45,9 @@
             <Separator />
             <MenuItem Header="E_xit" Click="OnExitClick" />
           </MenuItem>
+          <MenuItem Header="_View">
+            <MenuItem Header="_Command log" Click="OnCommandLogClick" />
+          </MenuItem>
           <MenuItem Header="_Repository"
                     DataContext="{Binding Workspace}"
                     x:DataType="vm:WorkspaceViewModel"

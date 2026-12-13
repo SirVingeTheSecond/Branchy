@@ -13,6 +13,12 @@ public class GitCliServiceTests : IDisposable
 
     public void Dispose() => _gitRepository.Dispose();
 
+    [Theory]
+    [InlineData("Writing objects:  50%\rWriting objects: 100%, done.\n", "Writing objects: 100%, done.\n")]
+    [InlineData("first\r\nsecond", "first\nsecond")]
+    public void LastStateOfEachLine_WithProgressAndLineEnds_KeepsTheLastStateOfEachLine(string output, string expected) =>
+        GitRunner.LastStateOfEachLine(output).Should().Be(expected);
+
     [Fact]
     public async Task StageAsync_WhileAnotherProcessBrieflyHoldsTheIndexLock_StagesAfterTheLockIsGone()
     {

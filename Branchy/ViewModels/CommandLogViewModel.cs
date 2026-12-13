@@ -1,0 +1,35 @@
+using System.Collections.ObjectModel;
+using Branchy.Models;
+using Branchy.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace Branchy.ViewModels;
+
+public partial class CommandLogViewModel : ObservableObject, IDisposable
+{
+    public const int MaxEntries = 200;
+
+    private readonly Repository _repository;
+
+    public CommandLogViewModel(Repository repository)
+    {
+        _repository = repository;
+        repository.CommandLogged += OnCommandLogged;
+    }
+
+    public ObservableCollection<CommandLogEntryViewModel> Entries { get; } = [];
+
+    [ObservableProperty]
+    public partial CommandLogEntryViewModel? SelectedEntry { get; set; }
+
+    public void Dispose() => _repository.CommandLogged -= OnCommandLogged;
+
+    private void OnCommandLogged(CommandLogEntry entry)
+    {
+        Entries.Insert(0, new CommandLogEntryViewModel(entry));
+        if (Entries.Count > MaxEntries)
+        {
+            Entries.RemoveAt(Entries.Count - 1);
+        }
+    }
+}

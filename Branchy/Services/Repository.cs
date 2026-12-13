@@ -5,7 +5,7 @@ namespace Branchy.Services;
 // Two git processes of Branchy never write the index or the remote branches at the same time.
 // A write reads the areas it changed again before it releases its locks.
 // Every member runs on the UI thread and no other thread touches the fields.
-public class Repository
+public class Repository : IDisposable
 {
     public static readonly Version MinimumGitVersion = new(2, 41);
 
@@ -24,6 +24,7 @@ public class Repository
         _git = git;
         Location = location;
         Snapshot = snapshot;
+        git.CommandLogged += OnCommandLogged;
     }
 
     public RepositoryLocation Location { get; }
@@ -36,6 +37,8 @@ public class Repository
     public event Action? ProgressChanged;
 
     public event Action? LocalOperationNameChanged;
+
+    public event Action<CommandLogEntry>? CommandLogged;
 
     public RepositorySnapshot Snapshot { get; private set; }
 
@@ -104,6 +107,8 @@ public class Repository
             }
         }
     }
+
+    public void Dispose() => _git.CommandLogged -= OnCommandLogged;
 
     // A build or another tool can have touched many files while Branchy was in the background.
     public void RefreshIndexOnNextRefresh() => _refreshIndexOnNextRefresh = true;
@@ -237,5 +242,15 @@ public class Repository
         var status = git.GetStatusAsync(path, CancellationToken.None);
         var branches = git.GetBranchesAsync(path, CancellationToken.None);
         return new RepositorySnapshot(await status, await branches);
+    }
+
+    // The git service reports the commands of every repository.
+    // Branchy runs each command in the root of its repository.
+    private void OnCommandLogged(CommandLogEntry entry)
+    {
+        if (entry.WorkingDirectory == Location.WorkingTree)
+        {
+            CommandLogged?.Invoke(entry);
+        }
     }
 }

@@ -26,6 +26,7 @@ public class WorkspaceViewModel : ViewModelBase
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
+        CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
@@ -58,6 +59,8 @@ public class WorkspaceViewModel : ViewModelBase
     public DiffViewModel Diff { get; }
 
     public CommitMessageViewModel CommitMessage { get; }
+
+    public CommandLogViewModel CommandLog { get; }
 
     public string BranchText
     {
@@ -106,6 +109,8 @@ public class WorkspaceViewModel : ViewModelBase
         Branches.Dispose();
         Diff.Dispose();
         CommitMessage.Dispose();
+        CommandLog.Dispose();
+        Repository.Dispose();
     }
 
     public void SetWindowActive(bool isActive)

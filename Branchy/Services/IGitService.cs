@@ -6,6 +6,9 @@ namespace Branchy.Services;
 // A cancellation kills git and every process git started.
 public interface IGitService
 {
+    // Raised after each command that changes a repository, on the thread that awaited it.
+    event Action<CommandLogEntry>? CommandLogged;
+
     Task<Version> GetVersionAsync();
 
     Task<RepositoryLocation> GetLocationAsync(string folder);

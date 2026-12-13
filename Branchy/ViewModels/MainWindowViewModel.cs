@@ -172,6 +172,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (request != _openRequestCount)
         {
+            repository.Dispose();
             return;
         }
 

@@ -28,6 +28,12 @@ public class FakeGitService : IGitService
 
     public TaskCompletionSource? NextCommandHold { get; set; }
 
+    public event Action<CommandLogEntry>? CommandLogged
+    {
+        add { }
+        remove { }
+    }
+
     public TaskCompletionSource<string>? NextDiffHold { get; set; }
 
     /// <summary>
