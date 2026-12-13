@@ -30,6 +30,12 @@ public sealed class FakeGitService : IGitService
     public TaskCompletionSource? HoldNextLog { get; set; }
 
     /// <summary>
+    /// The next log read waits for this after it reported its commits.
+    /// It stands for a git log that is still running.
+    /// </summary>
+    public TaskCompletionSource? HoldNextLogEnd { get; set; }
+
+    /// <summary>
     /// Thrown by the next log read after it reported its commits.
     /// </summary>
     public Exception? NextLogFailure { get; set; }
@@ -103,6 +109,12 @@ public sealed class FakeGitService : IGitService
         foreach (var commit in commits)
         {
             onCommit(commit);
+        }
+
+        if (HoldNextLogEnd is { } holdEnd)
+        {
+            HoldNextLogEnd = null;
+            await holdEnd.Task;
         }
 
         if (NextLogFailure is { } failure)

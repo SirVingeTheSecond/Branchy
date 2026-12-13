@@ -16,7 +16,7 @@ public sealed record Commit(
     string Subject,
     IReadOnlyList<CommitLabel> Labels)
 {
-    private const string WorkingTreeId = "";
+    public const string WorkingTreeId = "";
 
     public bool IsWorkingTree => Id == WorkingTreeId;
 

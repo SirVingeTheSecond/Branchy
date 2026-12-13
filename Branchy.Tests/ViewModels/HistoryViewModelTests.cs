@@ -88,6 +88,84 @@ public sealed class HistoryViewModelTests
             },
             CancellationToken.None);
 
+    // The commit adds one commit on top of a linear history.
+    [Fact]
+    public async Task History_AfterReload_KeepsTheSelectedCommit()
+    {
+        IReadOnlyList<Commit> history = [.. Enumerable.Range(0, 5_000).Select(id => CommitOf($"{id}"))];
+        _context.Git.Commits = history;
+        _context.Git.Head = _context.Git.Head with { CommitId = "0" };
+        using var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
+        var selected = workspace.History.Rows[3_000];
+        workspace.History.SelectedRow = selected;
+
+        _context.Git.Commits = [CommitOf("new"), .. history];
+        _context.Git.Head = _context.Git.Head with { CommitId = "new" };
+        await workspace.Repository.RunAsync(GitOperation.Commit("New"), TestContext.Current.CancellationToken);
+        await workspace.History.LatestLoad;
+
+        workspace.History.SelectedRow!.Commit.Should().BeSameAs(selected.Commit);
+        workspace.History.Rows.IndexOf(workspace.History.SelectedRow).Should().Be(3_001);
+    }
+
+    // The first page of the reload brings the new commit and the old commits 0 to 98.
+    // The log then keeps running.
+    [Fact]
+    public async Task History_AfterSelectingAnArrivedCommitDuringAReload_ShowsTheReloadAtOnce()
+    {
+        IReadOnlyList<Commit> history = [.. Enumerable.Range(0, 2 * CommitPager.FirstPageSize).Select(id => CommitOf($"{id}"))];
+        _context.Git.Commits = history;
+        _context.Git.Head = _context.Git.Head with { CommitId = "0" };
+        using var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
+        var oldRows = workspace.History.Rows;
+        workspace.History.SelectedRow = oldRows[^1];
+        var runningLog = new TaskCompletionSource();
+        _context.Git.HoldNextLogEnd = runningLog;
+        _context.Git.Commits = [CommitOf("new"), .. history];
+        _context.Git.Head = _context.Git.Head with { CommitId = "new" };
+        _ = workspace.Repository.RunAsync(GitOperation.Commit("New"), TestContext.Current.CancellationToken);
+        var rowsBeforeTheSelection = workspace.History.Rows;
+
+        workspace.History.SelectedRow = oldRows[1];
+        var rowsAfterTheSelection = workspace.History.Rows;
+        runningLog.SetResult();
+        await workspace.History.LatestLoad;
+
+        rowsBeforeTheSelection.Should().BeSameAs(oldRows);
+        rowsAfterTheSelection[0].Commit.Id.Should().Be("new");
+        workspace.History.SelectedRow!.Commit.Id.Should().Be("1");
+    }
+
+    // The fake answers the status read before the HEAD read.
+    // The working tree row is therefore gone before the new commit is loaded.
+    [Fact]
+    public async Task History_AfterCommitOfTheSelectedWorkingTree_SelectsTheNewHeadUntilTheTreeTurnsDirty()
+    {
+        var dirty = _context.Git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: true)] };
+        _context.Git.Commits = [CommitOf("old")];
+        _context.Git.Head = _context.Git.Head with { CommitId = "old" };
+        _context.Git.Status = dirty;
+        using var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
+        var history = workspace.History;
+
+        _context.Git.Commits = [CommitOf("new"), CommitOf("old")];
+        _context.Git.Head = _context.Git.Head with { CommitId = "new" };
+        _context.Git.Status = dirty with { Changes = [] };
+        await workspace.Repository.RunAsync(GitOperation.Commit("New"), TestContext.Current.CancellationToken);
+        await history.LatestLoad;
+        var selectedAfterCommit = history.SelectedRow!.Commit.Id;
+        _context.Git.Status = dirty;
+        await workspace.RefreshCommand.ExecuteAsync(null);
+        await history.LatestLoad;
+
+        selectedAfterCommit.Should().Be("new");
+        history.SelectedRow.Should().BeSameAs(history.Rows[0]);
+        history.SelectedRow!.Commit.IsWorkingTree.Should().BeTrue();
+    }
+
     // The working tree turns dirty and clean again.
     [Fact]
     public async Task History_AfterTheTreeTurnsDirty_AddsTheWorkingTreeRowWithoutRunningGitLog()
