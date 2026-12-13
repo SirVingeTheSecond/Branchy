@@ -23,6 +23,7 @@ public class Repository : IDisposable
     private bool _refreshIndexOnNextRefresh;
 
     private int _runningOperationCount;
+    private int _runningStatusWrites;
 
     private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
@@ -53,6 +54,9 @@ public class Repository : IDisposable
 
     public string? LocalOperationName { get; private set; }
 
+    // A status read that fails now is followed by a newer read.
+    public bool IsStatusReadAfterWritePending => Volatile.Read(ref _runningStatusWrites) > 0;
+
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
         var version = await git.GetVersionAsync();
@@ -76,6 +80,11 @@ public class Repository : IDisposable
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         var readsStatus = operation.ChangedAreas.HasFlag(RepositoryAreas.Status);
         ChangeRunningOperationCount(1);
+        if (readsStatus)
+        {
+            Interlocked.Increment(ref _runningStatusWrites);
+        }
+
         if (showsProgress)
         {
             SetProgress(new OperationProgress(operation.Name, Step: null));
@@ -104,6 +113,11 @@ public class Repository : IDisposable
             else
             {
                 SetLocalOperationName(null);
+            }
+
+            if (readsStatus)
+            {
+                Interlocked.Decrement(ref _runningStatusWrites);
             }
 
             ChangeRunningOperationCount(-1);

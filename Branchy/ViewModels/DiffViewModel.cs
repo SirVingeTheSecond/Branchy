@@ -74,7 +74,7 @@ public partial class DiffViewModel : ViewModelBase
     // An invalid UTF-8 byte would be written back as U+FFFD.
     private FileChange? ChangeOfSelectedLines =>
         HasFile
-        && _shown is { TextFile: not null, IsUtf8: true, Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added } change }
+        && _shown is { TextFile: not null, IsUtf8: true, Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added, Conflict: null } change }
         && !SelectedLines().IsEmpty
             ? change
             : null;
@@ -102,6 +102,12 @@ public partial class DiffViewModel : ViewModelBase
         try
         {
             await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), output => ShowOutput(change.Change, output));
+        }
+        catch (GitException) when (_repository.IsStatusReadAfterWritePending)
+        {
+            // A write can remove the file while git reads its diff.
+            // The status read after the write selects the file again and that selection reads the diff again.
+            // A failure that comes after the write ended is from a read that a newer read replaced.
         }
         catch (Exception exception)
         {

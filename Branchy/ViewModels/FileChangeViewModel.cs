@@ -23,6 +23,18 @@ public class FileChangeViewModel
             FileChangeKind.Untracked => "?",
             _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "Unknown file change kind.")
         };
+        ConflictText = change.Conflict switch
+        {
+            null => null,
+            ConflictKind.BothModified => "Both modified",
+            ConflictKind.BothAdded => "Both added",
+            ConflictKind.BothDeleted => "Both deleted",
+            ConflictKind.AddedByUs => "Added by us",
+            ConflictKind.AddedByThem => "Added by them",
+            ConflictKind.DeletedByUs => "Deleted by us",
+            ConflictKind.DeletedByThem => "Deleted by them",
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change.Conflict, "Unknown conflict kind.")
+        };
     }
 
     public FileChange Change { get; }
@@ -34,4 +46,6 @@ public class FileChangeViewModel
     public string Folder { get; }
 
     public string KindLetter { get; }
+
+    public string? ConflictText { get; }
 }

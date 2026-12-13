@@ -26,7 +26,7 @@ public class RepositoryTests
     public Task RunAsync_WithAFailingPull_RethrowsAndStillPublishesTheStatusAndTheMerge() => UIThread.Run(async () =>
     {
         var repository = await OpenAsync();
-        var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false)] };
+        var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false, Conflict: ConflictKind.BothModified)] };
         var mergingHead = _git.Head with { OperationInProgress = OperationInProgress.Merge };
         _git.Status = conflictedStatus;
         _git.Head = mergingHead;

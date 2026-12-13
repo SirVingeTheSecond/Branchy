@@ -1,25 +1,24 @@
 using System.Collections.ObjectModel;
 using Branchy.Models;
 using Branchy.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-public class ChangesViewModel : ViewModelBase
+public partial class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;
-    private FileChangeViewModel? _selectedStagedChange;
-    private FileChangeViewModel? _selectedUnstagedChange;
 
     public ChangesViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
         _confirm = confirm;
-        StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
-        UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(_selectedStagedChange!.Change)), () => _selectedStagedChange is not null);
-        DiscardCommand = CreateCommand(DiscardAsync, () => _selectedUnstagedChange is not null);
+        StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(SelectedUnstagedChange!.Change)), () => SelectedUnstagedChange is not null);
+        UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(SelectedStagedChange!.Change)), () => SelectedStagedChange is not null);
+        DiscardCommand = CreateCommand(DiscardAsync, () => SelectedUnstagedChange is not null);
         StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll));
         UnstageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.UnstageAll));
 
@@ -27,29 +26,41 @@ public class ChangesViewModel : ViewModelBase
         repository.SnapshotChanged += OnSnapshotChanged;
     }
 
+    public ObservableCollection<FileChangeViewModel> ConflictedChanges { get; } = [];
+
     public ObservableCollection<FileChangeViewModel> StagedChanges { get; } = [];
 
     public ObservableCollection<FileChangeViewModel> UnstagedChanges { get; } = [];
 
+    public FileChangeViewModel? SelectedConflictedChange
+    {
+        get => SelectedIn(ChangeSection.Conflicted);
+        set => Select(ChangeSection.Conflicted, value);
+    }
+
     public FileChangeViewModel? SelectedStagedChange
     {
-        get => _selectedStagedChange;
-        set => Select(ref _selectedStagedChange, value, ref _selectedUnstagedChange);
+        get => SelectedIn(ChangeSection.Staged);
+        set => Select(ChangeSection.Staged, value);
     }
 
     public FileChangeViewModel? SelectedUnstagedChange
     {
-        get => _selectedUnstagedChange;
-        set => Select(ref _selectedUnstagedChange, value, ref _selectedStagedChange);
+        get => SelectedIn(ChangeSection.Unstaged);
+        set => Select(ChangeSection.Unstaged, value);
     }
 
-    public FileChangeViewModel? SelectedChange => _selectedStagedChange ?? _selectedUnstagedChange;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConflictedChange), nameof(SelectedStagedChange), nameof(SelectedUnstagedChange))]
+    [NotifyCanExecuteChangedFor(
+        nameof(StageCommand),
+        nameof(UnstageCommand),
+        nameof(DiscardCommand))]
+    public partial FileChangeViewModel? SelectedChange { get; private set; }
 
-    public int StagedCount => StagedChanges.Count;
+    public bool HasConflicts => ConflictedChanges.Count > 0;
 
-    public int UnstagedCount => UnstagedChanges.Count;
-
-    public bool IsClean => StagedCount == 0 && UnstagedCount == 0;
+    public bool IsClean => ConflictedChanges.Count == 0 && StagedChanges.Count == 0 && UnstagedChanges.Count == 0;
 
     public IAsyncRelayCommand StageCommand { get; }
 
@@ -66,7 +77,7 @@ public class ChangesViewModel : ViewModelBase
     // The change is read before the question because a refresh can change the selection while the user decides.
     private async Task DiscardAsync()
     {
-        var change = _selectedUnstagedChange!.Change;
+        var change = SelectedUnstagedChange!.Change;
         if (await _confirm(new Confirmation(DiscardQuestion(change), "Discard")))
         {
             await _repository.RunAsync(GitOperation.Discard(change));
@@ -77,59 +88,70 @@ public class ChangesViewModel : ViewModelBase
         ? $"Delete the untracked file {change.Path}? Git has no copy of it and it cannot be restored."
         : $"Discard the unstaged changes to {change.Path}? They cannot be restored.";
 
+    // A file that left the list passes the selection to the file now at its row.
     private void OnSnapshotChanged()
     {
         var status = _repository.Snapshot.Status;
         var selectedPath = SelectedChange?.Path;
-        var wasStaged = _selectedStagedChange is not null;
-        var selectedRow = SelectedChange is { } selected ? ListOf(wasStaged).IndexOf(selected) : -1;
+        var selectedSection = SelectedChange is { } selected ? SectionOf(selected.Change) : (ChangeSection?)null;
+        var selectedRow = selectedSection is { } section ? ListOf(section).IndexOf(SelectedChange!) : -1;
 
+        ConflictedChanges.Clear();
         StagedChanges.Clear();
         UnstagedChanges.Clear();
         foreach (var change in status.Changes)
         {
-            ListOf(change.IsStaged).Add(new FileChangeViewModel(change));
+            ListOf(SectionOf(change)).Add(new FileChangeViewModel(change));
         }
 
-        var list = ListOf(wasStaged);
-        var selection = list.FirstOrDefault(change => change.Path == selectedPath) ?? ChangeAtRow(list, selectedRow);
-        if (wasStaged)
-        {
-            SelectedStagedChange = selection;
-        }
-        else
-        {
-            SelectedUnstagedChange = selection;
-        }
+        var selection = selectedSection is { } kept
+            ? ListOf(kept).FirstOrDefault(change => change.Path == selectedPath) ?? ChangeAtRow(ListOf(kept), selectedRow)
+            : null;
+        SelectedChange = selection ?? ConflictedChanges.FirstOrDefault();
 
+        OnPropertyChanged(nameof(HasConflicts));
         OnPropertyChanged(nameof(IsClean));
     }
 
-    private ObservableCollection<FileChangeViewModel> ListOf(bool isStaged) => isStaged ? StagedChanges : UnstagedChanges;
+    private static ChangeSection SectionOf(FileChange change)
+    {
+        if (change.Conflict is not null)
+        {
+            return ChangeSection.Conflicted;
+        }
+
+        return change.IsStaged ? ChangeSection.Staged : ChangeSection.Unstaged;
+    }
+
+    private ObservableCollection<FileChangeViewModel> ListOf(ChangeSection section) => section switch
+    {
+        ChangeSection.Conflicted => ConflictedChanges,
+        ChangeSection.Staged => StagedChanges,
+        ChangeSection.Unstaged => UnstagedChanges,
+        _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown change section.")
+    };
 
     // A row past the end of the shorter list falls back to its last row.
     private static FileChangeViewModel? ChangeAtRow(ObservableCollection<FileChangeViewModel> changes, int row) =>
         row < 0 ? null : changes.ElementAtOrDefault(Math.Min(row, changes.Count - 1));
 
-    // Selecting a file in one section clears the selection in the other.
-    private void Select(ref FileChangeViewModel? selection, FileChangeViewModel? value, ref FileChangeViewModel? otherSelection)
+    private FileChangeViewModel? SelectedIn(ChangeSection section) =>
+        SelectedChange is { } selected && SectionOf(selected.Change) == section ? selected : null;
+
+    // Selecting a file in one section clears the selection in the others.
+    // A list that clears its own selection leaves a selection in another list alone.
+    private void Select(ChangeSection section, FileChangeViewModel? value)
     {
-        if (selection == value)
+        if (value is not null || SelectedIn(section) is not null)
         {
-            return;
+            SelectedChange = value;
         }
+    }
 
-        selection = value;
-        if (value is not null)
-        {
-            otherSelection = null;
-        }
-
-        OnPropertyChanged(nameof(SelectedStagedChange));
-        OnPropertyChanged(nameof(SelectedUnstagedChange));
-        OnPropertyChanged(nameof(SelectedChange));
-        StageCommand.NotifyCanExecuteChanged();
-        UnstageCommand.NotifyCanExecuteChanged();
-        DiscardCommand.NotifyCanExecuteChanged();
+    private enum ChangeSection
+    {
+        Conflicted,
+        Staged,
+        Unstaged
     }
 }

@@ -9,4 +9,15 @@ public enum FileChangeKind
     Untracked
 }
 
-public record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null);
+public enum ConflictKind
+{
+    BothModified,
+    BothAdded,
+    BothDeleted,
+    AddedByUs,
+    AddedByThem,
+    DeletedByUs,
+    DeletedByThem
+}
+
+public record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null, ConflictKind? Conflict = null);

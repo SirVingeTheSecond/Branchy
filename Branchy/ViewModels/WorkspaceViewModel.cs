@@ -63,6 +63,9 @@ public class WorkspaceViewModel : ViewModelBase
         _localRunningText.TextChanged += OnProgressTextChanged;
         fileWatcher.Changed += OnFilesChanged;
         fileWatcher.Watch(repository.Location);
+
+        // The changes select the first conflicted file before the workspace listens to the selection.
+        _ = Diff.ShowAsync(Changes.SelectedChange);
     }
 
     public Repository Repository { get; }

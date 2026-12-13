@@ -11,11 +11,37 @@ namespace Branchy.Tests.ViewModels;
 
 public class DiffViewModelTests : IDisposable
 {
+    // Git fails this way when a write removed the file after the status listed it.
+    private const string DiffFailure = "Unable to stat 'first.txt'";
+
+    private static readonly FileChange FirstFile = new("first.txt", FileChangeKind.Modified, IsStaged: false);
+
     private readonly ViewModelTestContext _context = new();
 
     private TemporaryGitRepository? _submodule;
 
     public void Dispose() => _submodule?.Dispose();
+
+    // A stage and a pull read the status again when they end and the selected file's diff is read again then.
+    // A pull takes the remote lock as well as the index lock.
+    // Creating a branch reads only the branches and the head again.
+    public static TheoryData<GitOperation, string?> WritesAndTheErrorAfterThem => new()
+    {
+        { GitOperation.Stage(FirstFile), null },
+        { GitOperation.Pull, null },
+        { GitOperation.CreateBranch("topic", Repository.HeadRevision), DiffFailure },
+    };
+
+    [Theory]
+    [MemberData(nameof(WritesAndTheErrorAfterThem))]
+    public async Task ShowAsync_WithADiffThatFailsDuringAWrite_ReportsItOnlyWhenNoStatusReadFollows(GitOperation write, string? expectedError)
+    {
+        using var workspace = await OpenWorkspaceWithFirstFileSelectedAsync();
+
+        await FailTheDiffDuringAsync(workspace, write);
+
+        _context.ErrorBanner.Message.Should().Be(expectedError);
+    }
 
     // The command that changes the shown side is asked with every row selected.
     [Theory]
@@ -44,7 +70,9 @@ public class DiffViewModelTests : IDisposable
             (_, _) => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
-        var changes = isStaged ? workspace.Changes.StagedChanges : workspace.Changes.UnstagedChanges;
+        IEnumerable<FileChangeViewModel> changes = isStaged
+            ? workspace.Changes.StagedChanges
+            : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
 
         await workspace.Diff.ShowAsync(changes.Single(change => change.Path == path));
         if (fileKind == "large diff after Show diff")
@@ -129,4 +157,34 @@ public class DiffViewModelTests : IDisposable
 
     private static string NumberedLines(string text, int count) =>
         string.Concat(Enumerable.Range(1, count).Select(number => $"{text} {number}\n"));
+
+    private async Task<WorkspaceViewModel> OpenWorkspaceWithFirstFileSelectedAsync()
+    {
+        _context.Git.Status = _context.Git.Status with { Changes = [FirstFile] };
+        _context.Git.Diff = DiffOf(FirstFile.Path);
+        var workspace = await _context.OpenWorkspaceAsync();
+        workspace.Changes.SelectedUnstagedChange = workspace.Changes.UnstagedChanges[0];
+        return workspace;
+    }
+
+    // The diff read fails while the write waits.
+    // The write then changes the diff of the file.
+    private async Task FailTheDiffDuringAsync(WorkspaceViewModel workspace, GitOperation operation)
+    {
+        var failingDiff = new TaskCompletionSource<string>();
+        _context.Git.NextDiffHold = failingDiff;
+        var heldWrite = new TaskCompletionSource();
+        _context.Git.NextCommandHold = heldWrite;
+        var running = workspace.Repository.RunAsync(operation, TestContext.Current.CancellationToken);
+        var failingShow = workspace.Diff.ShowAsync(workspace.Changes.SelectedChange);
+
+        failingDiff.SetException(new GitException(DiffFailure));
+        await failingShow;
+        _context.Git.Diff = DiffOf(FirstFile.Path).Replace("+after", "+written", StringComparison.Ordinal);
+        heldWrite.SetResult();
+        await running;
+    }
+
+    private static string DiffOf(string path) =>
+        $"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-before\n+after\n";
 }

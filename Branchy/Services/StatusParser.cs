@@ -64,8 +64,7 @@ public static class StatusParser
             }
             else if (entry.StartsWith(UnmergedPrefix, StringComparison.Ordinal))
             {
-                var path = SplitFields(entry, UnmergedFieldCount)[^1];
-                changes.Add(new FileChange(path, FileChangeKind.Modified, IsStaged: false));
+                changes.Add(ParseConflict(entry));
             }
             else
             {
@@ -106,6 +105,23 @@ public static class StatusParser
         {
             yield return new FileChange(path, KindOf(workingTreeStatus), IsStaged: false, originalPath);
         }
+    }
+
+    private static FileChange ParseConflict(string entry)
+    {
+        var fields = SplitFields(entry, UnmergedFieldCount);
+        var conflict = fields[1] switch
+        {
+            "UU" => ConflictKind.BothModified,
+            "AA" => ConflictKind.BothAdded,
+            "DD" => ConflictKind.BothDeleted,
+            "AU" => ConflictKind.AddedByUs,
+            "UA" => ConflictKind.AddedByThem,
+            "DU" => ConflictKind.DeletedByUs,
+            "UD" => ConflictKind.DeletedByThem,
+            _ => throw new FormatException($"Unknown conflict code in git status entry: {entry}")
+        };
+        return new FileChange(fields[^1], FileChangeKind.Modified, IsStaged: false, Conflict: conflict);
     }
 
     // The split stops at the field before the path because a path can contain spaces.
