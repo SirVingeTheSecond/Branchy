@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Branchy.Services;
 
-public class GitRunner
+public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {
     public const int SuccessExitCode = 0;
 
@@ -17,7 +17,7 @@ public class GitRunner
 
     private static readonly IReadOnlyDictionary<string, string> GitVariables = new Dictionary<string, string>
     {
-        // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
+        // Without an askpass program git fails instead of asking in a terminal Branchy does not show.
         // A credential manager with its own window still works.
         ["GIT_TERMINAL_PROMPT"] = "0",
 
@@ -76,7 +76,7 @@ public class GitRunner
         return arguments[0];
     }
 
-    private static async Task<GitResult> RunProcessAsync(GitCommand command, CancellationToken cancellationToken)
+    private async Task<GitResult> RunProcessAsync(GitCommand command, CancellationToken cancellationToken)
     {
         // This is a copy of Branchy's own environment.
         var environment = new ProcessStartInfo().Environment;
@@ -85,7 +85,7 @@ public class GitRunner
             environment.Remove(name);
         }
 
-        foreach (var (name, value) in GitVariables)
+        foreach (var (name, value) in GitVariables.Concat(askpassVariables))
         {
             environment[name] = value;
         }

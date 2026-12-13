@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
@@ -17,7 +18,13 @@ public partial class GitCliService : IGitService
     private static readonly TimeSpan[] LockRetryDelays =
         [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
 
-    private readonly GitRunner _runner = new();
+    private readonly GitRunner _runner;
+
+    // Without the variables of AskpassServer git asks only through a credential manager with its own window.
+    public GitCliService(IReadOnlyDictionary<string, string>? askpassVariables = null)
+    {
+        _runner = new GitRunner(askpassVariables ?? ReadOnlyDictionary<string, string>.Empty);
+    }
 
     // Git runs in the temporary folder because the version does not depend on a repository.
     public async Task<Version> GetVersionAsync()

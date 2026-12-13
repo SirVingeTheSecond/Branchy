@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Branchy.Views.AskpassWindow"
+        Title="Branchy"
+        Classes="dialog">
+  <StackPanel>
+    <TextBlock x:Name="PromptText" TextWrapping="Wrap" />
+    <TextBox x:Name="AnswerBox" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="OkButton" Content="OK" Click="OnOkClick" />
+      <Button x:Name="YesButton" Content="Yes" Click="OnYesClick" />
+      <Button x:Name="NoButton" Content="No" Click="OnNoClick" />
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancelClick" />
+    </StackPanel>
+  </StackPanel>
+</Window>
