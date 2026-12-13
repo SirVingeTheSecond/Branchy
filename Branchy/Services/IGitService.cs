@@ -91,6 +91,8 @@ public interface IGitService
 
     Task CommitAsync(string workingTree, string message);
 
+    Task StashAsync(string workingTree, StashRequest request);
+
     Task RefreshIndexAsync(string workingTree);
 
     Task AddSafeDirectoryAsync(string repositoryPath);

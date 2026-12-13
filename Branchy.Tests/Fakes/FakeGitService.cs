@@ -146,6 +146,8 @@ public class FakeGitService : IGitService
 
     public Task CommitAsync(string workingTree, string message) => RecordAsync($"commit {message}");
 
+    public Task StashAsync(string workingTree, StashRequest request) => RecordAsync($"stash {request.Message}");
+
     public Task RefreshIndexAsync(string workingTree) => Task.CompletedTask;
 
     public Task AddSafeDirectoryAsync(string repositoryPath) => RecordAsync($"trust {repositoryPath}");

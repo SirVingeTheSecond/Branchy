@@ -320,6 +320,25 @@ public partial class GitCliService : IGitService
     public Task CommitAsync(string workingTree, string message) =>
         WriteAsync(workingTree, ["commit", "--file=-"], standardInput: message);
 
+    // Without a message git writes "WIP on branch: commit subject".
+    // Git deletes the stashed untracked files with the pathspec ":/".
+    // GIT_LITERAL_PATHSPECS of GitRunner would make that pathspec match nothing and leave the files behind.
+    public Task StashAsync(string workingTree, StashRequest request)
+    {
+        List<string> arguments = ["--no-literal-pathspecs", "stash", "push"];
+        if (request.IncludeUntracked)
+        {
+            arguments.Add("--include-untracked");
+        }
+
+        if (request.Message.Length > 0)
+        {
+            arguments.AddRange(["-m", request.Message]);
+        }
+
+        return WriteAsync(workingTree, arguments);
+    }
+
     // A status skips a file whose time saved in the index still matches.
     // A status with "--no-optional-locks" never saves new times.
     // "-q" and "--unmerged" keep the refresh from failing on a changed or conflicted file.

@@ -39,6 +39,7 @@ public class App : Application
                 confirmation => ConfirmWindow.AskAsync(window, confirmation),
                 (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
                 window.OpenFileAsync,
+                () => StashWindow.AskAsync(window),
                 async () => (await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions())).FirstOrDefault()?.TryGetLocalPath()),
             TimeProvider.System,
             errorBanner);

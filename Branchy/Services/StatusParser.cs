@@ -6,7 +6,6 @@ namespace Branchy.Services;
 // A file changed in both such as "MM" therefore becomes one staged and one unstaged FileChange.
 public static class StatusParser
 {
-    // "-z" ends every entry with a NUL character.
     private const char EntrySeparator = '\0';
 
     private const string BranchHeadPrefix = "# branch.head ";

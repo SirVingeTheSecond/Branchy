@@ -132,6 +132,19 @@ public class GitCliServiceTests : IDisposable
         stashes[0].Id.Should().Be(_gitRepository.RunGit(["rev-parse", "stash@{0}"]).Trim());
     }
 
+    [Fact]
+    public async Task StashAsync_WithUntrackedFile_StashesItAndCleansTheTree()
+    {
+        _gitRepository.CommitFile("file.txt", "content");
+        _gitRepository.WriteFile("file.txt", "changed");
+        _gitRepository.WriteFile("new.txt", "new");
+
+        await _git.StashAsync(_gitRepository.Path, new StashRequest("half done", IncludeUntracked: true));
+
+        (await _git.GetStatusAsync(_gitRepository.Path, TestContext.Current.CancellationToken)).Changes.Should().BeEmpty();
+        _gitRepository.RunGit(["stash", "list", "--format=%gs"]).Trim().Should().Be("On main: half done");
+    }
+
     // Every operation below stops on a conflict.
     // A linked worktree starts on its own branch at the tip of main.
     [Theory]

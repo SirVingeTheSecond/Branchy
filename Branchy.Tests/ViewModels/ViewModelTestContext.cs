@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.ViewModels;
@@ -25,6 +26,7 @@ public class ViewModelTestContext
         ConfirmAsync,
         (_, _) => Task.CompletedTask,
         _ => Task.CompletedTask,
+        () => Task.FromResult<StashRequest?>(null),
         () => Task.FromResult<string?>(null));
 
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");

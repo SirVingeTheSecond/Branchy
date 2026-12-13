@@ -25,7 +25,7 @@ public class WorkspaceViewModel : ViewModelBase
         _localRunningText = new DelayedRunningText(time);
         Changes = new ChangesViewModel(repository, dialogs.Confirm, dialogs.OpenFile, errorBanner);
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
-        Stashes = new StashesViewModel(repository, errorBanner);
+        Stashes = new StashesViewModel(repository, dialogs.AskStash, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
         OperationBanner = new OperationBannerViewModel(repository, CommitMessage, dialogs.Confirm, errorBanner);

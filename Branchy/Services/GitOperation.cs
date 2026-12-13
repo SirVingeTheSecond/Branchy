@@ -122,6 +122,9 @@ public class GitOperation
     public static GitOperation Continue(OperationInProgress operation) =>
         IndexWrite("Continuing", RepositoryAreas.All, (git, location) => git.ContinueAsync(location.WorkingTree, operation));
 
+    public static GitOperation Stash(StashRequest request) =>
+        IndexWrite("Stashing", RepositoryAreas.Status | RepositoryAreas.Stashes, (git, location) => git.StashAsync(location.WorkingTree, request));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =
