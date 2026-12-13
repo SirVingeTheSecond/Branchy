@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -24,6 +25,12 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
     private static readonly TimeSpan OutputWaitAfterKill = TimeSpan.FromSeconds(2);
 
     private const int ReadBufferLength = 4096;
+
+    private static readonly SearchValues<char> OutputLineEnds = SearchValues.Create("\n");
+
+    // Git rewrites a progress line on standard error in place by ending it with a carriage return instead of a line feed.
+    // A carriage return therefore ends a line there too.
+    private static readonly SearchValues<char> ErrorLineEnds = SearchValues.Create("\r\n");
 
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
@@ -165,7 +172,9 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         // Passing the output limit stops the wait for git like a cancellation.
         using var outputLimitReached = new CancellationTokenSource();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
-        var outputTask = ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
+        var outputTask = command.OnOutputLine is { } onOutputLine
+            ? Task.Run(() => ReadOutputLinesAsync(process.StandardOutput, onOutputLine, stop))
+            : ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadAllAsync(process.StandardError, command.OnErrorLine);
 
         // Standard input is closed at once when there is nothing to write.
@@ -196,9 +205,6 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         return new GitResult(process.ExitCode, output, await errorTask) { IsOverLimit = outputLimitReached.IsCancellationRequested };
     }
 
-    // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
-    // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
-    // A carriage return therefore ends a line too.
     // Killing git closes its pipes and ends the reads.
     // A process that git started outside the job can keep a pipe open.
     // The output then stays unknown instead of blocking the cancellation.
@@ -234,6 +240,34 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         return all.ToString();
     }
 
+    // Passes each line of standard output to onLine on the thread pool and keeps nothing.
+    // A caller on the UI thread then does not run the handler for every line of a long output.
+    // A line ends at a line feed only because a carriage return can be part of what git prints, such as a commit subject.
+    // A failure of onLine stops git.
+    // Git would otherwise block on a pipe nobody reads.
+    private static async Task<string> ReadOutputLinesAsync(StreamReader reader, Action<string> onLine, CancellationTokenSource stop)
+    {
+        var line = new StringBuilder();
+        var buffer = new char[ReadBufferLength];
+        int count;
+        try
+        {
+            while ((count = await reader.ReadAsync(buffer)) > 0)
+            {
+                SplitLines(buffer.AsSpan(0, count), OutputLineEnds, line, onLine);
+            }
+
+            PassRest(line, onLine);
+        }
+        catch
+        {
+            await stop.CancelAsync();
+            throw;
+        }
+
+        return string.Empty;
+    }
+
     private static async Task<string> ReadAllAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
@@ -243,31 +277,45 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         while ((count = await reader.ReadAsync(buffer)) > 0)
         {
             all.Append(buffer, 0, count);
-            if (onLine is null)
+            if (onLine is not null)
             {
-                continue;
-            }
-
-            foreach (var character in buffer.AsSpan(0, count))
-            {
-                if (character is not ('\r' or '\n'))
-                {
-                    line.Append(character);
-                }
-                else if (line.Length > 0)
-                {
-                    onLine(line.ToString());
-                    line.Clear();
-                }
+                SplitLines(buffer.AsSpan(0, count), ErrorLineEnds, line, onLine);
             }
         }
 
-        if (onLine is not null && line.Length > 0)
+        if (onLine is not null)
         {
-            onLine(line.ToString());
+            PassRest(line, onLine);
         }
 
         return all.ToString();
+    }
+
+    // Appends the characters to the line and passes the line to onLine at each line end.
+    // An empty line is not passed.
+    private static void SplitLines(ReadOnlySpan<char> characters, SearchValues<char> lineEnds, StringBuilder line, Action<string> onLine)
+    {
+        foreach (var character in characters)
+        {
+            if (!lineEnds.Contains(character))
+            {
+                line.Append(character);
+            }
+            else if (line.Length > 0)
+            {
+                onLine(line.ToString());
+                line.Clear();
+            }
+        }
+    }
+
+    // The last line of a pipe can end without a line end.
+    private static void PassRest(StringBuilder line, Action<string> onLine)
+    {
+        if (line.Length > 0)
+        {
+            onLine(line.ToString());
+        }
     }
 
     private static void KillIfRunning(Process process)
@@ -304,6 +352,12 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
     /// Branchy sets it on the commands that change a repository for the user.
     /// </summary>
     public bool IsLogged { get; init; }
+
+    /// <summary>
+    /// Gets each line of standard output as soon as git has written it, on a thread of the thread pool.
+    /// A command with this handler keeps no output and ignores <see cref="OutputLimit"/>.
+    /// </summary>
+    public Action<string>? OnOutputLine { get; init; }
 
     /// <summary>
     /// Gets each line of standard error as soon as git has written it.

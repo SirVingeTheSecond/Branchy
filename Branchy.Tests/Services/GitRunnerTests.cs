@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Branchy.Models;
+using Avalonia.Threading;
 using Branchy.Services;
+using Branchy.Tests.Views;
 using FluentAssertions;
 using Xunit;
 
@@ -47,4 +49,36 @@ public sealed class GitRunnerTests : IDisposable
         var shellId = int.Parse(await File.ReadAllTextAsync(shellIdFile, TestContext.Current.CancellationToken));
         Process.GetProcesses().Should().NotContain(process => process.Id == shellId);
     }
+
+    // "rev-parse --sq-quote" prints its argument quoted on one line ending in a line feed.
+    [Fact]
+    public async Task RunAsync_WithOutputLineHandler_EndsLinesAtLineFeedOnly()
+    {
+        var lines = new List<string>();
+        var command = new GitCommand(_repository.Path, ["rev-parse", "--sq-quote", "first\rsecond"]) { OnOutputLine = lines.Add };
+
+        var result = await _runner.RunAsync(command, TestContext.Current.CancellationToken);
+
+        lines.Should().Equal(" 'first\rsecond'");
+        result.Output.Should().BeEmpty();
+    }
+
+    // The headless session runs the call on its UI thread with the dispatcher as the context, as the app does.
+    [Fact]
+    public Task RunAsync_FromTheUIThread_PassesOutputLinesOffIt() =>
+        HeadlessTestApp.Session.Dispatch(
+            async () =>
+            {
+                var linesOnTheUIThread = 0;
+                var command = new GitCommand(_repository.Path, ["rev-parse", "--sq-quote", "first"])
+                {
+                    OnOutputLine = _ => linesOnTheUIThread += Dispatcher.UIThread.CheckAccess() ? 1 : 0
+                };
+
+                await _runner.RunAsync(command, TestContext.Current.CancellationToken);
+
+                linesOnTheUIThread.Should().Be(0);
+                return true;
+            },
+            CancellationToken.None);
 }
