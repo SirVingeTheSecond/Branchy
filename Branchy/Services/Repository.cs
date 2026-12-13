@@ -177,6 +177,9 @@ public class Repository : IDisposable
 
     public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Location);
 
+    public Task ReadLogAsync(string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        _git.ReadLogAsync(Location.WorkingTree, headCommitId, onCommit, cancellationToken);
+
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         try

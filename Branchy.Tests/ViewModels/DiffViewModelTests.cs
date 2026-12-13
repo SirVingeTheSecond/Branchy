@@ -63,6 +63,7 @@ public class DiffViewModelTests : IDisposable
         repository.RunGit(["config", "core.autocrlf", "false"]);
         var (path, isStaged) = ArrangeFile(repository, fileKind);
         using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
+        await workspace.History.LatestLoad;
         IEnumerable<FileChangeViewModel> changes = isStaged
             ? workspace.Changes.StagedChanges
             : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
@@ -156,6 +157,7 @@ public class DiffViewModelTests : IDisposable
         _context.Git.Status = _context.Git.Status with { Changes = [FirstFile] };
         _context.Git.Diff = DiffOf(FirstFile.Path);
         var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
         workspace.Changes.SelectedUnstagedChange = workspace.Changes.UnstagedChanges[0];
         return workspace;
     }

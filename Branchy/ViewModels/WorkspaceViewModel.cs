@@ -25,6 +25,7 @@ public class WorkspaceViewModel : ViewModelBase
         _localRunningText = new DelayedRunningText(time);
         Changes = new ChangesViewModel(repository, dialogs.Confirm, dialogs.OpenFile, errorBanner);
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
+        History = new HistoryViewModel(repository, time, errorBanner);
         Stashes = new StashesViewModel(repository, dialogs.Confirm, dialogs.AskStash, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
@@ -70,6 +71,8 @@ public class WorkspaceViewModel : ViewModelBase
     public BranchesViewModel Branches { get; }
 
     public StashesViewModel Stashes { get; }
+
+    public HistoryViewModel History { get; }
 
     public DiffViewModel Diff { get; }
 
@@ -131,6 +134,7 @@ public class WorkspaceViewModel : ViewModelBase
         Changes.Dispose();
         Branches.Dispose();
         Stashes.Dispose();
+        History.Dispose();
         Diff.Dispose();
         CommitMessage.Dispose();
         OperationBanner.Dispose();

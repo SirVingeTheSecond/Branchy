@@ -12,7 +12,7 @@ public class FakeGitService : IGitService
 {
     private static readonly string HeadCommitId = new('a', 40);
     private static readonly Version GitVersion = new(2, 56, 1);
-    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, "refs/heads/main", RemoteName: null);
+    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, "refs/heads/main", RemoteName: null, HeadCommitId);
 
     public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 

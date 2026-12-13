@@ -12,10 +12,10 @@ public static class BranchParser
     public const string RemoteHeadSuffix = "/HEAD";
 
     public static readonly string[] Arguments =
-        ["--format=%(refname:short)%00%(HEAD)%00%(refname)%00%(refname:lstrip=3)", "refs/heads", "refs/remotes"];
+        ["--format=%(refname:short)%00%(HEAD)%00%(refname)%00%(refname:lstrip=3)%00%(objectname)", "refs/heads", "refs/remotes"];
 
     private const char FieldSeparator = '\0';
-    private const int FieldCount = 4;
+    private const int FieldCount = 5;
     private const string CurrentMarker = "*";
 
     public static IReadOnlyList<Branch> Parse(string branchOutput)
@@ -38,6 +38,7 @@ public static class BranchParser
         var name = fields[0];
         var isCurrent = fields[1] == CurrentMarker;
         var fullName = fields[2];
+        var commitId = fields[4];
         var isRemote = fullName.StartsWith(RemoteRefPrefix, StringComparison.Ordinal);
 
         if (isRemote && fullName.EndsWith(RemoteHeadSuffix, StringComparison.Ordinal))
@@ -48,7 +49,7 @@ public static class BranchParser
         // The short name of a local branch is "heads/main" when a tag or a remote branch is also called "main".
         if (!isRemote)
         {
-            return new Branch(name, fullName[LocalRefPrefix.Length..], isCurrent, fullName, RemoteName: null);
+            return new Branch(name, fullName[LocalRefPrefix.Length..], isCurrent, fullName, RemoteName: null, commitId);
         }
 
         // "lstrip=3" removes "refs/remotes/origin" and assumes a remote name without a slash.
@@ -60,6 +61,6 @@ public static class BranchParser
         }
 
         var remoteName = fullName[RemoteRefPrefix.Length..^(localName.Length + 1)];
-        return new Branch(name, localName, isCurrent, fullName, remoteName);
+        return new Branch(name, localName, isCurrent, fullName, remoteName, commitId);
     }
 }

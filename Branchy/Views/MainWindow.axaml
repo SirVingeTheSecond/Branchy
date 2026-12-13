@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Branchy.ViewModels"
         xmlns:views="clr-namespace:Branchy.Views"
+        xmlns:models="clr-namespace:Branchy.Models"
         x:Class="Branchy.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Branchy"
@@ -196,9 +197,7 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="220" MinWidth="120" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="320" MinWidth="160" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" MinWidth="200" />
+          <ColumnDefinition Width="*" MinWidth="400" />
         </Grid.ColumnDefinitions>
 
         <Border Classes="pane">
@@ -213,43 +212,70 @@
 
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
-        <Border Grid.Column="2" Classes="pane">
-          <DockPanel>
-            <Border DockPanel.Dock="Top" Classes="paneHeader">
-              <TextBlock Text="Changes" />
-            </Border>
-            <views:ChangesView DataContext="{Binding Changes}" />
-          </DockPanel>
-        </Border>
-
-        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
-
-        <Grid Grid.Column="4">
+        <Grid Grid.Column="2">
           <Grid.RowDefinitions>
-            <RowDefinition Height="*" MinHeight="100" />
+            <RowDefinition Height="2*" MinHeight="100" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="120" MinHeight="80" />
+            <RowDefinition Height="3*" MinHeight="200" />
           </Grid.RowDefinitions>
 
           <Border Classes="pane">
             <DockPanel>
               <Border DockPanel.Dock="Top" Classes="paneHeader">
-                <TextBlock Text="Diff" />
+                <TextBlock Text="History" />
               </Border>
-              <views:DiffView DataContext="{Binding Diff}" />
+              <views:HistoryView DataContext="{Binding History}" />
             </DockPanel>
           </Border>
 
           <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
 
-          <Border Grid.Row="2" Classes="pane">
-            <DockPanel>
-              <Border DockPanel.Dock="Top" Classes="paneHeader">
-                <TextBlock Text="Commit message" />
+          <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="320" MinWidth="160" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MinWidth="200" />
+            </Grid.ColumnDefinitions>
+
+            <Border Classes="pane">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="paneHeader">
+                  <TextBlock Text="Changes" />
+                </Border>
+                <views:ChangesView DataContext="{Binding Changes}" />
+              </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+            <Grid Grid.Column="2">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="100" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="120" MinHeight="80" />
+              </Grid.RowDefinitions>
+
+              <Border Classes="pane">
+                <DockPanel>
+                  <Border DockPanel.Dock="Top" Classes="paneHeader">
+                    <TextBlock Text="Diff" />
+                  </Border>
+                  <views:DiffView DataContext="{Binding Diff}" />
+                </DockPanel>
               </Border>
-              <views:CommitMessageView DataContext="{Binding CommitMessage}" />
-            </DockPanel>
-          </Border>
+
+              <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+
+              <Border Grid.Row="2" Classes="pane">
+                <DockPanel>
+                  <Border DockPanel.Dock="Top" Classes="paneHeader">
+                    <TextBlock Text="Commit message" />
+                  </Border>
+                  <views:CommitMessageView DataContext="{Binding CommitMessage}" />
+                </DockPanel>
+              </Border>
+            </Grid>
+          </Grid>
         </Grid>
       </Grid>
     </Panel>
