@@ -39,6 +39,22 @@ public sealed class ChangesViewModelTests
         changes.SelectedStagedChange!.Path.Should().Be("unstaged.txt");
     }
 
+    [Theory]
+    [InlineData(true, new[] { "restore unstaged.txt" })]
+    [InlineData(false, new string[0])]
+    public async Task DiscardCommand_WithTheAnswerToTheQuestion_DiscardsOnlyWhenConfirmed(bool confirmed, string[] expectedCommands)
+    {
+        SetChanges(UnstagedFile);
+        using var workspace = await _context.OpenWorkspaceAsync();
+        var changes = workspace.Changes;
+        changes.SelectedUnstagedChange = changes.UnstagedChanges[0];
+        _context.ConfirmsDiscard = confirmed;
+
+        await changes.DiscardCommand.ExecuteAsync(null);
+
+        _context.Git.Commands.Should().Equal(expectedCommands);
+    }
+
     private void SetChanges(params FileChange[] changes) =>
         _context.Git.Status = _context.Git.Status with { Changes = changes };
 }

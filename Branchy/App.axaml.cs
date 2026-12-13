@@ -41,6 +41,7 @@ public sealed class App : Application
             fileWatcher,
             new ThemeService(settings),
             settings,
+            question => ConfirmDiscardWindow.AskAsync(window, question),
             errorBanner);
 
         window.DataContext = viewModel;

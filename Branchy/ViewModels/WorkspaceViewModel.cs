@@ -14,13 +14,17 @@ public sealed class WorkspaceViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
 
-    public WorkspaceViewModel(Repository repository, IFileWatcherService fileWatcher, ErrorBannerViewModel errorBanner)
+    public WorkspaceViewModel(
+        Repository repository,
+        IFileWatcherService fileWatcher,
+        Func<string, Task<bool>> confirmDiscard,
+        ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         Repository = repository;
         _fileWatcher = fileWatcher;
         _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), TimeProvider.System);
-        Changes = new ChangesViewModel(repository, errorBanner);
+        Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
