@@ -21,7 +21,8 @@ public static partial class DiffParser
     private const string SubmoduleMode = " 160000";
     private const string IndexPrefix = "index ";
     private const string ModeWord = "mode ";
-    private static readonly string[] CombinedStarts = ["diff --cc ", "diff --combined "];
+    // Git prints only "* Unmerged path <path>" for an unmerged path that one side has no version of.
+    private static readonly string[] CombinedStarts = ["diff --cc ", "diff --combined ", "* Unmerged path "];
 
     // Every path in a header starts with "a/" or "b/".
     private const int PathPrefixLength = 2;

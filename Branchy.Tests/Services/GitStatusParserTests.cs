@@ -23,14 +23,37 @@ public sealed class GitStatusParserTests
         parse.Should().Throw<FormatException>();
     }
 
-    [Theory]
-    [InlineData("1 .M N... 100644 100644 100644 aaaaaaa bbbbbbb src/File.cs", FileChangeKind.Modified, false)]
-    [InlineData("u UU N... 100644 100644 100644 100644 aaaaaaa bbbbbbb ccccccc src/File.cs", FileChangeKind.Conflicted, false)]
-    public void Parse_WithOneChangedFile_ReturnsItsKindAndSide(string entry, FileChangeKind kind, bool isStaged)
+    [Fact]
+    public void Parse_WithOneChangedFile_ReturnsItsKindAndSide()
     {
-        var status = GitStatusParser.Parse(Entries(entry));
+        var status = GitStatusParser.Parse(Entries("1 .M N... 100644 100644 100644 aaaaaaa bbbbbbb src/File.cs"));
 
-        status.Changes.Should().Equal(new FileChange("src/File.cs", kind, isStaged));
+        status.Changes.Should().Equal(new FileChange("src/File.cs", FileChangeKind.Modified, IsStaged: false));
+    }
+
+    // The first seven entries are ones that git 2.56.1 printed for a real conflict of each kind, with the object ids shortened.
+    // The last one is made up with a code git never prints.
+    [Theory]
+    [InlineData("u UU N... 100644 100644 100644 100644 df967b9 ba2906d c774709 a.txt", ConflictKind.BothModified)]
+    [InlineData("u AA N... 000000 100644 100644 100644 0000000 ba2906d c774709 a.txt", ConflictKind.BothAdded)]
+    [InlineData("u DD N... 100644 000000 000000 000000 df967b9 0000000 0000000 a.txt", ConflictKind.BothDeleted)]
+    [InlineData("u AU N... 000000 100644 000000 100644 0000000 df967b9 0000000 a.txt", ConflictKind.AddedByUs)]
+    [InlineData("u UA N... 000000 000000 100644 100644 0000000 0000000 df967b9 a.txt", ConflictKind.AddedByThem)]
+    [InlineData("u DU N... 100644 000000 100644 100644 df967b9 0000000 c774709 a.txt", ConflictKind.DeletedByUs)]
+    [InlineData("u UD N... 100644 100644 000000 100644 df967b9 ba2906d 0000000 a.txt", ConflictKind.DeletedByThem)]
+    [InlineData("u MM N... 100644 100644 100644 100644 df967b9 ba2906d c774709 a.txt", null)]
+    public void Parse_WithUnmergedEntry_ReadsItsConflictKind(string entry, ConflictKind? expected)
+    {
+        var parse = () => GitStatusParser.Parse(Entries(entry)).Changes.Single();
+
+        if (expected is { } conflict)
+        {
+            parse().Should().Be(new FileChange("a.txt", FileChangeKind.Conflicted, IsStaged: false, Conflict: conflict));
+        }
+        else
+        {
+            parse.Should().Throw<FormatException>().WithMessage("*u MM N...*");
+        }
     }
 
     [Fact]

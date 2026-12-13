@@ -127,7 +127,9 @@ public sealed class DiffViewModelTests : IDisposable
             (_, _) => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
-        var changes = isStaged ? workspace.Changes.StagedChanges : workspace.Changes.UnstagedChanges;
+        IEnumerable<FileChangeViewModel> changes = isStaged
+            ? workspace.Changes.StagedChanges
+            : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
 
         await workspace.Diff.ShowAsync(changes.Single(change => change.Path == path));
         if (fileKind == "large diff after Show diff")

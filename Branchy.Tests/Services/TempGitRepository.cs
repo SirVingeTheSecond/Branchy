@@ -19,6 +19,9 @@ public sealed class TempGitRepository : IDisposable
         RunGit(["config", "user.name", "Branchy Test"]);
     }
 
+    private const int DeleteAttempts = 20;
+    private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(100);
+
     private readonly List<string> _linkedWorktrees = [];
 
     public string Path { get; }
@@ -109,6 +112,8 @@ public sealed class TempGitRepository : IDisposable
         }
     }
 
+    // Branchy reads in the background and a git it started can still run in the folder for a moment after the test ends.
+    // Windows refuses to delete a folder that a running process works in.
     private static void DeleteFolder(string folder)
     {
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
@@ -116,6 +121,17 @@ public sealed class TempGitRepository : IDisposable
             file.Attributes = FileAttributes.Normal;
         }
 
-        Directory.Delete(folder, recursive: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < DeleteAttempts)
+            {
+                Thread.Sleep(DeleteRetryDelay);
+            }
+        }
     }
 }

@@ -75,6 +75,7 @@ public enum FileDiffKind
     /// <summary>
     /// The diff git prints for an unmerged path.
     /// It starts with "diff --cc".
+    /// It is the one line "* Unmerged path" when a side has no version of the path.
     /// Its lines are kept as header lines.
     /// </summary>
     Combined,

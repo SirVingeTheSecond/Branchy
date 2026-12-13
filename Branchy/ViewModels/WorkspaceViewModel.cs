@@ -66,6 +66,9 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _localStatus.TextChanged += OnStatusChanged;
         fileWatcher.Changed += OnFolderChanged;
         fileWatcher.Watch(repository.Folders);
+
+        // The changes select the first conflicted file before the workspace listens to the selection.
+        _ = Diff.ShowAsync(Changes.SelectedChange);
     }
 
     public Repository Repository { get; }

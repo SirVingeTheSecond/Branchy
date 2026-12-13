@@ -226,6 +226,17 @@
                 <Button Content="Discard..." Command="{Binding DiscardCommand}" ToolTip.Tip="Throw away the unstaged changes to this file" />
               </StackPanel>
             </Border>
+            <!-- The conflicts have a list of their own because Stage and Discard of the unstaged list mean something else for them. -->
+            <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
+              <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedCount, StringFormat='Conflicts ({0})'}" />
+              <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
+                <TableView.Columns>
+                  <TableViewColumn Header="Conflict" Width="110" Binding="{Binding ConflictText}" />
+                  <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                  <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                </TableView.Columns>
+              </TableView>
+            </DockPanel>
             <!-- Each list has its own columns because a TableViewColumn belongs to one TableView only. -->
             <Grid RowDefinitions="Auto,*,Auto,Auto,*">
               <DockPanel Margin="8,2,4,2">

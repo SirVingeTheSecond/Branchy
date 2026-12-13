@@ -1,4 +1,6 @@
 using Branchy.Models;
+using Branchy.Services;
+using Branchy.Tests.Services;
 using Branchy.ViewModels;
 using CommunityToolkit.Mvvm.Input;
 using FluentAssertions;
@@ -93,6 +95,24 @@ public sealed class ChangesViewModelTests
         await changes.DiscardCommand.ExecuteAsync(null);
 
         changes.SelectedUnstagedChange!.Path.Should().Be("a.txt");
+    }
+
+    // The merge stops on file.txt and leaves the change to other.txt unstaged.
+    [Fact]
+    public async Task Changes_WithConflicts_ListsThemInTheirOwnSection()
+    {
+        using var temp = new TempGitRepository();
+        temp.CommitConflictingBranches();
+        temp.CommitFile("other.txt", "committed");
+        temp.StopOnConflict(temp.Path, "merge", "other");
+        temp.WriteFile("other.txt", "changed");
+        using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
+
+        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _context.ErrorBanner);
+
+        changes.ConflictedChanges.Select(change => change.Path).Should().Equal("file.txt");
+        changes.UnstagedChanges.Select(change => change.Path).Should().Equal("other.txt");
+        changes.SelectedConflictedChange.Should().BeSameAs(changes.ConflictedChanges[0]);
     }
 
     private void SetChanges(params FileChange[] changes) =>
