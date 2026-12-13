@@ -18,6 +18,15 @@
         <TextBlock Classes="section" Text="{Binding StagedChanges.Count, StringFormat='Staged ({0})'}" />
       </DockPanel>
       <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}">
+        <TableView.KeyBindings>
+          <KeyBinding Gesture="Space" Command="{Binding UnstageCommand}" />
+          <KeyBinding Gesture="Enter" Command="{Binding UnstageCommand}" />
+        </TableView.KeyBindings>
+        <TableView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="_Unstage" Classes="default" Command="{Binding UnstageCommand}" />
+          </ContextMenu>
+        </TableView.ContextMenu>
         <TableView.Columns>
           <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
           <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
@@ -31,6 +40,17 @@
       </DockPanel>
       <Panel Grid.Row="4">
         <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}">
+          <TableView.KeyBindings>
+            <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
+            <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
+            <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardCommand}" />
+          </TableView.KeyBindings>
+          <TableView.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="_Stage" Classes="default" Command="{Binding StageCommand}" />
+              <MenuItem Header="_Discard..." Command="{Binding DiscardCommand}" />
+            </ContextMenu>
+          </TableView.ContextMenu>
           <TableView.Columns>
             <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
             <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />

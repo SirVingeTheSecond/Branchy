@@ -1,6 +1,9 @@
+using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -16,6 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(SelectingItemsControl.SelectionChangedEvent, OnListSelectionChanged);
 
         Opened += (_, _) => RestoreWindowState();
         PositionChanged += (_, _) => RememberNormalBounds();
@@ -79,4 +83,19 @@ public partial class MainWindow : Window
     private void SetWindowActive(bool isActive) => (DataContext as MainWindowViewModel)?.SetWindowActive(isActive);
 
     private void OnExitClick(object? sender, RoutedEventArgs args) => Close();
+
+    // A refresh replaces the items of a list and removes the focused row with them.
+    // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
+    private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
+    {
+        if (args.Source is not ListBox list)
+        {
+            return;
+        }
+
+        if (list.SelectedItem is { } item && FocusManager?.GetFocusedElement() is null)
+        {
+            Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
+        }
+    }
 }
