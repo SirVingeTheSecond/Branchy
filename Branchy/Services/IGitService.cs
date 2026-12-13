@@ -89,6 +89,12 @@ public interface IGitService
     Task SwitchToNewBranchAsync(string repositoryPath, string localBranchName, string startPoint);
 
     /// <summary>
+    /// Renames the local branch and keeps its upstream.
+    /// Git refuses a new name that another branch has.
+    /// </summary>
+    Task RenameBranchAsync(string repositoryPath, string localBranchName, string newLocalBranchName);
+
+    /// <summary>
     /// Returns the branch name that git makes of the typed name, or null when git refuses it as a branch name.
     /// Git expands a name such as "@{-1}" to the branch it stands for.
     /// </summary>

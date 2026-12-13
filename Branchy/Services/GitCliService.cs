@@ -201,6 +201,10 @@ public sealed partial class GitCliService : IGitService
     public Task SwitchToNewBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
         WriteAsync(repositoryPath, ["switch", "--no-track", "-c", localBranchName, startPoint]);
 
+    // "-m" refuses to overwrite another branch where "-M" would replace it.
+    public Task RenameBranchAsync(string repositoryPath, string localBranchName, string newLocalBranchName) =>
+        WriteAsync(repositoryPath, ["branch", "-m", localBranchName, newLocalBranchName]);
+
     // "--branch" refuses a leading dash that "refs/heads/<name>" would allow.
     // It runs in the repository because it expands "@{-1}" to the branch checked out before the current one.
     public async Task<string?> FormatBranchNameAsync(string repositoryPath, string typedName)

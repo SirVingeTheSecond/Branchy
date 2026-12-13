@@ -36,6 +36,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
         NewBranchFromSelectedCommand = CreateCommand(
             () => CreateBranchAsync(SelectedBranch!.FullName, SelectedBranch.Name),
             () => SelectedBranch is not null);
+        RenameCommand = CreateCommand(RenameAsync, () => SelectedBranch is { IsRemote: false });
 
         Update();
         repository.SnapshotChanged += Update;
@@ -44,7 +45,7 @@ public sealed partial class BranchesViewModel : ViewModelBase
     public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
@@ -58,6 +59,11 @@ public sealed partial class BranchesViewModel : ViewModelBase
     /// Creates a branch at the selected branch.
     /// </summary>
     public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
+
+    /// <summary>
+    /// Renames the selected local branch.
+    /// </summary>
+    public IAsyncRelayCommand RenameCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;
 
@@ -80,6 +86,19 @@ public sealed partial class BranchesViewModel : ViewModelBase
                     ? GitOperation.SwitchToNewBranch(answer.Name, startPoint)
                     : GitOperation.CreateBranch(answer.Name, startPoint));
             });
+
+    // The branch is read before the window opens because a refresh can change the selection while the user types.
+    private Task RenameAsync()
+    {
+        var localName = SelectedBranch!.LocalName;
+        return _askBranchName(
+            new BranchNameRequest("Rename branch", "Rename", localName, StartPoint: null, OffersSwitch: false),
+            async answer =>
+            {
+                var refusal = await _repository.ValidateBranchNameAsync(answer.Name, renamedLocalName: localName);
+                return refusal ?? await RunOrRefuseAsync(GitOperation.RenameBranch(localName, answer.Name));
+            });
+    }
 
     // Git's refusal goes to the name window so that the user can correct the typed name.
     private async Task<string?> RunOrRefuseAsync(GitOperation operation)

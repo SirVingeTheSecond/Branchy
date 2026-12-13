@@ -75,6 +75,17 @@ public sealed class BranchesViewModelTests
         workspace.Branches.NewBranchCommand.CanExecute(null).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task RenameCommand_OnARemoteBranch_IsDisabled()
+    {
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Remote("origin", "main")];
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches[1];
+
+        workspace.Branches.RenameCommand.CanExecute(null).Should().BeFalse();
+    }
+
     // The branch that blocks the name is made after the repository was read, as in a terminal beside Branchy.
     [Theory]
     [InlineData("topic", "topic", "already exists")]

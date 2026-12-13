@@ -181,11 +181,13 @@
                        DoubleTapped="OnBranchListDoubleTapped">
               <TableView.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
+                <KeyBinding Gesture="F2" Command="{Binding RenameCommand}" />
               </TableView.KeyBindings>
               <TableView.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
                   <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
+                  <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="F2" />
                 </ContextMenu>
               </TableView.ContextMenu>
               <TableView.Columns>

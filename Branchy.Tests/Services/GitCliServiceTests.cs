@@ -263,6 +263,20 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameBranchAsync_OfTheCurrentBranch_KeepsHeadAndUpstream()
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["push", "--set-upstream", "origin", "main"]);
+
+        await _git.RenameBranchAsync(_repository.Path, "main", "trunk");
+
+        _repository.RunGit(["symbolic-ref", "HEAD"]).Trim().Should().Be("refs/heads/trunk");
+        _repository.RunGit(["rev-parse", "--abbrev-ref", "trunk@{upstream}"]).Trim().Should().Be("origin/main");
+    }
+
+    [Fact]
     public async Task PullAsync_WithADivergedBranch_MergesWithoutAskingForAMessage()
     {
         using var remote = new TempGitRepository(isBare: true);
