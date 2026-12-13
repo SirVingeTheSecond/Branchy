@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
              x:Class="Branchy.Views.BranchesView"
              x:DataType="vm:BranchesViewModel">
   <TableView Name="BranchList"
@@ -9,11 +10,13 @@
              DoubleTapped="OnBranchListDoubleTapped">
     <TableView.KeyBindings>
       <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
+      <KeyBinding Gesture="{x:Static views:Shortcuts.Rename}" Command="{Binding RenameCommand}" />
     </TableView.KeyBindings>
     <TableView.ContextMenu>
       <ContextMenu>
         <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
         <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
+        <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="{x:Static views:Shortcuts.Rename}" />
       </ContextMenu>
     </TableView.ContextMenu>
     <TableView.Columns>

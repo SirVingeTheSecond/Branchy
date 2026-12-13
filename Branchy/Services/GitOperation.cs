@@ -75,6 +75,13 @@ public class GitOperation
     public static GitOperation SwitchToNewBranch(string localBranchName, string startPoint) =>
         IndexWrite("Creating branch", RepositoryAreas.All, (git, location) => git.SwitchToNewBranchAsync(location.WorkingTree, localBranchName, startPoint));
 
+    // A rename of the current branch changes the branch name HEAD shows.
+    public static GitOperation RenameBranch(string localBranchName, string newLocalBranchName) =>
+        IndexWrite(
+            "Renaming branch",
+            RepositoryAreas.Branches | RepositoryAreas.Head,
+            (git, location) => git.RenameBranchAsync(location.WorkingTree, localBranchName, newLocalBranchName));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =
