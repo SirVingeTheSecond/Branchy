@@ -81,8 +81,6 @@
                       DataContext="{Binding Workspace}"
                       x:DataType="vm:WorkspaceViewModel"
                       IsEnabled="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" />
-            <Separator Classes="toolbar" />
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
           </StackPanel>
