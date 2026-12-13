@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Branchy.Services;
 using Branchy.ViewModels;
 using Branchy.Views;
@@ -29,20 +30,26 @@ public sealed class App : Application
         var settings = new JsonSettingsService(AppPaths.SettingsFile, log);
         var fileWatcher = new FileWatcherService();
         var errorBanner = new ErrorBannerViewModel(log);
+        var window = new MainWindow { Settings = settings };
+        var askpass = new AskpassServer(
+            Environment.ProcessPath ?? throw new InvalidOperationException("Branchy cannot find its own executable."),
+            prompt => Dispatcher.UIThread.InvokeAsync(() => AskpassWindow.AskAsync(window, prompt)),
+            log);
         var viewModel = new MainWindowViewModel(
-            new GitCliService(),
+            new GitCliService(askpass.Variables),
             new FileDialogService(),
             fileWatcher,
             new ThemeService(settings),
             settings,
             errorBanner);
 
-        var window = new MainWindow { Settings = settings, DataContext = viewModel };
+        window.DataContext = viewModel;
         window.Opened += (_, _) => viewModel.OpenLastRepositoryCommand.Execute(null);
         desktop.MainWindow = window;
         desktop.Exit += (_, _) =>
         {
             viewModel.Dispose();
+            askpass.Dispose();
             fileWatcher.Dispose();
             log.Dispose();
         };

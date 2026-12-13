@@ -8,7 +8,8 @@ namespace Branchy.Services;
 /// Starts every git process Branchy runs.
 /// The environment of each process keeps git from waiting for input nobody can give.
 /// </summary>
-internal sealed class GitRunner
+/// <param name="askpassVariables">The variables that make git ask for credentials through Branchy, or none.</param>
+internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {
     public const int SuccessExitCode = 0;
 
@@ -25,7 +26,7 @@ internal sealed class GitRunner
 
     private static readonly IReadOnlyDictionary<string, string> GitVariables = new Dictionary<string, string>
     {
-        // Git fails instead of asking for a user name or password in a terminal Branchy does not show.
+        // Without an askpass program git fails instead of asking in a terminal Branchy does not show.
         // A credential manager with its own window still works.
         ["GIT_TERMINAL_PROMPT"] = "0",
 
@@ -92,7 +93,7 @@ internal sealed class GitRunner
         return arguments[0];
     }
 
-    private static async Task<GitResult> StartAsync(GitCommand command, CancellationToken cancellationToken)
+    private async Task<GitResult> StartAsync(GitCommand command, CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo("git")
         {
@@ -116,7 +117,7 @@ internal sealed class GitRunner
             startInfo.Environment.Remove(name);
         }
 
-        foreach (var (name, value) in GitVariables)
+        foreach (var (name, value) in GitVariables.Concat(askpassVariables))
         {
             startInfo.Environment[name] = value;
         }

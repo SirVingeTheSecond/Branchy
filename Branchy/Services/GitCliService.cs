@@ -22,8 +22,23 @@ public sealed partial class GitCliService : IGitService
     private static readonly TimeSpan[] LockRetryDelays =
         [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
 
-    private readonly GitRunner _runner = new();
+    private readonly GitRunner _runner;
     private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
+
+    /// <summary>
+    /// Runs git without an askpass program.
+    /// Git then asks only through a credential manager with its own window.
+    /// </summary>
+    public GitCliService()
+        : this(new Dictionary<string, string>())
+    {
+    }
+
+    /// <param name="askpassVariables">The variables of <see cref="AskpassServer.Variables"/>.</param>
+    public GitCliService(IReadOnlyDictionary<string, string> askpassVariables)
+    {
+        _runner = new GitRunner(askpassVariables);
+    }
 
     // The version does not depend on a repository.
     // Git therefore runs in the temporary folder.
