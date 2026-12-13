@@ -14,12 +14,9 @@ public partial class MainWindowViewModel : ViewModelBase
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private readonly IGitService _git;
-    private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
-    private readonly Func<Confirmation, Task<bool>> _confirm;
-    private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
-    private readonly Func<string, Task> _openFile;
+    private readonly Dialogs _dialogs;
     private readonly TimeProvider _time;
     private readonly DelayedRunningText _openingRunningText;
     private int _openRequestCount;
@@ -27,23 +24,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel(
         IGitService git,
-        IFileDialogService fileDialog,
         IFileWatcherService fileWatcher,
         ISettingsService settings,
-        Func<Confirmation, Task<bool>> confirm,
-        Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
-        Func<string, Task> openFile,
+        Dialogs dialogs,
         TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _git = git;
-        _fileDialog = fileDialog;
         _fileWatcher = fileWatcher;
         _settings = settings;
-        _confirm = confirm;
-        _askBranchName = askBranchName;
-        _openFile = openFile;
+        _dialogs = dialogs;
         _time = time;
         _openingRunningText = new DelayedRunningText(time);
         RecentRepositories = settings.GetRecentRepositories();
@@ -130,7 +121,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task OpenFromFolderPickerAsync()
     {
-        var path = await _fileDialog.ShowFolderPickerAsync();
+        var path = await _dialogs.PickFolder();
         if (path is not null)
         {
             await OpenAsync(path);
@@ -184,7 +175,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
-        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirm, _askBranchName, _openFile, _time, ErrorBanner);
+        Workspace = new WorkspaceViewModel(repository, _fileWatcher, _dialogs, _time, ErrorBanner);
         RememberRecentRepository(repository.Location.WorkingTree);
     }
 

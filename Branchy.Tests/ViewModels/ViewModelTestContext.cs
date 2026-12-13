@@ -21,16 +21,22 @@ public class ViewModelTestContext
 
     public List<Confirmation> Confirmations { get; } = [];
 
+    private Dialogs Dialogs => new(
+        ConfirmAsync,
+        (_, _) => Task.CompletedTask,
+        _ => Task.CompletedTask,
+        () => Task.FromResult<string?>(null));
+
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
         var repository = await Repository.OpenAsync(git, folder);
-        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmAsync, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _time, ErrorBanner);
+        return new WorkspaceViewModel(repository, _fileWatcher, Dialogs, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _time, ErrorBanner);
+        new(Git, _fileWatcher, Settings, Dialogs, _time, ErrorBanner);
 
     // The message box reads MERGE_MSG after the head read that found the merge.
     // The diff of the first conflict is read after the workspace opens.

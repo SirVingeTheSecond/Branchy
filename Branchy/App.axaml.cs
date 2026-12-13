@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -32,12 +33,13 @@ public class App : Application
             prompt => Dispatcher.UIThread.InvokeAsync(() => AskpassWindow.AskAsync(window, prompt)));
         var viewModel = new MainWindowViewModel(
             new GitCliService(askpass.Variables),
-            new FileDialogService(),
             fileWatcher,
             settings,
-            confirmation => ConfirmWindow.AskAsync(window, confirmation),
-            (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
-            window.OpenFileAsync,
+            new Dialogs(
+                confirmation => ConfirmWindow.AskAsync(window, confirmation),
+                (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
+                window.OpenFileAsync,
+                async () => (await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions())).FirstOrDefault()?.TryGetLocalPath()),
             TimeProvider.System,
             errorBanner);
 
