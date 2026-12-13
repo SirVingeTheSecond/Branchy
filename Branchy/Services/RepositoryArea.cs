@@ -8,6 +8,6 @@ public enum RepositoryArea
 {
     Status = 1,
     Branches = 2,
-    All = Status | Branches
+    Head = 4,
+    All = Status | Branches | Head
 }
-

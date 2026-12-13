@@ -21,17 +21,20 @@ public sealed class RepositoryTests
     private readonly FakeGitService _git = new();
 
     [Fact]
-    public async Task RunAsync_WithAFailingCommand_RethrowsAndStillPublishesTheStatus()
+    public async Task RunAsync_WithAFailingPull_RethrowsAndStillPublishesTheStatusAndTheMerge()
     {
         var repository = await OpenAsync();
         var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Conflicted, IsStaged: false)] };
+        var mergingHead = _git.Head with { OperationInProgress = OperationInProgress.Merge };
         _git.Status = conflictedStatus;
+        _git.Head = mergingHead;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
         var pull = () => repository.RunAsync(GitOperation.Pull, TestContext.Current.CancellationToken);
 
         await pull.Should().ThrowAsync<GitException>();
         repository.Snapshot.Status.Should().Be(conflictedStatus);
+        repository.Snapshot.Head.Should().Be(mergingHead);
     }
 
     // A push leaves the index alone and therefore lets a stage run beside it.

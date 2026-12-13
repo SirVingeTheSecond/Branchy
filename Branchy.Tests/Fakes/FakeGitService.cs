@@ -10,9 +10,11 @@ namespace Branchy.Tests.Fakes;
 /// </summary>
 public sealed class FakeGitService : IGitService
 {
-    public RepositoryStatus Status { get; set; } = new(new BranchStatus("main", 0, 0), []);
+    public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 
     public IReadOnlyList<Branch> Branches { get; set; } = [new Branch("main", "main", IsCurrent: true, IsRemote: false)];
+
+    public RepositoryHead Head { get; set; } = new("main", CommitId: null, OperationInProgress.None);
 
     public string Diff { get; set; } = string.Empty;
 
@@ -66,6 +68,8 @@ public sealed class FakeGitService : IGitService
     {
         return Task.FromResult(Branches);
     }
+
+    public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         HeldOrCurrentDiff(cancellationToken);

@@ -52,8 +52,9 @@ public sealed class GitOperation
     public static GitOperation StageAll { get; } =
         IndexWrite("Staging all", RepositoryArea.Status, (git, path) => git.StageAllAsync(path));
 
+    // "git reset" without paths also ends a merge, cherry-pick or revert that stopped on a conflict.
     public static GitOperation UnstageAll { get; } =
-        IndexWrite("Unstaging all", RepositoryArea.Status, (git, path) => git.UnstageAllAsync(path));
+        IndexWrite("Unstaging all", RepositoryArea.Status | RepositoryArea.Head, (git, path) => git.UnstageAllAsync(path));
 
     public static GitOperation Discard(FileChange change) =>
         IndexWrite("Discarding", RepositoryArea.Status, (git, path) => change.Kind == FileChangeKind.Untracked
@@ -76,12 +77,12 @@ public sealed class GitOperation
             RepositoryLocks.Remote | RepositoryLocks.Index,
             (git, path, onProgress, cancellationToken) => git.PullAsync(path, onProgress, cancellationToken));
 
-    // A push leaves the index alone.
+    // A push leaves the index and HEAD alone.
     // Staging and committing therefore go ahead while it waits for the network.
     public static GitOperation Push { get; } =
         new(
             "Pushing",
-            RepositoryArea.All,
+            RepositoryArea.Status | RepositoryArea.Branches,
             RepositoryLocks.Remote,
             (git, path, onProgress, cancellationToken) => git.PushAsync(path, onProgress, cancellationToken));
 

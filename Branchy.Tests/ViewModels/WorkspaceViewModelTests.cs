@@ -1,4 +1,6 @@
 using Branchy.Models;
+using Branchy.Services;
+using Branchy.Tests.Services;
 using Branchy.ViewModels;
 using FluentAssertions;
 using Xunit;
@@ -99,5 +101,34 @@ public sealed class WorkspaceViewModelTests
         _context.FileWatcher.RaiseChanged();
 
         workspace.Changes.UnstagedChanges.Select(change => change.Path).Should().Equal("file.txt");
+    }
+
+    // The real git and the real watcher stand for a user who merges in a terminal while Branchy shows the repository.
+    [Fact]
+    public async Task OperationInProgressText_AfterAMergeInATerminalStopsOnAConflict_ShowsMergingBesideTheBranch()
+    {
+        using var repository = new TempGitRepository();
+        repository.CommitConflictingBranches();
+        using var watcher = new FileWatcherService();
+        using var workspace = new WorkspaceViewModel(
+            await Repository.OpenAsync(new GitCliService(), repository.Path),
+            watcher,
+            _ => Task.FromResult(false),
+            TimeProvider.System,
+            _context.ErrorBanner);
+        var shown = new TaskCompletionSource();
+        workspace.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(WorkspaceViewModel.OperationInProgressText) && workspace.OperationInProgressText.Length > 0)
+            {
+                shown.TrySetResult();
+            }
+        };
+
+        repository.StopOnConflict(repository.Path, "merge", "other");
+
+        await shown.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        workspace.OperationInProgressText.Should().Be("Merging");
+        workspace.BranchText.Should().StartWith("main ");
     }
 }

@@ -18,7 +18,10 @@ public enum FileChangeKind
 /// It is null for any other change.</param>
 public sealed record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null);
 
-/// <param name="Name">The current branch, or "(detached)" when HEAD points at a commit.</param>
-public sealed record BranchStatus(string Name, int AheadBy, int BehindBy);
+/// <summary>
+/// How many commits the current branch is ahead of and behind its upstream.
+/// Both are 0 for a branch without an upstream and for a detached HEAD.
+/// </summary>
+public sealed record UpstreamCounts(int AheadBy, int BehindBy);
 
-public sealed record RepositoryStatus(BranchStatus Branch, IReadOnlyList<FileChange> Changes);
+public sealed record RepositoryStatus(UpstreamCounts Upstream, IReadOnlyList<FileChange> Changes);

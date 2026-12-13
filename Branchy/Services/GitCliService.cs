@@ -9,11 +9,28 @@ namespace Branchy.Services;
 /// </summary>
 public sealed partial class GitCliService : IGitService
 {
-    // "rev-parse --verify --quiet" exits with 1 when HEAD does not exist yet.
+    // "rev-parse --verify --quiet" exits with 1 when the revision does not exist, such as HEAD before the first commit.
     private const int MissingObjectExitCode = 1;
+
+    // "symbolic-ref --quiet" exits with 1 when HEAD names a commit instead of a branch.
+    private const int NotSymbolicRefExitCode = 1;
 
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
+
+    private const string Head = "HEAD";
+    private const string BranchRefPrefix = "refs/heads/";
+
+    // A rebase writes the branch it rebases into this file of its folder.
+    private const string RebaseHeadNameFile = "head-name";
+
+    // "git am" uses the folder of an apply rebase and marks it with this file.
+    private const string AmMarkerFile = "applying";
+
+    // The first line of the todo file of the sequencer starts with the command of the next commit.
+    private const string SequencerTodoFile = "todo";
+    private static readonly string[] CherryPickTodoCommands = ["pick", "p"];
+    private const string RevertTodoCommand = "revert";
 
     // Each delay doubles the one before.
     // Six retries from 50 milliseconds wait about three seconds in all.
@@ -90,6 +107,21 @@ public sealed partial class GitCliService : IGitService
             ["for-each-ref", $"--format={GitBranchParser.Format}", "refs/heads", "refs/remotes"],
             cancellationToken);
         return GitBranchParser.Parse(output);
+    }
+
+    // Branchy reads the state from the git folder of the worktree the way git does in wt-status.c.
+    // A linked worktree has its own HEAD and its own operation in progress.
+    // A rebase detaches HEAD and names the branch it rebases in its head-name file.
+    // Git shows "(no branch, rebasing main)" from the same file.
+    public async Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken)
+    {
+        var path = folders.WorkingTree;
+        var commitId = ReadRevisionAsync(path, Head, cancellationToken);
+        var branchName = ReadBranchNameAsync(path, cancellationToken);
+        var operation = await GetOperationInProgressAsync(folders.GitFolder, path, cancellationToken);
+        var currentBranchName = await branchName;
+        var shownBranchName = operation == OperationInProgress.Rebase ? ReadRebasedBranchName(folders.GitFolder) : currentBranchName;
+        return new RepositoryHead(shownBranchName, await commitId, operation);
     }
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
@@ -191,6 +223,104 @@ public sealed partial class GitCliService : IGitService
 
         var emptyTree = await ReadAsync(repositoryPath, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
         return emptyTree.Trim();
+    }
+
+    // Several states can exist at once and the first match wins in the order of git's git-prompt.sh.
+    // A rebase that stops at a merge commit also leaves MERGE_HEAD and continues with "rebase --continue".
+    // CHERRY_PICK_HEAD and REVERT_HEAD are asked from git because with reftable they are not files.
+    private async Task<OperationInProgress> GetOperationInProgressAsync(string gitFolder, string path, CancellationToken cancellationToken)
+    {
+        if (IsRebasing(gitFolder))
+        {
+            return OperationInProgress.Rebase;
+        }
+
+        if (File.Exists(Path.Combine(gitFolder, OperationInProgressEntries.MergeHead)))
+        {
+            return OperationInProgress.Merge;
+        }
+
+        if (await ReadRevisionAsync(path, OperationInProgressEntries.CherryPickHead, cancellationToken) is not null)
+        {
+            return OperationInProgress.CherryPick;
+        }
+
+        if (await ReadRevisionAsync(path, OperationInProgressEntries.RevertHead, cancellationToken) is not null)
+        {
+            return OperationInProgress.Revert;
+        }
+
+        return GetSequencerOperation(gitFolder);
+    }
+
+    // After the user commits a resolved conflict in a cherry-pick or revert of several commits the head ref is gone.
+    // The commits still to go keep the operation in progress.
+    // Git's git-prompt.sh reads them from the todo file the same way.
+    private static OperationInProgress GetSequencerOperation(string gitFolder)
+    {
+        var todo = ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.Sequencer, SequencerTodoFile));
+        var command = todo?.Split([' ', '\t'], 2)[0];
+        if (command is null)
+        {
+            return OperationInProgress.None;
+        }
+
+        if (CherryPickTodoCommands.Contains(command))
+        {
+            return OperationInProgress.CherryPick;
+        }
+
+        return command == RevertTodoCommand ? OperationInProgress.Revert : OperationInProgress.None;
+    }
+
+    private static bool IsRebasing(string gitFolder)
+    {
+        var applyFolder = Path.Combine(gitFolder, OperationInProgressEntries.RebaseApply);
+        var isApplyRebase = Directory.Exists(applyFolder) && !File.Exists(Path.Combine(applyFolder, AmMarkerFile));
+        return isApplyRebase || Directory.Exists(Path.Combine(gitFolder, OperationInProgressEntries.RebaseMerge));
+    }
+
+    // A rebase of a detached HEAD writes "detached HEAD" instead of a branch.
+    private static string? ReadRebasedBranchName(string gitFolder)
+    {
+        var headName = ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.RebaseMerge, RebaseHeadNameFile))
+            ?? ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.RebaseApply, RebaseHeadNameFile));
+        return BranchNameOf(headName);
+    }
+
+    // Git writes these files while an operation starts and deletes them when it ends.
+    // A file that is missing, held open or about to be deleted reads as no file.
+    // The change of the file makes the watcher read the head again.
+    private static string? ReadFirstLineOrNull(string file)
+    {
+        try
+        {
+            return File.ReadLines(file).FirstOrDefault()?.Trim();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // Returns null when HEAD is detached.
+    // "--short" is not used because it shortens main to "heads/main" when a tag is also called main.
+    private async Task<string?> ReadBranchNameAsync(string path, CancellationToken cancellationToken)
+    {
+        var branch = await RunReadAsync(path, ["symbolic-ref", "--quiet", Head], cancellationToken, NotSymbolicRefExitCode);
+        return branch.ExitCode == GitRunner.SuccessExitCode ? BranchNameOf(branch.Output.Trim()) : null;
+    }
+
+    // A full ref such as "refs/heads/main" becomes "main".
+    // Anything else, such as "detached HEAD" in a rebase, names no branch.
+    private static string? BranchNameOf(string? refName) =>
+        refName is not null && refName.StartsWith(BranchRefPrefix, StringComparison.Ordinal) ? refName[BranchRefPrefix.Length..] : null;
+
+    // Returns the full commit id, or null when the revision does not exist.
+    private async Task<string?> ReadRevisionAsync(string path, string revision, CancellationToken cancellationToken)
+    {
+        var result = await RunReadAsync(path, ["rev-parse", "--verify", "--quiet", revision], cancellationToken, MissingObjectExitCode);
+        return result.ExitCode == GitRunner.SuccessExitCode ? result.Output.Trim() : null;
     }
 
     private async Task<string> ReadAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>

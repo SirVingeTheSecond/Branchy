@@ -8,11 +8,11 @@ namespace Branchy.Tests.Services;
 public sealed class GitStatusParserTests
 {
     [Fact]
-    public void Parse_WithBranchHeaders_ReadsNameAndCounts()
+    public void Parse_WithBranchHeaders_ReadsTheCounts()
     {
         var status = GitStatusParser.Parse("# branch.oid abc\0# branch.head main\0# branch.upstream origin/main\0# branch.ab +2 -3\0");
 
-        status.Branch.Should().Be(new BranchStatus("main", 2, 3));
+        status.Upstream.Should().Be(new UpstreamCounts(2, 3));
     }
 
     [Fact]

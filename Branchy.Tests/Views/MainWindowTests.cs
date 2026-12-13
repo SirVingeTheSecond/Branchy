@@ -109,7 +109,7 @@ public sealed class MainWindowTests
     {
         _context.ConfirmsDiscard = true;
         _context.Git.Status = new RepositoryStatus(
-            new BranchStatus("main", 0, 0),
+            new UpstreamCounts(0, 0),
             [new FileChange("staged.txt", FileChangeKind.Modified, IsStaged: true), new FileChange("unstaged.txt", FileChangeKind.Modified, IsStaged: false)]);
         var viewModel = _context.CreateMainWindow();
         viewModel.OpenRecentCommand.Execute(AppContext.BaseDirectory);

@@ -246,7 +246,7 @@ public sealed class GitCliServiceTests : IDisposable
         await _git.PullAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
 
         var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-        status.Branch.Should().Be(new BranchStatus("main", AheadBy: 2, BehindBy: 0));
+        status.Upstream.Should().Be(new UpstreamCounts(AheadBy: 2, BehindBy: 0));
     }
 
     [Fact]
@@ -320,5 +320,84 @@ public sealed class GitCliServiceTests : IDisposable
         (await _git.IsPartialCloneAsync(_repository.Path)).Should().Be(isPartialClone);
     }
 
+    // Every operation below stops on a conflict.
+    // A linked worktree starts on its own branch at the tip of main.
+    [Theory]
+    [InlineData("unborn", "main", OperationInProgress.None)]
+    [InlineData("detached", null, OperationInProgress.None)]
+    [InlineData("merge", "main", OperationInProgress.Merge)]
+    [InlineData("rebase", "main", OperationInProgress.Rebase)]
+    [InlineData("rebase of a detached HEAD", null, OperationInProgress.Rebase)]
+    [InlineData("cherry-pick", "main", OperationInProgress.CherryPick)]
+    [InlineData("cherry-pick with reftable", "main", OperationInProgress.CherryPick)]
+    [InlineData("cherry-pick of two commits after the first is committed", "main", OperationInProgress.CherryPick)]
+    [InlineData("revert", "main", OperationInProgress.Revert)]
+    [InlineData("linked worktree beside a merge in the main worktree", "linked", OperationInProgress.None)]
+    [InlineData("merge in a linked worktree", "linked", OperationInProgress.Merge)]
+    public async Task GetHeadAsync_InAState_ReturnsItsBranchCommitAndOperation(string state, string? branchName, OperationInProgress operation)
+    {
+        var folder = ArrangeHeadState(state);
+
+        var head = await _git.GetHeadAsync(await _git.GetFoldersAsync(folder), TestContext.Current.CancellationToken);
+
+        var commitId = state == "unborn" ? null : _repository.RunGit(["-C", folder, "rev-parse", "HEAD"]).Trim();
+        head.Should().Be(new RepositoryHead(branchName, commitId, operation));
+    }
+
     private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
+
+    // Returns the folder of the worktree to read.
+    private string ArrangeHeadState(string state)
+    {
+        if (state == "unborn")
+        {
+            return _repository.Path;
+        }
+
+        _repository.CommitConflictingBranches();
+        switch (state)
+        {
+            case "detached":
+                _repository.RunGit(["switch", "--detach"]);
+                return _repository.Path;
+            case "merge" or "rebase" or "cherry-pick":
+                _repository.StopOnConflict(_repository.Path, state, "other");
+                return _repository.Path;
+            case "rebase of a detached HEAD":
+                _repository.RunGit(["switch", "--detach"]);
+                _repository.StopOnConflict(_repository.Path, "rebase", "other");
+                return _repository.Path;
+            case "cherry-pick with reftable":
+                _repository.RunGit(["refs", "migrate", "--ref-format=reftable"]);
+                _repository.StopOnConflict(_repository.Path, "cherry-pick", "other");
+                return _repository.Path;
+            case "cherry-pick of two commits after the first is committed":
+                _repository.RunGit(["switch", "-c", "second", "other"]);
+                _repository.CommitFile("second.txt", "second");
+                _repository.RunGit(["switch", "main"]);
+                _repository.StopOnConflict(_repository.Path, "cherry-pick", "other", "second");
+                _repository.CommitFile("file.txt", "resolved");
+                return _repository.Path;
+            case "revert":
+                _repository.StopOnConflict(_repository.Path, "revert", "--no-edit", "HEAD~1");
+                return _repository.Path;
+            case "linked worktree beside a merge in the main worktree":
+                var linked = AddLinkedWorktreeOnBranchLinked();
+                _repository.StopOnConflict(_repository.Path, "merge", "other");
+                return linked;
+            case "merge in a linked worktree":
+                var linkedWithMerge = AddLinkedWorktreeOnBranchLinked();
+                _repository.StopOnConflict(linkedWithMerge, "merge", "other");
+                return linkedWithMerge;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(state), state, "No arrangement for this state.");
+        }
+    }
+
+    private string AddLinkedWorktreeOnBranchLinked()
+    {
+        var linked = _repository.AddLinkedWorktree();
+        _repository.RunGit(["-C", linked, "branch", "-m", "linked"]);
+        return linked;
+    }
 }

@@ -30,7 +30,7 @@ public static class GitStatusParser
 
     public static RepositoryStatus Parse(string statusOutput)
     {
-        string? branchName = null;
+        var hasBranchHead = false;
         var aheadBy = 0;
         var behindBy = 0;
         var changes = new List<FileChange>();
@@ -42,7 +42,7 @@ public static class GitStatusParser
 
             if (entry.StartsWith(BranchHeadPrefix, StringComparison.Ordinal))
             {
-                branchName = entry[BranchHeadPrefix.Length..];
+                hasBranchHead = true;
             }
             else if (entry.StartsWith(AheadBehindPrefix, StringComparison.Ordinal))
             {
@@ -78,13 +78,13 @@ public static class GitStatusParser
         }
 
         // "--branch" always writes the head.
-        // Output without it is not what Branchy asked for.
-        if (branchName is null)
+        // Output without it is not what Branchy asked for and would hide the ahead and behind counts.
+        if (!hasBranchHead)
         {
             throw new FormatException("The git status output has no branch.head header.");
         }
 
-        return new RepositoryStatus(new BranchStatus(branchName, aheadBy, behindBy), changes);
+        return new RepositoryStatus(new UpstreamCounts(aheadBy, behindBy), changes);
     }
 
     // The counts read "+<ahead> -<behind>".

@@ -122,7 +122,13 @@
             Height="24">
       <!-- Each part has its own column so progress and Cancel appear without moving anything to their left. -->
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="8,0,2,0">
-        <TextBlock Text="{Binding Workspace.BranchText}" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock Text="{Binding Workspace.BranchText}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Workspace.OperationInProgressText}"
+                     IsVisible="{Binding Workspace.OperationInProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     FontWeight="SemiBold"
+                     VerticalAlignment="Center" />
+        </StackPanel>
         <DockPanel Grid.Column="1">
           <TextBlock DockPanel.Dock="Left" Margin="0,0,12,0" Text="{Binding OpeningText}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding Workspace.StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
