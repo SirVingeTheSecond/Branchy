@@ -108,7 +108,7 @@
             ColumnSpacing="12"
             Margin="8,0,2,0">
         <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding ProgressText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="2"
                 Classes="status"
                 Content="Cancel"

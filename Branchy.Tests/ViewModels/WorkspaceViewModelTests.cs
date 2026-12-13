@@ -1,4 +1,5 @@
 using Branchy.Models;
+using Branchy.ViewModels;
 using FluentAssertions;
 using Xunit;
 
@@ -34,6 +35,43 @@ public sealed class WorkspaceViewModelTests
 
         workspace.IsRemoteRunning.Should().BeFalse();
         _context.ErrorBanner.HasMessage.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    public async Task StatusText_WhileALocalOperationRuns_AppearsOnlyAfterTheDelay(int millisecondsAfterTheDelay, bool shows)
+    {
+        using var workspace = await _context.OpenWorkspaceAsync();
+        var holdStage = new TaskCompletionSource();
+        _context.Git.HoldNextCommand = holdStage;
+        var stage = workspace.Changes.StageAllCommand.ExecuteAsync(null);
+
+        _context.Time.Advance(DelayedStatus.Delay + TimeSpan.FromMilliseconds(millisecondsAfterTheDelay));
+        var textWhileRunning = workspace.StatusText;
+        holdStage.SetResult();
+        await stage;
+
+        (textWhileRunning.Length > 0).Should().Be(shows);
+        workspace.StatusText.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StatusText_WithAPushThatReportsAStep_ShowsItAtOnceWithItsPercentage()
+    {
+        using var workspace = await _context.OpenWorkspaceAsync();
+        _context.Git.NextProgress = new GitProgress("Writing objects", 45);
+        var holdPush = new TaskCompletionSource();
+        _context.Git.HoldNextCommand = holdPush;
+
+        var push = workspace.PushCommand.ExecuteAsync(null);
+        var textWhileRunning = workspace.StatusText;
+        var percentWhileRunning = workspace.ProgressPercent;
+        holdPush.SetResult();
+        await push;
+
+        textWhileRunning.Should().Contain("Writing objects");
+        percentWhileRunning.Should().Be(45);
     }
 
     [Fact]

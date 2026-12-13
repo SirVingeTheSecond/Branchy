@@ -13,17 +13,20 @@ public sealed class WorkspaceViewModel : ViewModelBase
 {
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
+    private readonly DelayedStatus _localStatus;
 
     public WorkspaceViewModel(
         Repository repository,
         IFileWatcherService fileWatcher,
         Func<string, Task<bool>> confirmDiscard,
+        TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         Repository = repository;
         _fileWatcher = fileWatcher;
-        _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), TimeProvider.System);
+        _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), time);
+        _localStatus = new DelayedStatus(time);
         Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
@@ -45,6 +48,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
         repository.ProgressChanged += OnProgressChanged;
+        repository.LocalOperationNameChanged += OnLocalOperationNameChanged;
+        _localStatus.TextChanged += OnStatusChanged;
         fileWatcher.Changed += OnFolderChanged;
         fileWatcher.Watch(repository.Folders);
     }
@@ -74,14 +79,29 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
     /// <summary>
     /// The running remote operation and its newest step, such as "Pushing: Writing objects 45%".
-    /// Empty when no remote operation runs.
+    /// It is the operation's name with an ellipsis, such as "Pushing...", until git reports a step.
+    /// Without a remote operation it is the text of the local one.
+    /// That text appears only after <see cref="DelayedStatus.Delay"/>.
     /// </summary>
-    public string ProgressText => Repository.Progress switch
+    public string StatusText => Repository.Progress switch
     {
-        null => string.Empty,
-        { Step: null } progress => progress.OperationName,
+        null => _localStatus.Text,
+        { Step: null } progress => DelayedStatus.RunningText(progress.OperationName),
         { Step: { } step } progress => $"{progress.OperationName}: {step.Title} {step.Percent}%"
     };
+
+    /// <summary>
+    /// Whether a remote operation runs.
+    /// A local operation shows only its text.
+    /// </summary>
+    public bool IsProgressVisible => Repository.Progress is not null;
+
+    /// <summary>
+    /// Whether git has not yet reported a step with a percentage.
+    /// </summary>
+    public bool IsProgressIndeterminate => Repository.Progress?.Step is null;
+
+    public double ProgressPercent => Repository.Progress?.Step?.Percent ?? 0;
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
@@ -104,6 +124,9 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Repository.SnapshotChanged -= OnSnapshotChanged;
         Repository.IsBusyChanged -= OnRepositoryBusyChanged;
         Repository.ProgressChanged -= OnProgressChanged;
+        Repository.LocalOperationNameChanged -= OnLocalOperationNameChanged;
+        _localStatus.TextChanged -= OnStatusChanged;
+        _localStatus.Dispose();
         Changes.Dispose();
         Branches.Dispose();
         Diff.Dispose();
@@ -141,7 +164,27 @@ public sealed class WorkspaceViewModel : ViewModelBase
         }
     }
 
-    private void OnProgressChanged() => OnPropertyChanged(nameof(ProgressText));
+    private void OnProgressChanged()
+    {
+        OnStatusChanged();
+        OnPropertyChanged(nameof(IsProgressVisible));
+        OnPropertyChanged(nameof(IsProgressIndeterminate));
+        OnPropertyChanged(nameof(ProgressPercent));
+    }
+
+    private void OnLocalOperationNameChanged()
+    {
+        if (Repository.LocalOperationName is { } name)
+        {
+            _localStatus.Start(name);
+        }
+        else
+        {
+            _localStatus.Stop();
+        }
+    }
+
+    private void OnStatusChanged() => OnPropertyChanged(nameof(StatusText));
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {

@@ -53,6 +53,8 @@ public sealed class Repository
 
     public event Action? ProgressChanged;
 
+    public event Action? LocalOperationNameChanged;
+
     /// <summary>
     /// The newest status and branches.
     /// </summary>
@@ -64,10 +66,17 @@ public sealed class Repository
     public bool IsBusy { get; private set; }
 
     /// <summary>
-    /// The operation that started last and the newest step git reported for it.
-    /// Null when no operation runs.
+    /// The remote operation that runs and the newest step git reported for it.
+    /// Null when no remote operation runs.
     /// </summary>
     public OperationProgress? Progress { get; private set; }
+
+    /// <summary>
+    /// The name of the local write that runs, such as "Staging".
+    /// Null when none runs.
+    /// The index lock lets one run at a time.
+    /// </summary>
+    public string? LocalOperationName { get; private set; }
 
     /// <summary>
     /// Opens the repository that contains the folder.
@@ -100,12 +109,16 @@ public sealed class Repository
 
         // Only a remote operation shows progress.
         // The remote lock lets one run at a time.
-        // An index command that runs beside it therefore never replaces its progress.
+        // An index command that runs beside it sets only its own name and therefore never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperations(1);
         if (showsProgress)
         {
             SetProgress(new OperationProgress(operation.Name, Step: null));
+        }
+        else
+        {
+            SetLocalOperationName(operation.Name);
         }
 
         // Git reports steps on the thread that reads its output.
@@ -124,6 +137,10 @@ public sealed class Repository
             if (showsProgress)
             {
                 SetProgress(null);
+            }
+            else
+            {
+                SetLocalOperationName(null);
             }
 
             ChangeRunningOperations(-1);
@@ -212,6 +229,12 @@ public sealed class Repository
     {
         Progress = progress;
         ProgressChanged?.Invoke();
+    }
+
+    private void SetLocalOperationName(string? name)
+    {
+        LocalOperationName = name;
+        LocalOperationNameChanged?.Invoke();
     }
 
     // A push and an index write can start and finish on different threads at the same moment.
