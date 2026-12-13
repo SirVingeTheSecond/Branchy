@@ -16,7 +16,22 @@
       <StackPanel>
         <Menu>
           <MenuItem Header="_File">
-            <MenuItem Header="_Open repository..." Command="{Binding BrowseCommand}" />
+            <MenuItem Header="_Open repository..." Command="{Binding OpenCommand}" InputGesture="Ctrl+O" />
+            <MenuItem Header="Open _recent" ItemsSource="{Binding RecentRepositories}" IsEnabled="{Binding HasRecentRepositories}">
+              <MenuItem.ItemContainerTheme>
+                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="x:String">
+                  <!-- A TextBlock shows the path as it is because a text header reads an underscore as an access key. -->
+                  <Setter Property="HeaderTemplate">
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" />
+                    </DataTemplate>
+                  </Setter>
+                  <Setter Property="Header" Value="{Binding}" />
+                  <Setter Property="Command" Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRecentCommand}" />
+                  <Setter Property="CommandParameter" Value="{Binding}" />
+                </ControlTheme>
+              </MenuItem.ItemContainerTheme>
+            </MenuItem>
             <MenuItem Header="_Trust repository" Command="{Binding TrustRepositoryCommand}" />
             <Separator />
             <MenuItem Header="E_xit" Click="OnExitClick" />
@@ -59,14 +74,7 @@
             <Button Content="Push" Command="{Binding PushCommand}" />
           </StackPanel>
           <Separator Classes="toolbar" />
-          <TextBox Width="420"
-                   Text="{Binding PathInput}"
-                   PlaceholderText="Repository folder, then Enter">
-            <TextBox.KeyBindings>
-              <KeyBinding Gesture="Enter" Command="{Binding OpenCommand}" />
-            </TextBox.KeyBindings>
-          </TextBox>
-          <Button Content="Browse" Command="{Binding BrowseCommand}" />
+          <Button Content="Open..." Command="{Binding OpenCommand}" />
           <Button Content="Trust repository"
                   Command="{Binding TrustRepositoryCommand}"
                   ToolTip.Tip="Add this folder to safe.directory in your global git config"
@@ -124,7 +132,7 @@
 
     <Panel>
       <TextBlock Classes="placeholder"
-                 Text="Open a repository with File, Open repository, or type its folder and press Enter."
+                 Text="Open a repository with File, Open repository."
                  IsVisible="{Binding Workspace, Converter={x:Static ObjectConverters.IsNull}}" />
 
       <Grid DataContext="{Binding Workspace}"

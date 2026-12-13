@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.ViewModels;
 using FluentAssertions;
@@ -16,27 +17,23 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenCommand_WithARepositoryFolder_OpensItAndRemembersIt()
+    public async Task OpenRecentCommand_WithARepositoryFolder_OpensIt()
     {
         using var main = _context.CreateMainWindow();
-        main.PathInput = _folder.FullName;
 
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(_folder.FullName);
 
         main.Workspace!.Repository.Path.Should().Be(_folder.FullName);
-        _context.Settings.RecentRepositories.Should().Equal(_folder.FullName);
     }
 
     [Fact]
-    public async Task OpenCommand_WithAFolderThatDoesNotExist_ShowsAnErrorAndKeepsTheOpenRepository()
+    public async Task OpenRecentCommand_WithAFolderThatDoesNotExist_ShowsAnErrorAndKeepsTheOpenRepository()
     {
         using var main = _context.CreateMainWindow();
-        main.PathInput = _folder.FullName;
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(_folder.FullName);
         var workspace = main.Workspace;
-        main.PathInput = Path.Combine(_folder.FullName, "missing");
 
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(Path.Combine(_folder.FullName, "missing"));
 
         main.Workspace.Should().BeSameAs(workspace);
         _context.ErrorBanner.HasMessage.Should().BeTrue();
@@ -47,9 +44,8 @@ public sealed class MainWindowViewModelTests : IDisposable
     {
         using var main = _context.CreateMainWindow();
         var subfolder = _folder.CreateSubdirectory("src");
-        main.PathInput = subfolder.FullName;
         _context.Git.NextFailure = new GitException($"fatal: detected dubious ownership in repository at '{_folder.FullName}'");
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(subfolder.FullName);
 
         await main.TrustRepositoryCommand.ExecuteAsync(null);
 
@@ -59,15 +55,29 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenCommand_WithAnotherRepository_WatchesTheNewRepository()
+    public async Task OpenRecentCommand_WhileAnEarlierOpenIsStillRunning_KeepsTheNewerRepository()
+    {
+        using var main = _context.CreateMainWindow();
+        var newerFolder = _folder.CreateSubdirectory("newer");
+        var earlierStatus = new TaskCompletionSource<RepositoryStatus>();
+        _context.Git.HoldNextStatus = earlierStatus;
+        var earlierOpen = main.OpenRecentCommand.ExecuteAsync(_folder.FullName);
+        await main.OpenRecentCommand.ExecuteAsync(newerFolder.FullName);
+
+        earlierStatus.SetResult(_context.Git.Status);
+        await earlierOpen;
+
+        main.Workspace!.Repository.Path.Should().Be(newerFolder.FullName);
+    }
+
+    [Fact]
+    public async Task OpenRecentCommand_WithAnotherRepository_WatchesTheNewRepository()
     {
         using var main = _context.CreateMainWindow();
         var otherFolder = _folder.CreateSubdirectory("other");
-        main.PathInput = _folder.FullName;
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(_folder.FullName);
 
-        main.PathInput = otherFolder.FullName;
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(otherFolder.FullName);
 
         _context.FileWatcher.WatchedFolders!.WorkingTree.Should().Be(otherFolder.FullName);
     }
@@ -76,9 +86,8 @@ public sealed class MainWindowViewModelTests : IDisposable
     public async Task CanTrustRepository_AfterTheBannerIsDismissed_IsFalse()
     {
         using var main = _context.CreateMainWindow();
-        main.PathInput = _folder.FullName;
         _context.Git.NextFailure = new GitException($"fatal: detected dubious ownership in repository at '{_folder.FullName}'");
-        await main.OpenCommand.ExecuteAsync(null);
+        await main.OpenRecentCommand.ExecuteAsync(_folder.FullName);
 
         _context.ErrorBanner.DismissCommand.Execute(null);
 
@@ -116,7 +125,7 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         foreach (var name in opened)
         {
-            await OpenAsync(main, _folder.CreateSubdirectory(name).FullName);
+            await main.OpenRecentCommand.ExecuteAsync(_folder.CreateSubdirectory(name).FullName);
         }
 
         main.RecentRepositories.Should().Equal(recent.Select(name => Path.Combine(_folder.FullName, name)));
@@ -130,8 +139,8 @@ public sealed class MainWindowViewModelTests : IDisposable
         using var main = _context.CreateMainWindow();
         var folder = _folder.CreateSubdirectory("repo").FullName;
 
-        await OpenAsync(main, folder);
-        await OpenAsync(main, folder.ToUpperInvariant());
+        await main.OpenRecentCommand.ExecuteAsync(folder);
+        await main.OpenRecentCommand.ExecuteAsync(folder.ToUpperInvariant());
 
         main.RecentRepositories.Should().Equal(folder.ToUpperInvariant());
     }
@@ -143,7 +152,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         _context.Settings.RecentRepositories = [missing, _folder.FullName];
         using var main = _context.CreateMainWindow();
 
-        await OpenAsync(main, missing);
+        await main.OpenRecentCommand.ExecuteAsync(missing);
 
         main.RecentRepositories.Should().Equal(_folder.FullName);
     }
@@ -158,11 +167,5 @@ public sealed class MainWindowViewModelTests : IDisposable
         await main.OpenLastRepositoryCommand.ExecuteAsync(null);
 
         main.Workspace!.Repository.Path.Should().Be(_folder.FullName);
-    }
-
-    private static async Task OpenAsync(MainWindowViewModel main, string folder)
-    {
-        main.PathInput = folder;
-        await main.OpenCommand.ExecuteAsync(null);
     }
 }
