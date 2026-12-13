@@ -46,7 +46,6 @@ public enum FileDiffKind
 {
     Text,
     Binary,
-
     Combined,
     Submodule
 }

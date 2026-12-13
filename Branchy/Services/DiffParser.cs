@@ -28,7 +28,7 @@ public static partial class DiffParser
     // Between the two paths of "diff --git a/<path> b/<path>".
     private const string PathSeparator = " b/";
 
-    // Git adds a tab after a name in a "---" or "+++" line when the name has a space.
+    // Git adds a tab after a path in a "---" or "+++" line when the path has a space.
     private const char PathEnd = '\t';
 
     private const char NoNewlinePrefix = '\\';

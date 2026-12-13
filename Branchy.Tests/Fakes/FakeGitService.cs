@@ -118,6 +118,11 @@ public class FakeGitService : IGitService
 
     public Task UnstageAllAsync(string workingTree) => RecordAsync("unstage all");
 
+    public Task CheckoutSideAsync(string workingTree, string relativePath, ConflictSide side) =>
+        RecordAsync($"checkout {side} {relativePath}");
+
+    public Task RemoveAsync(string workingTree, string relativePath) => RecordAsync($"remove {relativePath}");
+
     public Task RestoreAsync(string workingTree, string relativePath) => RecordAsync($"restore {relativePath}");
 
     public Task DeleteUntrackedAsync(string workingTree, string relativePath) => RecordAsync($"delete {relativePath}");

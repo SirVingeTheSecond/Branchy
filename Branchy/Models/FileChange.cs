@@ -20,4 +20,6 @@ public enum ConflictKind
     DeletedByThem
 }
 
+// Both the staged and the unstaged change of a renamed file have the OriginalPath.
+// A conflicted file has the kind Modified and a Conflict.
 public record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null, ConflictKind? Conflict = null);

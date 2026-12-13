@@ -44,6 +44,25 @@ public class GitOperation
             ? git.DeleteUntrackedAsync(location.WorkingTree, change.Path)
             : git.RestoreAsync(location.WorkingTree, change.Path));
 
+    // A side without a version of the file deleted it and "git rm" records that deletion.
+    // SourceGit resolves a conflict the same way.
+    public static GitOperation TakeSide(FileChange change, ConflictSide side)
+    {
+        var conflict = change.Conflict ?? throw new ArgumentException($"{change.Path} has no conflict.", nameof(change));
+        return IndexWrite(side == ConflictSide.Ours ? "Taking ours" : "Taking theirs", RepositoryAreas.Status, async (git, location) =>
+        {
+            if (ConflictSides.Of(conflict).Has(side))
+            {
+                await git.CheckoutSideAsync(location.WorkingTree, change.Path, side);
+                await git.StageAsync(location.WorkingTree, change.Path);
+            }
+            else
+            {
+                await git.RemoveAsync(location.WorkingTree, change.Path);
+            }
+        });
+    }
+
     public static GitOperation StageLines(FileChange change, string shownDiff, LineSelection selection) =>
         LineWrite(
             "Staging lines",

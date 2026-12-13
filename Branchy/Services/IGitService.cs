@@ -65,6 +65,10 @@ public interface IGitService
 
     Task UnstageAllAsync(string workingTree);
 
+    Task CheckoutSideAsync(string workingTree, string relativePath, ConflictSide side);
+
+    Task RemoveAsync(string workingTree, string relativePath);
+
     Task RestoreAsync(string workingTree, string relativePath);
 
     Task DeleteUntrackedAsync(string workingTree, string relativePath);

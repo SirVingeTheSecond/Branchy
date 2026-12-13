@@ -2,6 +2,8 @@ using System.Text;
 
 namespace Branchy.Services;
 
+// Git quotes a path with a double quote, a backslash, a control character or, with core.quotePath, a byte above 127.
+// It writes a character with a letter escape such as \t with that escape and any other such byte as a backslash and three octal digits.
 public static class GitQuotedPath
 {
     private const char QuoteMark = '"';
@@ -27,6 +29,7 @@ public static class GitQuotedPath
     private static readonly Dictionary<char, char> EscapeLettersByCharacter =
         CharactersByEscapeLetter.ToDictionary(pair => pair.Value, pair => pair.Key);
 
+    // A quoted path ends at its closing quote even when text follows it.
     public static string Unquote(string text)
     {
         if (!text.StartsWith(QuoteMark))
@@ -59,6 +62,7 @@ public static class GitQuotedPath
         return Encoding.UTF8.GetString([.. bytes]);
     }
 
+    // A character above 127 stays as it is, the way git writes it with core.quotePath set to false.
     public static string Quote(string path)
     {
         if (!path.Any(NeedsEscape))

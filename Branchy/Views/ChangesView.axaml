@@ -16,6 +16,16 @@
     <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
       <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedChanges.Count, StringFormat='Conflicts ({0})'}" />
       <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}">
+        <TableView.KeyBindings>
+          <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
+        </TableView.KeyBindings>
+        <TableView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
+            <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
+            <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
+          </ContextMenu>
+        </TableView.ContextMenu>
         <TableView.Columns>
           <TableViewColumn Header="Conflict" Width="110" Binding="{Binding ConflictText}" />
           <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />

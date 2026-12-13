@@ -196,8 +196,6 @@ public partial class DiffViewModel : ViewModelBase
         }
     }
 
-    // Only a shown text diff has rows in hunks.
-    // A selected hunk header stands for every changed line of its hunk.
     private LineSelection SelectedLines() =>
         LineSelection.Of(_shown!.TextFile!, Selection.SelectedItems.Where(row => row?.HunkIndex is not null).Select(row => (row!.HunkIndex!.Value, row.LineIndex)));
 

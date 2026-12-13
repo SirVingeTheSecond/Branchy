@@ -7,11 +7,6 @@ namespace Branchy.ViewModels;
 
 public class WorkspaceViewModel : ViewModelBase
 {
-    // Git abbreviates a commit id to at least 7 characters.
-    // A large repository can need more characters to be unique.
-    // Branchy shows 7 without asking git.
-    private const int ShortCommitIdLength = 7;
-
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
     private readonly DelayedRunningText _localRunningText;
@@ -86,9 +81,7 @@ public class WorkspaceViewModel : ViewModelBase
         {
             var head = Repository.Snapshot.Head;
             var counts = Repository.Snapshot.Status.Upstream;
-
-            // A detached HEAD always points at a commit.
-            var name = head.BranchName ?? $"Detached at {head.CommitId![..ShortCommitIdLength]}";
+            var name = head.BranchName ?? $"Detached at {head.CurrentName}";
             return $"{name} +{counts.AheadBy}/-{counts.BehindBy}";
         }
     }
