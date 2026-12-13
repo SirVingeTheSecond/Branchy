@@ -51,7 +51,7 @@
             </TextBox.KeyBindings>
           </TextBox>
           <Button Content="Browse" Command="{Binding BrowseCommand}" />
-          <Button Content="Trust Repository"
+          <Button Content="Trust repository"
                   Command="{Binding TrustRepositoryCommand}"
                   ToolTip.Tip="Add this folder to safe.directory in your global git config"
                   IsVisible="{Binding CanTrustRepository}" />
@@ -87,7 +87,7 @@
           <Border Classes="panel" DataContext="{Binding Branches}" x:DataType="vm:BranchesViewModel">
             <ScrollViewer>
               <StackPanel>
-                <Expander Header="LOCAL" IsExpanded="True" IsVisible="{Binding HasLocalBranches}">
+                <Expander Header="Local" IsExpanded="True" IsVisible="{Binding HasLocalBranches}">
                   <ItemsControl ItemsSource="{Binding LocalBranches}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:BranchViewModel">
@@ -101,7 +101,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </Expander>
-                <Expander Header="REMOTE" IsExpanded="True" IsVisible="{Binding HasRemoteBranches}">
+                <Expander Header="Remote" IsExpanded="True" IsVisible="{Binding HasRemoteBranches}">
                   <ItemsControl ItemsSource="{Binding RemoteBranches}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:BranchViewModel">
@@ -154,8 +154,8 @@
                   <StackPanel>
                     <StackPanel IsVisible="{Binding HasStagedChanges}">
                       <DockPanel Margin="12,4">
-                        <Button DockPanel.Dock="Right" Content="Unstage All" Command="{Binding UnstageAllCommand}" />
-                        <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='STAGED ({0})'}" />
+                        <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
+                        <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
                       </DockPanel>
                       <ListBox ItemsSource="{Binding StagedChanges}"
                                SelectedItem="{Binding SelectedStagedChange}"
@@ -163,8 +163,8 @@
                     </StackPanel>
                     <StackPanel IsVisible="{Binding HasUnstagedChanges}">
                       <DockPanel Margin="12,4">
-                        <Button DockPanel.Dock="Right" Content="Stage All" Command="{Binding StageAllCommand}" />
-                        <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='UNSTAGED ({0})'}" />
+                        <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
+                        <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
                       </DockPanel>
                       <ListBox ItemsSource="{Binding UnstagedChanges}"
                                SelectedItem="{Binding SelectedUnstagedChange}"
