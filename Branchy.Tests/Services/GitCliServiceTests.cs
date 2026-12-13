@@ -380,7 +380,8 @@ public sealed class GitCliServiceTests : IDisposable
 
         var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
 
-        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false, "refs/heads/main", RemoteName: null));
+        var commitId = _repository.RunGit(["rev-parse", "HEAD"]).Trim();
+        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false, "refs/heads/main", RemoteName: null, commitId));
     }
 
     [Fact]

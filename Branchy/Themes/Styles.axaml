@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Branchy.Views">
 
   <!-- Scroll bars stay visible as on the Windows 10 desktop. -->
   <!-- The attached property is not inherited and each of these controls passes it to the ScrollViewer in its template. -->
@@ -106,6 +107,48 @@
   <!-- File header lines, hunk headers and the marker of a missing newline. -->
   <Style Selector="ListBox.diff TextBlock.dimmed">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+  </Style>
+
+  <!-- The graph of each row of the history joins the rows above and below it. -->
+  <Style Selector="TableView.history TableViewRow">
+    <Setter Property="Padding" Value="2,0" />
+  </Style>
+
+  <Style Selector="TableView.history TableViewCell">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="views|CommitGraphCell">
+    <Setter Property="MinHeight" Value="{StaticResource HistoryRowHeight}" />
+  </Style>
+
+  <!-- A branch or tag before the subject of a commit in the history. -->
+  <Style Selector="Border.label">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Padding" Value="3,0" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.label TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+  </Style>
+
+  <!-- The branch HEAD is on, or HEAD itself when it is detached. -->
+  <Style Selector="Border.label.head">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+
+  <Style Selector="Border.label.head TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+
+  <!-- A tag is filled to set it apart from the branches. -->
+  <Style Selector="Border.label.tag">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <!-- Remote branches are dimmed to set them apart from the local branches. -->

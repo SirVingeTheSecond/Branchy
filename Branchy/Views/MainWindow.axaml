@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Branchy.ViewModels"
         xmlns:views="clr-namespace:Branchy.Views"
+        xmlns:models="clr-namespace:Branchy.Models"
         x:Class="Branchy.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Branchy"
@@ -191,9 +192,7 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="220" MinWidth="120" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="320" MinWidth="160" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" MinWidth="200" />
+          <ColumnDefinition Width="*" MinWidth="400" />
         </Grid.ColumnDefinitions>
 
         <Border Classes="pane" DataContext="{Binding Branches}" x:DataType="vm:BranchesViewModel">
@@ -276,168 +275,242 @@
 
         <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
-        <Border Grid.Column="2" Classes="pane" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
-          <DockPanel>
-            <Border DockPanel.Dock="Top" Classes="paneHeader">
-              <TextBlock Text="Changes" />
-            </Border>
-            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="4">
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Content="Stage" Command="{Binding StageCommand}" />
-                <Button Content="Unstage" Command="{Binding UnstageCommand}" />
-                <Button Content="Discard..." Command="{Binding DiscardCommand}" ToolTip.Tip="Throw away the unstaged changes to this file" />
-              </StackPanel>
-            </Border>
-            <!-- The conflicts have a list of their own because Stage and Discard of the unstaged list mean something else for them. -->
-            <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
-              <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedCount, StringFormat='Conflicts ({0})'}" />
-              <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
-                <TableView.KeyBindings>
-                  <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
-                  <KeyBinding Gesture="Enter" Command="{Binding OpenFileCommand}" />
-                </TableView.KeyBindings>
-                <TableView.ContextMenu>
-                  <ContextMenu>
-                    <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
-                    <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
-                    <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
-                    <MenuItem Header="Open _file" Classes="default" Command="{Binding OpenFileCommand}" />
-                    <MenuItem Header="Open in merge too_l" Command="{Binding OpenInMergeToolCommand}" />
-                  </ContextMenu>
-                </TableView.ContextMenu>
-                <TableView.Columns>
-                  <TableViewColumn Header="Conflict" Width="110" Binding="{Binding ConflictText}" />
-                  <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
-                  <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
-                </TableView.Columns>
-              </TableView>
-            </DockPanel>
-            <!-- Each list has its own columns because a TableViewColumn belongs to one TableView only. -->
-            <Grid RowDefinitions="Auto,*,Auto,Auto,*">
-              <DockPanel Margin="8,2,4,2">
-                <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
-                <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
-              </DockPanel>
-              <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
-                <TableView.KeyBindings>
-                  <KeyBinding Gesture="Space" Command="{Binding UnstageCommand}" />
-                  <KeyBinding Gesture="Enter" Command="{Binding UnstageCommand}" />
-                </TableView.KeyBindings>
-                <TableView.ContextMenu>
-                  <ContextMenu>
-                    <MenuItem Header="_Unstage" Classes="default" Command="{Binding UnstageCommand}" />
-                  </ContextMenu>
-                </TableView.ContextMenu>
-                <TableView.Columns>
-                  <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
-                  <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
-                  <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
-                </TableView.Columns>
-              </TableView>
-              <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
-              <DockPanel Grid.Row="3" Margin="8,2,4,2">
-                <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
-                <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
-              </DockPanel>
-              <Panel Grid.Row="4">
-                <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
-                  <TableView.KeyBindings>
-                    <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
-                    <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
-                    <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardCommand}" />
-                  </TableView.KeyBindings>
-                  <TableView.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="_Stage" Classes="default" Command="{Binding StageCommand}" />
-                      <MenuItem Header="_Discard..." Command="{Binding DiscardCommand}" />
-                    </ContextMenu>
-                  </TableView.ContextMenu>
-                  <TableView.Columns>
-                    <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
-                    <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
-                    <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
-                  </TableView.Columns>
-                </TableView>
-                <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
-              </Panel>
-            </Grid>
-          </DockPanel>
-        </Border>
-
-        <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
-
-        <Grid Grid.Column="4">
+        <Grid Grid.Column="2">
           <Grid.RowDefinitions>
-            <RowDefinition Height="*" MinHeight="100" />
+            <RowDefinition Height="2*" MinHeight="100" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="120" MinHeight="80" />
+            <RowDefinition Height="3*" MinHeight="200" />
           </Grid.RowDefinitions>
 
-          <Border Classes="pane" DataContext="{Binding Diff}" x:DataType="vm:DiffViewModel">
+          <Border Classes="pane" DataContext="{Binding History}" x:DataType="vm:HistoryViewModel">
             <DockPanel>
               <Border DockPanel.Dock="Top" Classes="paneHeader">
-                <TextBlock Text="Diff" />
+                <TextBlock Text="History" />
               </Border>
               <Panel>
-                <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
-                <DockPanel IsVisible="{Binding HasSelection}">
-                  <TextBlock DockPanel.Dock="Top"
-                             Classes="section"
-                             Margin="6,2"
-                             Text="{Binding LineNote}"
-                             IsVisible="{Binding LineNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <Panel>
-                    <ListBox Name="DiffLines"
-                             Classes="diff"
-                             ItemsSource="{Binding Lines}"
-                             Selection="{Binding Selection}"
-                             SelectionMode="Multiple"
-                             SelectionChanged="OnListSelectionChanged"
-                             GotFocus="OnListGotFocus"
-                             KeyDown="OnDiffLinesKeyDown">
-                      <ListBox.KeyBindings>
-                        <KeyBinding Gesture="S" Command="{Binding StageLinesCommand}" />
-                        <KeyBinding Gesture="U" Command="{Binding UnstageLinesCommand}" />
-                        <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardLinesCommand}" />
-                      </ListBox.KeyBindings>
-                      <ListBox.ContextMenu>
-                        <ContextMenu>
-                          <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="S" />
-                          <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="U" />
-                          <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="Shift+Delete" />
-                          <Separator />
-                          <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
-                        </ContextMenu>
-                      </ListBox.ContextMenu>
-                      <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:DiffLineViewModel">
-                          <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
-                            <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
-                          </Border>
+                <TableView Name="HistoryList"
+                           Classes="history"
+                           ItemsSource="{Binding Rows}"
+                           SelectedItem="{Binding SelectedRow}"
+                           SelectionChanged="OnListSelectionChanged"
+                           GotFocus="OnListGotFocus">
+                  <TableView.Columns>
+                    <TableViewColumn Header="Graph"
+                                     MinWidth="{StaticResource GraphColumnMinWidth}"
+                                     HorizontalContentAlignment="Stretch"
+                                     Width="{Binding #HistoryList.((vm:HistoryViewModel)DataContext).LaneCount, Converter={x:Static views:CommitGraphCell.ColumnWidthOfLanes}}">
+                      <TableViewColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:HistoryRowViewModel">
+                          <views:CommitGraphCell Row="{Binding Graph}" />
                         </DataTemplate>
-                      </ListBox.ItemTemplate>
-                    </ListBox>
-                    <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
-                      <TextBlock Classes="placeholder" Text="{Binding Message}" />
-                      <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
-                    </StackPanel>
-                  </Panel>
-                </DockPanel>
+                      </TableViewColumn.CellTemplate>
+                    </TableViewColumn>
+                    <TableViewColumn Header="Message" Width="*">
+                      <TableViewColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:HistoryRowViewModel">
+                          <DockPanel>
+                            <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Commit.Labels}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:CommitLabel">
+                                  <Border Classes="label" Classes.head="{Binding IsHead}" Classes.tag="{Binding IsTag}">
+                                    <TextBlock Text="{Binding Name}" />
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </DataTemplate>
+                      </TableViewColumn.CellTemplate>
+                    </TableViewColumn>
+                    <TableViewColumn Header="Author" Width="140" Binding="{Binding Commit.AuthorName}" />
+                    <TableViewColumn Header="Date" Width="130" Binding="{Binding DateText}" />
+                    <TableViewColumn Header="Id" Width="70" Binding="{Binding Commit.ShortId}" />
+                  </TableView.Columns>
+                </TableView>
+                <TextBlock Classes="placeholder" Text="No commits yet" IsVisible="{Binding IsEmpty}" />
               </Panel>
             </DockPanel>
           </Border>
 
           <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
 
-          <Border Grid.Row="2" Classes="pane" DataContext="{Binding Commit}" x:DataType="vm:CommitViewModel">
-            <DockPanel>
-              <Border DockPanel.Dock="Top" Classes="paneHeader">
-                <TextBlock Text="Commit message" />
+          <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="320" MinWidth="160" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" MinWidth="200" />
+            </Grid.ColumnDefinitions>
+
+            <Border Classes="pane" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="paneHeader">
+                  <TextBlock Text="Changes" />
+                </Border>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="4">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Stage" Command="{Binding StageCommand}" />
+                    <Button Content="Unstage" Command="{Binding UnstageCommand}" />
+                    <Button Content="Discard..." Command="{Binding DiscardCommand}" ToolTip.Tip="Throw away the unstaged changes to this file" />
+                  </StackPanel>
+                </Border>
+                <!-- The conflicts have a list of their own because Stage and Discard of the unstaged list mean something else for them. -->
+                <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
+                  <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedCount, StringFormat='Conflicts ({0})'}" />
+                  <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
+                    <TableView.KeyBindings>
+                      <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
+                      <KeyBinding Gesture="Enter" Command="{Binding OpenFileCommand}" />
+                    </TableView.KeyBindings>
+                    <TableView.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
+                        <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
+                        <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
+                        <MenuItem Header="Open _file" Classes="default" Command="{Binding OpenFileCommand}" />
+                        <MenuItem Header="Open in merge too_l" Command="{Binding OpenInMergeToolCommand}" />
+                      </ContextMenu>
+                    </TableView.ContextMenu>
+                    <TableView.Columns>
+                      <TableViewColumn Header="Conflict" Width="110" Binding="{Binding ConflictText}" />
+                      <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                      <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                    </TableView.Columns>
+                  </TableView>
+                </DockPanel>
+                <!-- Each list has its own columns because a TableViewColumn belongs to one TableView only. -->
+                <Grid RowDefinitions="Auto,*,Auto,Auto,*">
+                  <DockPanel Margin="8,2,4,2">
+                    <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
+                    <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
+                  </DockPanel>
+                  <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
+                    <TableView.KeyBindings>
+                      <KeyBinding Gesture="Space" Command="{Binding UnstageCommand}" />
+                      <KeyBinding Gesture="Enter" Command="{Binding UnstageCommand}" />
+                    </TableView.KeyBindings>
+                    <TableView.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Header="_Unstage" Classes="default" Command="{Binding UnstageCommand}" />
+                      </ContextMenu>
+                    </TableView.ContextMenu>
+                    <TableView.Columns>
+                      <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+                      <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                      <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                    </TableView.Columns>
+                  </TableView>
+                  <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+                  <DockPanel Grid.Row="3" Margin="8,2,4,2">
+                    <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
+                    <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
+                  </DockPanel>
+                  <Panel Grid.Row="4">
+                    <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
+                      <TableView.KeyBindings>
+                        <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
+                        <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
+                        <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardCommand}" />
+                      </TableView.KeyBindings>
+                      <TableView.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="_Stage" Classes="default" Command="{Binding StageCommand}" />
+                          <MenuItem Header="_Discard..." Command="{Binding DiscardCommand}" />
+                        </ContextMenu>
+                      </TableView.ContextMenu>
+                      <TableView.Columns>
+                        <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+                        <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                        <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                      </TableView.Columns>
+                    </TableView>
+                    <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
+                  </Panel>
+                </Grid>
+              </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+            <Grid Grid.Column="2">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="100" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="120" MinHeight="80" />
+              </Grid.RowDefinitions>
+
+              <Border Classes="pane" DataContext="{Binding Diff}" x:DataType="vm:DiffViewModel">
+                <DockPanel>
+                  <Border DockPanel.Dock="Top" Classes="paneHeader">
+                    <TextBlock Text="Diff" />
+                  </Border>
+                  <Panel>
+                    <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
+                    <DockPanel IsVisible="{Binding HasSelection}">
+                      <TextBlock DockPanel.Dock="Top"
+                                 Classes="section"
+                                 Margin="6,2"
+                                 Text="{Binding LineNote}"
+                                 IsVisible="{Binding LineNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <Panel>
+                        <ListBox Name="DiffLines"
+                                 Classes="diff"
+                                 ItemsSource="{Binding Lines}"
+                                 Selection="{Binding Selection}"
+                                 SelectionMode="Multiple"
+                                 SelectionChanged="OnListSelectionChanged"
+                                 GotFocus="OnListGotFocus"
+                                 KeyDown="OnDiffLinesKeyDown">
+                          <ListBox.KeyBindings>
+                            <KeyBinding Gesture="S" Command="{Binding StageLinesCommand}" />
+                            <KeyBinding Gesture="U" Command="{Binding UnstageLinesCommand}" />
+                            <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardLinesCommand}" />
+                          </ListBox.KeyBindings>
+                          <ListBox.ContextMenu>
+                            <ContextMenu>
+                              <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="S" />
+                              <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="U" />
+                              <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="Shift+Delete" />
+                              <Separator />
+                              <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
+                            </ContextMenu>
+                          </ListBox.ContextMenu>
+                          <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DiffLineViewModel">
+                              <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                                <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
+                              </Border>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+                          <TextBlock Classes="placeholder" Text="{Binding Message}" />
+                          <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
+                        </StackPanel>
+                      </Panel>
+                    </DockPanel>
+                  </Panel>
+                </DockPanel>
               </Border>
-              <Button DockPanel.Dock="Bottom" Content="Commit" HorizontalAlignment="Right" Margin="4" Command="{Binding CommitCommand}" />
-              <TextBox AcceptsReturn="True" TextWrapping="Wrap" Margin="4,4,4,0" Text="{Binding Message}" />
-            </DockPanel>
-          </Border>
+
+              <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+
+              <Border Grid.Row="2" Classes="pane" DataContext="{Binding Commit}" x:DataType="vm:CommitViewModel">
+                <DockPanel>
+                  <Border DockPanel.Dock="Top" Classes="paneHeader">
+                    <TextBlock Text="Commit message" />
+                  </Border>
+                  <Button DockPanel.Dock="Bottom" Content="Commit" HorizontalAlignment="Right" Margin="4" Command="{Binding CommitCommand}" />
+                  <TextBox AcceptsReturn="True" TextWrapping="Wrap" Margin="4,4,4,0" Text="{Binding Message}" />
+                </DockPanel>
+              </Border>
+            </Grid>
+          </Grid>
         </Grid>
       </Grid>
     </Panel>

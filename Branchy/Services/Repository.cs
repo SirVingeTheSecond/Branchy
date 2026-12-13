@@ -267,6 +267,14 @@ public sealed class Repository : IDisposable
     public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Folders);
 
     /// <summary>
+    /// Reads the commits of the history from git's log.
+    /// Each commit goes to <paramref name="onCommit"/> on a thread of the thread pool.
+    /// </summary>
+    /// <param name="headCommitId">The commit HEAD points at, or null on a branch without a commit yet.</param>
+    public Task ReadLogAsync(string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        _git.ReadLogAsync(Path, headCommitId, onCommit, cancellationToken);
+
+    /// <summary>
     /// Reads the diff of the staged or unstaged change.
     /// An untracked file is shown as a new file.
     /// </summary>

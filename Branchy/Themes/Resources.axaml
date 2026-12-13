@@ -9,6 +9,25 @@
   <SolidColorBrush x:Key="DiffAddedBackgroundBrush" Color="#40107C10" />
   <SolidColorBrush x:Key="DiffRemovedBackgroundBrush" Color="#40E81123" />
 
+  <!-- The lanes of the history graph, eight hues of the Windows 10 accent palette that stand out on the dark background. -->
+  <!-- They are fixed because neighbouring lanes must differ whatever accent the user chose. -->
+  <!-- Neighbouring indexes have distant hues because a new lane takes the next index. -->
+  <SolidColorBrush x:Key="GraphLane0Brush" Color="#00B7C3" />
+  <SolidColorBrush x:Key="GraphLane1Brush" Color="#FF8C00" />
+  <SolidColorBrush x:Key="GraphLane2Brush" Color="#8E8CD8" />
+  <SolidColorBrush x:Key="GraphLane3Brush" Color="#00CC6A" />
+  <SolidColorBrush x:Key="GraphLane4Brush" Color="#E74856" />
+  <SolidColorBrush x:Key="GraphLane5Brush" Color="#FFB900" />
+  <SolidColorBrush x:Key="GraphLane6Brush" Color="#E3008C" />
+  <SolidColorBrush x:Key="GraphLane7Brush" Color="#0078D7" />
+
+  <!-- The rows of the history have no vertical padding so that the graph joins them. -->
+  <!-- The graph cell gives them the height of a row of the other lists instead. -->
+  <x:Double x:Key="HistoryRowHeight">22</x:Double>
+
+  <!-- Wide enough for the header "Graph" when the graph has one lane. -->
+  <x:Double x:Key="GraphColumnMinWidth">48</x:Double>
+
   <!-- 24 by 24 view box. -->
   <StreamGeometry x:Key="CloseIcon">M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12Z</StreamGeometry>
 </ResourceDictionary>

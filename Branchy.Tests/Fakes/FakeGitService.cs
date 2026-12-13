@@ -18,6 +18,22 @@ public sealed class FakeGitService : IGitService
 
     public IReadOnlyList<StashEntry> Stashes { get; set; } = [];
 
+    /// <summary>
+    /// The commits of the log, each after its children.
+    /// </summary>
+    public IReadOnlyList<Commit> Commits { get; set; } = [];
+
+    /// <summary>
+    /// The next log read waits for this and ignores its cancellation before it reports its commits.
+    /// It stands for a git log that finishes after a newer one.
+    /// </summary>
+    public TaskCompletionSource? HoldNextLog { get; set; }
+
+    /// <summary>
+    /// Thrown by the next log read after it reported its commits.
+    /// </summary>
+    public Exception? NextLogFailure { get; set; }
+
     public string Diff { get; set; } = string.Empty;
 
     public string StagedDiff { get; set; } = string.Empty;
@@ -71,8 +87,27 @@ public sealed class FakeGitService : IGitService
         return Task.FromResult(Branches);
     }
 
-    public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
+    // The commits are taken before the hold so that a held read reports the log of its own time.
+    public async Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken)
+    {
+        var commits = Commits;
+        if (HoldNextLog is { } hold)
+        {
+            HoldNextLog = null;
+            await hold.Task;
+        }
+
+        foreach (var commit in commits)
+        {
+            onCommit(commit);
+        }
+
+        if (NextLogFailure is { } failure)
+        {
+            NextLogFailure = null;
+            throw failure;
+        }
+    }
 
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 

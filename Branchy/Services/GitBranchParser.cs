@@ -4,15 +4,15 @@ namespace Branchy.Services;
 
 /// <summary>
 /// Parses <c>git for-each-ref</c> over local and remote branches with <see cref="Format"/>.
-/// Each line has the short name, the current marker, the full name and the name without the remote.
+/// Each line has the short name, the current marker, the full name, the name without the remote and the commit id.
 /// A NUL byte separates them because a branch name can contain any other separator such as "|".
 /// </summary>
 public static class GitBranchParser
 {
-    public const string Format = "%(refname:short)%00%(HEAD)%00%(refname)%00%(refname:lstrip=3)";
+    public const string Format = "%(refname:short)%00%(HEAD)%00%(refname)%00%(refname:lstrip=3)%00%(objectname)";
 
     private const char FieldSeparator = '\0';
-    private const int FieldCount = 4;
+    private const int FieldCount = 5;
     private const string CurrentMarker = "*";
     private const string RemoteRefPrefix = "refs/remotes/";
     private const string RemoteHeadSuffix = "/HEAD";
@@ -37,6 +37,7 @@ public static class GitBranchParser
         var name = fields[0];
         var isCurrent = fields[1] == CurrentMarker;
         var fullName = fields[2];
+        var commitId = fields[4];
         var isRemote = fullName.StartsWith(RemoteRefPrefix, StringComparison.Ordinal);
 
         // refs/remotes/origin/HEAD points at the remote's default branch and is not a branch itself.
@@ -48,7 +49,7 @@ public static class GitBranchParser
         // The short name of a local branch is "heads/main" when a tag or a remote branch is also called "main".
         if (!isRemote)
         {
-            return new Branch(name, fullName[GitCliService.BranchRefPrefix.Length..], isCurrent, IsRemote: false, fullName, RemoteName: null);
+            return new Branch(name, fullName[GitCliService.BranchRefPrefix.Length..], isCurrent, IsRemote: false, fullName, RemoteName: null, commitId);
         }
 
         // "lstrip=3" removes "refs/remotes/origin" from a remote branch.
@@ -63,6 +64,6 @@ public static class GitBranchParser
         }
 
         var remoteName = fullName[RemoteRefPrefix.Length..^(localName.Length + 1)];
-        return new Branch(name, localName, isCurrent, IsRemote: true, fullName, remoteName);
+        return new Branch(name, localName, isCurrent, IsRemote: true, fullName, remoteName, commitId);
     }
 }

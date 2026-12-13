@@ -5,4 +5,5 @@ namespace Branchy.Models;
 /// <param name="FullName">The full name such as "refs/remotes/origin/main" that tells every branch apart.</param>
 /// <param name="RemoteName">The remote of a remote branch such as "origin", and null for a local branch.</param>
 /// <remarks>Every git command that names a local branch uses <paramref name="LocalName"/> because git can shorten "main" to "heads/main".</remarks>
-public sealed record Branch(string Name, string LocalName, bool IsCurrent, bool IsRemote, string FullName, string? RemoteName);
+/// <param name="CommitId">The full id of the commit the branch points at.</param>
+public sealed record Branch(string Name, string LocalName, bool IsCurrent, bool IsRemote, string FullName, string? RemoteName, string CommitId);

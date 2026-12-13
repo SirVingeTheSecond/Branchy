@@ -3,9 +3,10 @@ namespace Branchy.Services;
 internal static class SynchronizationContextExtensions
 {
     /// <summary>
-    /// Runs the action on the context, or at once on this thread when there is no context.
-    /// In the app the context is the UI thread.
-    /// Tests have none.
+    /// Posts the action to the context, also when this thread runs the context.
+    /// Without a context it runs the action at once on this thread.
+    /// In the app and in the headless tests the context is the UI thread.
+    /// The other tests have none.
     /// </summary>
     public static void PostOrRun(this SynchronizationContext? context, Action action)
     {
