@@ -2,50 +2,25 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-public class FileChangeViewModel
+public class FileChangeViewModel(FileChange change)
+    : FileRowViewModel(change.Path, change.Conflict is null ? LetterOf(change.Kind) : ConflictLetter)
 {
-    // Git separates the folders of a path with a forward slash on every platform.
-    private const char PathSeparator = '/';
+    private const string ConflictLetter = "U";
 
-    public FileChangeViewModel(FileChange change)
+    public FileChange Change { get; } = change;
+
+    public DiffSource Source { get; } = new DiffSource.WorkingTreeFile(change);
+
+    public string? ConflictText { get; } = change.Conflict switch
     {
-        Change = change;
-
-        var lastSeparator = Path.LastIndexOf(PathSeparator);
-        FileName = Path[(lastSeparator + 1)..];
-        Folder = lastSeparator < 0 ? string.Empty : Path[..lastSeparator];
-        KindLetter = change.Kind switch
-        {
-            FileChangeKind.Modified => "M",
-            FileChangeKind.Added => "A",
-            FileChangeKind.Deleted => "D",
-            FileChangeKind.Renamed => "R",
-            FileChangeKind.Untracked => "?",
-            _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "Unknown file change kind.")
-        };
-        ConflictText = change.Conflict switch
-        {
-            null => null,
-            ConflictKind.BothModified => "Both modified",
-            ConflictKind.BothAdded => "Both added",
-            ConflictKind.BothDeleted => "Both deleted",
-            ConflictKind.AddedByUs => "Added by us",
-            ConflictKind.AddedByThem => "Added by them",
-            ConflictKind.DeletedByUs => "Deleted by us",
-            ConflictKind.DeletedByThem => "Deleted by them",
-            _ => throw new ArgumentOutOfRangeException(nameof(change), change.Conflict, "Unknown conflict kind.")
-        };
-    }
-
-    public FileChange Change { get; }
-
-    public string Path => Change.Path;
-
-    public string FileName { get; }
-
-    public string Folder { get; }
-
-    public string KindLetter { get; }
-
-    public string? ConflictText { get; }
+        null => null,
+        ConflictKind.BothModified => "Both modified",
+        ConflictKind.BothAdded => "Both added",
+        ConflictKind.BothDeleted => "Both deleted",
+        ConflictKind.AddedByUs => "Added by us",
+        ConflictKind.AddedByThem => "Added by them",
+        ConflictKind.DeletedByUs => "Deleted by us",
+        ConflictKind.DeletedByThem => "Deleted by them",
+        _ => throw new ArgumentOutOfRangeException(nameof(change), change.Conflict, "Unknown conflict kind.")
+    };
 }

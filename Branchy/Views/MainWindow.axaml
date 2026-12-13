@@ -22,6 +22,18 @@
     <KeyBinding Gesture="{x:Static views:Shortcuts.NewBranch}" Command="{Binding Workspace.Branches.NewBranchCommand}" />
   </Window.KeyBindings>
 
+  <Window.Styles>
+    <Style Selector="Grid.selectedRowArea.commitFilesShown > Border.changesPane, Grid.selectedRowArea.commitFilesShown > Grid > :is(Control).commitMessage">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.selectedRowArea:not(.commitFilesShown) > Border.commitFilesPane">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.selectedRowArea.commitFilesShown > Grid > Border.diffPane">
+      <Setter Property="Grid.RowSpan" Value="3" />
+    </Style>
+  </Window.Styles>
+
   <DockPanel>
 
     <Border DockPanel.Dock="Top" Classes="chrome" BorderThickness="0,0,0,1">
@@ -230,19 +242,28 @@
 
           <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
 
-          <Grid Grid.Row="2">
+          <Grid Grid.Row="2" Classes="selectedRowArea" Classes.commitFilesShown="{Binding !IsWorkingTreeShown}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="320" MinWidth="160" />
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" MinWidth="200" />
             </Grid.ColumnDefinitions>
 
-            <Border Classes="pane">
+            <Border Classes="pane changesPane">
               <DockPanel>
                 <Border DockPanel.Dock="Top" Classes="paneHeader">
                   <TextBlock Text="Changes" />
                 </Border>
                 <views:ChangesView DataContext="{Binding Changes}" />
+              </DockPanel>
+            </Border>
+
+            <Border Classes="pane commitFilesPane">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="paneHeader">
+                  <TextBlock Text="{Binding CommitFiles.Files.Count, StringFormat='Files ({0})'}" />
+                </Border>
+                <views:CommitFilesView DataContext="{Binding CommitFiles}" />
               </DockPanel>
             </Border>
 
@@ -255,7 +276,7 @@
                 <RowDefinition Height="120" MinHeight="80" />
               </Grid.RowDefinitions>
 
-              <Border Classes="pane">
+              <Border Classes="pane diffPane">
                 <DockPanel>
                   <Border DockPanel.Dock="Top" Classes="paneHeader">
                     <TextBlock Text="Diff" />
@@ -264,9 +285,9 @@
                 </DockPanel>
               </Border>
 
-              <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+              <GridSplitter Grid.Row="1" Classes="commitMessage" ResizeDirection="Rows" />
 
-              <Border Grid.Row="2" Classes="pane">
+              <Border Grid.Row="2" Classes="pane commitMessage">
                 <DockPanel>
                   <Border DockPanel.Dock="Top" Classes="paneHeader">
                     <TextBlock Text="Commit message" />

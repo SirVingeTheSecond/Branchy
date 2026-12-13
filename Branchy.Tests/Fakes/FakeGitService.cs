@@ -65,6 +65,12 @@ public class FakeGitService : IGitService
     public Task ReadLogAsync(string workingTree, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, CommitComparison comparison, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CommitFileChange>>([]);
+
+    public Task<DiffOutput> GetCommitDiffAsync(RepositoryLocation location, CommitComparison comparison, CommitFileChange file, CancellationToken cancellationToken) =>
+        Task.FromResult(new DiffOutput(Diff, IsOverLimit: false));
+
     public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stash>>([]);

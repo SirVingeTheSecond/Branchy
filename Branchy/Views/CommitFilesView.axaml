@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             x:Class="Branchy.Views.CommitFilesView"
+             x:DataType="vm:CommitFilesViewModel">
+  <TableView Name="CommitFileList"
+             ItemsSource="{Binding Files}"
+             SelectedItem="{Binding SelectedFile}">
+    <TableView.Columns>
+      <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+      <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+      <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+    </TableView.Columns>
+  </TableView>
+</UserControl>

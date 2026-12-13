@@ -167,8 +167,15 @@ public class Repository : IDisposable
     }
 
     // A diff takes no lock so that a slow push never delays it.
-    public Task<DiffOutput> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
-        GitOperation.GetWorkingTreeDiffAsync(_git, Location, change, cancellationToken);
+    public Task<DiffOutput> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
+    {
+        DiffSource.WorkingTreeFile file => GitOperation.GetWorkingTreeDiffAsync(_git, Location, file.Change, cancellationToken),
+        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Location, file.Comparison, file.File, cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown diff source.")
+    };
+
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(CommitComparison comparison, CancellationToken cancellationToken) =>
+        _git.GetCommitFilesAsync(Location, comparison, cancellationToken);
 
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Location.WorkingTree, cancellationToken);
 

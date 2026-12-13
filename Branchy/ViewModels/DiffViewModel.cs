@@ -67,33 +67,33 @@ public partial class DiffViewModel : ViewModelBase
     public string SelectedText =>
         string.Join('\n', Selection.SelectedIndexes.Order().Select(index => Rows[index].Text));
 
-    // Line operations need the text diff of one modified or added file that git decodes as UTF-8.
+    // Line operations need the text diff of one modified or added working tree file that git decodes as UTF-8.
     // A deleted file has no lines on the side a line operation would change.
     // A type change, such as a file replaced by a symbolic link, is the deletion of one file and the addition of another.
     // A staged rename would leave the deletion of its old path staged.
     // An invalid UTF-8 byte would be written back as U+FFFD.
     private FileChange? ChangeOfSelectedLines =>
         HasFile
-        && _shown is { TextFile: not null, IsUtf8: true, Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added, Conflict: null } change }
+        && _shown is { TextFile: not null, IsUtf8: true, Source: DiffSource.WorkingTreeFile { Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added, Conflict: null } change } }
         && !SelectedLines().IsEmpty
             ? change
             : null;
 
     // No file keeps the diff because a refresh of the file list selects no file for a moment before it selects the same file again.
     // After the diff changed the first changed line at or after the first selected row is selected, as lazygit does after staging a line.
-    public Task ShowAsync(FileChangeViewModel? change)
+    public Task ShowAsync(DiffSource? source)
     {
-        _latestShow = ReadAndShowAsync(change);
+        _latestShow = ReadAndShowAsync(source);
         return _latestShow;
     }
 
     public override void Dispose() => _diffRead.Cancel();
 
-    private async Task ReadAndShowAsync(FileChangeViewModel? change)
+    private async Task ReadAndShowAsync(DiffSource? source)
     {
-        HasFile = change is not null;
+        HasFile = source is not null;
         NotifyLineCommands();
-        if (change is null)
+        if (source is null)
         {
             _diffRead.Cancel();
             return;
@@ -101,7 +101,7 @@ public partial class DiffViewModel : ViewModelBase
 
         try
         {
-            await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), output => ShowOutput(change.Change, output));
+            await _diffRead.RunAsync(token => _repository.GetDiffAsync(source, token), output => ShowOutput(source, output));
         }
         catch (GitException) when (_repository.IsRereadPending(RepositoryAreas.Status))
         {
@@ -118,9 +118,9 @@ public partial class DiffViewModel : ViewModelBase
 
     // A path filter makes git print one file, or two for a type change.
     // A file that changed back since the status was read has no diff.
-    private void ShowOutput(FileChange change, DiffOutput output)
+    private void ShowOutput(DiffSource source, DiffOutput output)
     {
-        var isSameFile = _shown?.Change == change;
+        var isSameFile = _shown?.Source == source;
         if (isSameFile && _shown!.Output == output)
         {
             return;
@@ -128,7 +128,7 @@ public partial class DiffViewModel : ViewModelBase
 
         var firstSelectedRow = isSameFile ? Selection.SelectedIndexes.DefaultIfEmpty(-1).Min() : -1;
         var files = output.IsOverLimit ? [] : DiffParser.Parse(output.Text);
-        Show(new ShownDiff(change, output, files, IsLargeDiffShown: isSameFile && _shown!.IsLargeDiffShown));
+        Show(new ShownDiff(source, output, files, IsLargeDiffShown: isSameFile && _shown!.IsLargeDiffShown));
         if (firstSelectedRow >= 0)
         {
             SelectFirstChangedLineFrom(firstSelectedRow);
@@ -157,7 +157,7 @@ public partial class DiffViewModel : ViewModelBase
             CanShowLargeDiff = false;
         }
 
-        LineNote = shown is { TextFile: not null, IsUtf8: false }
+        LineNote = shown is { TextFile: not null, IsUtf8: false, Source: DiffSource.WorkingTreeFile }
             ? "Lines of this file cannot be staged because it is not UTF-8."
             : null;
         NotifyLineCommands();
@@ -230,7 +230,7 @@ public partial class DiffViewModel : ViewModelBase
         DiscardLinesCommand.NotifyCanExecuteChanged();
     }
 
-    private record ShownDiff(FileChange Change, DiffOutput Output, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
+    private record ShownDiff(DiffSource Source, DiffOutput Output, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
     {
         public FileDiff? TextFile { get; } = Files is [{ Kind: FileDiffKind.Text } file] ? file : null;
 

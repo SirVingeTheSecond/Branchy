@@ -67,8 +67,9 @@ public class DiffViewModelTests : IDisposable
         IEnumerable<FileChangeViewModel> changes = isStaged
             ? workspace.Changes.StagedChanges
             : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
+        var source = changes.Single(change => change.Path == path).Source;
 
-        await workspace.Diff.ShowAsync(changes.Single(change => change.Path == path));
+        await workspace.Diff.ShowAsync(source);
         if (fileKind == "large diff after Show diff")
         {
             workspace.Diff.ShowLargeDiffCommand.Execute(null);
@@ -171,7 +172,7 @@ public class DiffViewModelTests : IDisposable
         var heldWrite = new TaskCompletionSource();
         _context.Git.NextCommandHold = heldWrite;
         var running = workspace.Repository.RunAsync(operation, TestContext.Current.CancellationToken);
-        var failingShow = workspace.Diff.ShowAsync(workspace.Changes.SelectedChange);
+        var failingShow = workspace.Diff.ShowAsync(workspace.Changes.SelectedChange?.Source);
 
         failingDiff.SetException(new GitException(DiffFailure));
         await failingShow;

@@ -27,6 +27,7 @@ public class WorkspaceViewModel : ViewModelBase
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
         History = new HistoryViewModel(repository, time, errorBanner);
         Stashes = new StashesViewModel(repository, dialogs.Confirm, dialogs.AskStash, errorBanner);
+        CommitFiles = new CommitFilesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
         OperationBanner = new OperationBannerViewModel(repository, CommitMessage, dialogs.Confirm, errorBanner);
@@ -52,6 +53,8 @@ public class WorkspaceViewModel : ViewModelBase
         }
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
+        History.PropertyChanged += OnHistoryPropertyChanged;
+        CommitFiles.PropertyChanged += OnCommitFilesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
         repository.ProgressChanged += OnProgressChanged;
@@ -61,7 +64,7 @@ public class WorkspaceViewModel : ViewModelBase
         fileWatcher.Watch(repository.Location);
 
         // The changes select the first conflicted file before the workspace listens to the selection.
-        _ = Diff.ShowAsync(Changes.SelectedChange);
+        ShowSelectedDiff();
     }
 
     public Repository Repository { get; }
@@ -73,6 +76,10 @@ public class WorkspaceViewModel : ViewModelBase
     public StashesViewModel Stashes { get; }
 
     public HistoryViewModel History { get; }
+
+    public CommitFilesViewModel CommitFiles { get; }
+
+    public bool IsWorkingTreeShown => History.SelectedRow is null or { Commit.IsWorkingTree: true };
 
     public DiffViewModel Diff { get; }
 
@@ -135,6 +142,7 @@ public class WorkspaceViewModel : ViewModelBase
         Branches.Dispose();
         Stashes.Dispose();
         History.Dispose();
+        CommitFiles.Dispose();
         Diff.Dispose();
         CommitMessage.Dispose();
         OperationBanner.Dispose();
@@ -206,11 +214,34 @@ public class WorkspaceViewModel : ViewModelBase
         OnPropertyChanged(nameof(OperationInProgressText));
     }
 
+    // The diff pane follows the selected file of the pane beside it.
+    // A refresh replaces the working tree files while a commit is shown and must leave its diff alone.
     private void OnChangesPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(ChangesViewModel.SelectedChange))
+        if (args.PropertyName == nameof(ChangesViewModel.SelectedChange) && IsWorkingTreeShown)
         {
-            _ = Diff.ShowAsync(Changes.SelectedChange);
+            ShowSelectedDiff();
         }
     }
+
+    private void OnCommitFilesPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(CommitFilesViewModel.SelectedFile) && !IsWorkingTreeShown)
+        {
+            ShowSelectedDiff();
+        }
+    }
+
+    private void OnHistoryPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(HistoryViewModel.SelectedRow))
+        {
+            OnPropertyChanged(nameof(IsWorkingTreeShown));
+            _ = CommitFiles.ShowAsync(IsWorkingTreeShown ? null : History.SelectedRow!.Commit);
+            ShowSelectedDiff();
+        }
+    }
+
+    private void ShowSelectedDiff() =>
+        _ = Diff.ShowAsync(IsWorkingTreeShown ? Changes.SelectedChange?.Source : CommitFiles.SelectedFile?.Source);
 }

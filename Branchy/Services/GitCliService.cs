@@ -186,6 +186,29 @@ public partial class GitCliService : IGitService
         return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", ThreeContextLinesOption, headTree, "--", relativePath], cancellationToken);
     }
 
+    // A combined diff of all parents would have a column of signs per parent that the diff pane does not parse.
+    // Both reads go through ReadDiffAsync so that a partial clone can download the files without a timeout.
+    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, CommitComparison comparison, CancellationToken cancellationToken)
+    {
+        var output = await ReadDiffAsync(
+            location, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(comparison)], cancellationToken);
+        return output.IsOverLimit
+            ? throw new InvalidOperationException($"The list of the files that commit {comparison.Id} changed is larger than the limit of {DiffOutput.MaxDiffMebibytes} MiB.")
+            : DiffTreeParser.Parse(output.Text);
+    }
+
+    // Git detects a rename only when both of its paths pass the path filter.
+    public Task<DiffOutput> GetCommitDiffAsync(RepositoryLocation location, CommitComparison comparison, CommitFileChange file, CancellationToken cancellationToken) =>
+        ReadDiffAsync(
+            location,
+            ["diff-tree", "-p", "--no-commit-id", "-M", ThreeContextLinesOption, .. ComparedCommits(comparison), "--", file.Path, .. file.OriginalPath is null ? Array.Empty<string>() : [file.OriginalPath]],
+            cancellationToken);
+
+    // A root commit and a commit at the boundary of a shallow clone have no parent.
+    // "--root" compares them with the empty tree.
+    private static string[] ComparedCommits(CommitComparison comparison) =>
+        comparison.ParentId is null ? ["--root", comparison.Id] : [comparison.ParentId, comparison.Id];
+
     // A promisor remote makes the repository a partial clone.
     // Git downloads a missing file from that remote when a diff needs it.
     private async Task<bool> IsPartialCloneAsync(string workingTree)
