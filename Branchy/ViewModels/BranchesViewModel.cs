@@ -1,11 +1,15 @@
 using System.Collections.ObjectModel;
-using Branchy.Models;
 using Branchy.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-public sealed class BranchesViewModel : ViewModelBase
+/// <summary>
+/// Lists the branches in the order git gives them.
+/// Git sorts them by their full name and so lists the local branches before the remote branches.
+/// </summary>
+public sealed partial class BranchesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
 
@@ -13,53 +17,52 @@ public sealed class BranchesViewModel : ViewModelBase
         : base(errorBanner)
     {
         _repository = repository;
-        SwitchCommand = CreateCommand<BranchViewModel>(branch =>
-            branch.IsCurrent ? Task.CompletedTask : repository.RunAsync(GitOperation.Switch(branch.LocalName)));
+        SwitchCommand = CreateCommand(
+            () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.LocalName)),
+            CanSwitch);
 
         Update();
         repository.SnapshotChanged += Update;
     }
 
-    public ObservableCollection<BranchViewModel> LocalBranches { get; } = [];
+    public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
-    public ObservableCollection<BranchViewModel> RemoteBranches { get; } = [];
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SwitchCommand))]
+    public partial BranchViewModel? SelectedBranch { get; set; }
 
-    public bool HasLocalBranches => LocalBranches.Count > 0;
-
-    public bool HasRemoteBranches => RemoteBranches.Count > 0;
-
-    public IAsyncRelayCommand<BranchViewModel> SwitchCommand { get; }
+    public IAsyncRelayCommand SwitchCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;
 
+    // The remote branch of the current branch switches to the current branch and would do nothing.
+    private bool CanSwitch() =>
+        SelectedBranch is { } selected && selected.LocalName != Branches.FirstOrDefault(branch => branch.IsCurrent)?.Name;
+
+    // A refresh after a switch lists the same branches.
+    // Only the current marker moves then and the list keeps its scroll position and selection.
     private void Update()
     {
         var branches = _repository.Snapshot.Branches;
-        Replace(LocalBranches, branches.Where(branch => !branch.IsRemote).ToList());
-        Replace(RemoteBranches, branches.Where(branch => branch.IsRemote).ToList());
-
-        OnPropertyChanged(nameof(HasLocalBranches));
-        OnPropertyChanged(nameof(HasRemoteBranches));
-    }
-
-    // A refresh after a checkout lists the same branches.
-    // Only the current marker moves then and the lists keep their scroll position.
-    private static void Replace(ObservableCollection<BranchViewModel> shown, List<Branch> branches)
-    {
-        if (shown.Select(branch => branch.Name).SequenceEqual(branches.Select(branch => branch.Name)))
+        if (Branches.Select(branch => branch.Name).SequenceEqual(branches.Select(branch => branch.Name)))
         {
-            foreach (var (shownBranch, branch) in shown.Zip(branches))
+            foreach (var (shownBranch, branch) in Branches.Zip(branches))
             {
                 shownBranch.IsCurrent = branch.IsCurrent;
             }
-
-            return;
         }
-
-        shown.Clear();
-        foreach (var branch in branches)
+        else
         {
-            shown.Add(new BranchViewModel(branch));
+            var selectedName = SelectedBranch?.Name;
+            Branches.Clear();
+            foreach (var branch in branches)
+            {
+                Branches.Add(new BranchViewModel(branch));
+            }
+
+            SelectedBranch = Branches.FirstOrDefault(branch => branch.Name == selectedName);
         }
+
+        SwitchCommand.NotifyCanExecuteChanged();
     }
 }

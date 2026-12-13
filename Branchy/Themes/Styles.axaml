@@ -73,10 +73,8 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <Style Selector="Expander">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
+  <!-- Remote branches are dimmed to set them apart from the local branches. -->
+  <Style Selector="TextBlock.remote">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
   </Style>
 </Styles>

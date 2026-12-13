@@ -159,35 +159,27 @@
             <Border DockPanel.Dock="Top" Classes="paneHeader">
               <TextBlock Text="Branches" />
             </Border>
-            <ScrollViewer>
-              <StackPanel>
-                <Expander Header="Local" IsExpanded="True" IsVisible="{Binding HasLocalBranches}">
-                  <ItemsControl ItemsSource="{Binding LocalBranches}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:BranchViewModel">
-                        <Border Background="Transparent" Padding="8,2" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
-                          <DockPanel>
-                            <Ellipse DockPanel.Dock="Right" Width="6" Height="6" Fill="{DynamicResource SystemControlForegroundAccentBrush}" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
-                            <TextBlock Text="{Binding LocalName}" TextTrimming="CharacterEllipsis" />
-                          </DockPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Expander>
-                <Expander Header="Remote" IsExpanded="True" IsVisible="{Binding HasRemoteBranches}">
-                  <ItemsControl ItemsSource="{Binding RemoteBranches}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:BranchViewModel">
-                        <Border Background="Transparent" Padding="8,2" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
-                          <TextBlock Text="{Binding LocalName}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" TextTrimming="CharacterEllipsis" />
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Expander>
-              </StackPanel>
-            </ScrollViewer>
+            <TableView Name="BranchList"
+                       ItemsSource="{Binding Branches}"
+                       SelectedItem="{Binding SelectedBranch}"
+                       DoubleTapped="OnBranchListDoubleTapped">
+              <TableView.Columns>
+                <TableViewColumn Width="20">
+                  <TableViewColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BranchViewModel">
+                      <TextBlock Text="&#x2713;" HorizontalAlignment="Center" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
+                    </DataTemplate>
+                  </TableViewColumn.CellTemplate>
+                </TableViewColumn>
+                <TableViewColumn Header="Name" Width="*">
+                  <TableViewColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BranchViewModel">
+                      <TextBlock Text="{Binding Name}" Classes.remote="{Binding IsRemote}" />
+                    </DataTemplate>
+                  </TableViewColumn.CellTemplate>
+                </TableViewColumn>
+              </TableView.Columns>
+            </TableView>
           </DockPanel>
         </Border>
 

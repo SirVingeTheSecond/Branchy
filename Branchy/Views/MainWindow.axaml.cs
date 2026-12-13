@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -87,12 +88,14 @@ public sealed partial class MainWindow : Window
     private void OnExitClick(object? sender, RoutedEventArgs args) => Close();
 
     // Avalonia has no command binding for a double tap.
-    private void OnBranchDoubleTapped(object? sender, TappedEventArgs args)
+    // A double tap on the column headers switches nothing.
+    // Execute runs the command without asking CanExecute.
+    private void OnBranchListDoubleTapped(object? sender, TappedEventArgs args)
     {
-        if (sender is Control { DataContext: BranchViewModel branch }
-            && DataContext is MainWindowViewModel { Workspace: { } workspace })
+        var isOnRow = (args.Source as Visual)?.FindAncestorOfType<TableViewRow>(includeSelf: true) is not null;
+        if (isOnRow && sender is TableView { DataContext: BranchesViewModel branches } && branches.SwitchCommand.CanExecute(null))
         {
-            workspace.Branches.SwitchCommand.Execute(branch);
+            branches.SwitchCommand.Execute(null);
         }
     }
 }
