@@ -75,7 +75,7 @@ public sealed class BranchesViewModelTests
     // The answer to the question is the first argument.
     [Theory]
     [InlineData("conflict", false, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.None, null)]
-    [InlineData("conflict", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.Merge, "Git stopped on a conflict.*")]
+    [InlineData("conflict", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.Merge, null)]
     [InlineData("conflict with file.txt changed", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.None, "Local changes would be overwritten.*")]
     [InlineData("unrelated histories", true, null, OperationInProgress.None, "Refusing to merge unrelated histories")]
     public async Task Merge_WithPredictedConflicts_AsksFirst(

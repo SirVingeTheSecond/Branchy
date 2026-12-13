@@ -31,4 +31,20 @@ public static class WindowInput
 
         Dispatcher.UIThread.RunJobs();
     }
+
+    // Alt with the access key of a menu opens it and the access key of an item runs the item.
+    // Avalonia matches an access key by the text its key types.
+    public static void ChooseMenuItem(Window window, Key menu, Key item)
+    {
+        Type(window, menu, RawInputModifiers.Alt);
+        Type(window, item, RawInputModifiers.None);
+    }
+
+    private static void Type(Window window, Key letter, RawInputModifiers modifiers)
+    {
+        var text = letter.ToString().ToLowerInvariant();
+        window.KeyPress(letter, modifiers, PhysicalKey.None, text);
+        window.KeyRelease(letter, modifiers, PhysicalKey.None, text);
+        Dispatcher.UIThread.RunJobs();
+    }
 }

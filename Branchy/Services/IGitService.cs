@@ -177,6 +177,21 @@ public interface IGitService
     Task MergeAsync(string repositoryPath, string branchName);
 
     /// <summary>
+    /// Returns the message git prepared for the merge in progress, or null when there is none.
+    /// </summary>
+    Task<string?> GetMergeMessageAsync(RepositoryFolders folders);
+
+    /// <summary>
+    /// Ends the stopped operation and returns HEAD, the index and the working tree to their state before it.
+    /// </summary>
+    Task AbortAsync(string repositoryPath, OperationInProgress operation);
+
+    /// <summary>
+    /// Commits the resolved conflicts of the stopped operation with git's prepared message and goes on with it.
+    /// </summary>
+    Task ContinueAsync(string repositoryPath, OperationInProgress operation);
+
+    /// <summary>
     /// Restores the working tree file from the index.
     /// Staged changes to the file are kept.
     /// </summary>

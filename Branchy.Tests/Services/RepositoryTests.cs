@@ -21,21 +21,25 @@ public sealed class RepositoryTests
 
     private readonly FakeGitService _git = new();
 
-    [Fact]
-    public async Task RunAsync_WithAFailingPull_RethrowsAndStillPublishesTheStatusAndTheMerge()
+    // A pull that stops on a conflict leaves a merge in progress.
+    // A stash pop that stops on a conflict leaves no operation in progress.
+    [Theory]
+    [InlineData(OperationInProgress.Merge, false)]
+    [InlineData(OperationInProgress.None, true)]
+    public async Task RunAsync_WithAConflict_PublishesTheStatusAndThrowsOnlyWithoutAnOperationInProgress(OperationInProgress operation, bool throws)
     {
         var repository = await OpenAsync();
         var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Conflicted, IsStaged: false)] };
-        var mergingHead = _git.Head with { OperationInProgress = OperationInProgress.Merge };
+        var stoppedHead = _git.Head with { OperationInProgress = operation };
         _git.Status = conflictedStatus;
-        _git.Head = mergingHead;
+        _git.Head = stoppedHead;
         _git.NextFailure = new GitException("CONFLICT (content): Merge conflict in file.txt");
 
-        var pull = () => repository.RunAsync(GitOperation.Pull, TestContext.Current.CancellationToken);
+        var failure = await Record.ExceptionAsync(() => repository.RunAsync(GitOperation.Pull, TestContext.Current.CancellationToken));
 
-        await pull.Should().ThrowAsync<GitException>();
+        (failure is GitException).Should().Be(throws);
         repository.Snapshot.Status.Should().Be(conflictedStatus);
-        repository.Snapshot.Head.Should().Be(mergingHead);
+        repository.Snapshot.Head.Should().Be(stoppedHead);
     }
 
     // A push and a fetch leave the index alone and therefore let a stage run beside them.

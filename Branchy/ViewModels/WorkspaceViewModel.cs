@@ -36,6 +36,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Branches = new BranchesViewModel(repository, confirm, askBranchName, errorBanner);
         Diff = new DiffViewModel(repository, confirm, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
+        OperationBanner = new OperationBannerViewModel(repository, Commit, confirm, errorBanner);
         CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
@@ -77,6 +78,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
 
     public CommitViewModel Commit { get; }
 
+    public OperationBannerViewModel OperationBanner { get; }
+
     public CommandLogViewModel CommandLog { get; }
 
     /// <summary>
@@ -100,15 +103,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
     /// The operation git stopped halfway, such as "Merging".
     /// Empty when none is in progress.
     /// </summary>
-    public string OperationInProgressText => Repository.Snapshot.Head.OperationInProgress switch
-    {
-        OperationInProgress.None => string.Empty,
-        OperationInProgress.Merge => "Merging",
-        OperationInProgress.Rebase => "Rebasing",
-        OperationInProgress.CherryPick => "Cherry-picking",
-        OperationInProgress.Revert => "Reverting",
-        var operation => throw new ArgumentOutOfRangeException(nameof(OperationInProgress), operation, "Unknown operation in progress.")
-    };
+    public string OperationInProgressText => OperationInProgressNames.Of(Repository.Snapshot.Head.OperationInProgress);
 
     /// <summary>
     /// The running remote operation and its newest step, such as "Pushing: Writing objects 45%".
@@ -166,6 +161,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Branches.Dispose();
         Diff.Dispose();
         Commit.Dispose();
+        OperationBanner.Dispose();
         CommandLog.Dispose();
         Repository.Dispose();
     }

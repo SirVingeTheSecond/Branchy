@@ -42,6 +42,9 @@ public sealed partial class GitCliService : IGitService
     private const string NoFile = "/dev/null";
     internal const string BranchRefPrefix = "refs/heads/";
 
+    // A merge writes the message it prepared into this file of the git folder.
+    private const string MergeMessageFile = "MERGE_MSG";
+
     // A rebase writes the branch it rebases into this file of its folder.
     private const string RebaseHeadNameFile = "head-name";
 
@@ -309,6 +312,26 @@ public sealed partial class GitCliService : IGitService
     public Task MergeAsync(string repositoryPath, string branchName) =>
         WriteAsync(repositoryPath, ["merge", "--no-edit", branchName]);
 
+    // A merge that ends while the file is read leaves no message.
+    public async Task<string?> GetMergeMessageAsync(RepositoryFolders folders)
+    {
+        try
+        {
+            return await File.ReadAllTextAsync(Path.Combine(folders.GitFolder, MergeMessageFile));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public Task AbortAsync(string repositoryPath, OperationInProgress operation) =>
+        WriteAsync(repositoryPath, [CommandOf(operation), "--abort"]);
+
+    // GIT_EDITOR keeps the message git prepared for each commit.
+    public Task ContinueAsync(string repositoryPath, OperationInProgress operation) =>
+        WriteAsync(repositoryPath, [CommandOf(operation), "--continue"]);
+
     public Task RestoreAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["restore", "--worktree", "--", relativePath]);
 
@@ -476,6 +499,16 @@ public sealed partial class GitCliService : IGitService
     // Anything else, such as "detached HEAD" in a rebase, names no branch.
     private static string? BranchNameOf(string? refName) =>
         refName is not null && refName.StartsWith(BranchRefPrefix, StringComparison.Ordinal) ? refName[BranchRefPrefix.Length..] : null;
+
+    // Each operation that git can stop halfway is continued and aborted through its own command.
+    private static string CommandOf(OperationInProgress operation) => operation switch
+    {
+        OperationInProgress.Merge => "merge",
+        OperationInProgress.Rebase => "rebase",
+        OperationInProgress.CherryPick => "cherry-pick",
+        OperationInProgress.Revert => "revert",
+        _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "No operation is in progress.")
+    };
 
     private static string SideOption(ConflictSide side) => side switch
     {

@@ -60,6 +60,8 @@
             <MenuItem Header="New _branch..." Command="{Binding Branches.NewBranchCommand}" InputGesture="{x:Static views:Shortcuts.NewBranch}" />
             <MenuItem Header="_Switch branch" Command="{Binding Branches.SwitchCommand}" />
             <MenuItem Header="_Merge selected branch" Command="{Binding Branches.MergeCommand}" />
+            <MenuItem Header="_Abort operation..." Command="{Binding OperationBanner.AbortCommand}" />
+            <MenuItem Header="C_ontinue operation" Command="{Binding OperationBanner.ContinueCommand}" />
             <Separator />
             <MenuItem Header="P_ull" Command="{Binding PullCommand}" InputGesture="{x:Static views:Shortcuts.Pull}" />
             <MenuItem Header="_Push" Command="{Binding PushCommand}" InputGesture="{x:Static views:Shortcuts.Push}" />
@@ -124,6 +126,22 @@
                    TextWrapping="Wrap"
                    VerticalAlignment="Center"
                    Margin="8,4" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top"
+            DataContext="{Binding Workspace.OperationBanner}"
+            x:DataType="vm:OperationBannerViewModel"
+            IsVisible="{Binding IsVisible, FallbackValue=False}"
+            Classes="chrome"
+            BorderBrush="{DynamicResource SystemControlHighlightAccentBrush}"
+            BorderThickness="0,0,0,1">
+      <DockPanel Margin="8,4">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+          <Button Content="Abort..." Command="{Binding AbortCommand}" ToolTip.Tip="End the operation and return to the state before it" />
+          <Button Content="Continue" Command="{Binding ContinueCommand}" ToolTip.Tip="{Binding ContinueToolTip}" ToolTip.ShowOnDisabled="True" />
+        </StackPanel>
+        <TextBlock Text="{Binding Text}" FontWeight="SemiBold" VerticalAlignment="Center" />
       </DockPanel>
     </Border>
 

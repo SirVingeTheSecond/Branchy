@@ -120,6 +120,8 @@ public sealed class Repository : IDisposable
     /// <summary>
     /// Runs the operation once the commands holding its locks have finished, then reads the areas it changed.
     /// A failed operation still reads them before its failure is thrown.
+    /// An operation that stops on a conflict and leaves a merge, rebase, cherry-pick or revert in progress ends without a failure.
+    /// The snapshot then shows the operation and its conflicts.
     /// A cancellation stops the wait for the locks and stops a remote command.
     /// </summary>
     public async Task RunAsync(GitOperation operation, CancellationToken cancellationToken = default)
@@ -252,6 +254,11 @@ public sealed class Repository : IDisposable
         _git.GetMergeConflictsAsync(Path, branchName, cancellationToken);
 
     /// <summary>
+    /// Returns the message git prepared for the merge in progress, or null when there is none.
+    /// </summary>
+    public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Folders);
+
+    /// <summary>
     /// Reads the diff of the staged or unstaged change.
     /// An untracked file is shown as a new file.
     /// </summary>
@@ -273,11 +280,21 @@ public sealed class Repository : IDisposable
         {
             await operation.Run(_git, Path, onProgress, cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
             // A failed command can still have changed the repository.
             // A pull that stops on a conflict is one example.
             await ReadIgnoringFailureAsync(operation.Changes);
+
+            // The user resolves the conflicts of an operation in progress and continues it.
+            // A stash pop that stops on a conflict leaves no operation in progress and its failure is thrown.
+            var isConflict = exception is GitException { Kind: GitErrorKind.Conflict };
+            var isOperationInProgress = Snapshot.Head.OperationInProgress != OperationInProgress.None;
+            if (isConflict && isOperationInProgress)
+            {
+                return;
+            }
+
             throw;
         }
 
