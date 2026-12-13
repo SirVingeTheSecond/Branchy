@@ -39,6 +39,10 @@ public interface IGitService
 
     Task RenameBranchAsync(string workingTree, string localBranchName, string newLocalBranchName);
 
+    Task DeleteBranchAsync(string workingTree, string localBranchName);
+
+    Task ForceDeleteBranchAsync(string workingTree, string localBranchName);
+
     Task<string?> FormatBranchNameAsync(string workingTree, string typedName);
 
     Task StageAsync(string workingTree, string relativePath);

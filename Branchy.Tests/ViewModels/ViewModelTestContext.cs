@@ -16,8 +16,9 @@ public class ViewModelTestContext
 
     public ErrorBannerViewModel ErrorBanner { get; } = new();
 
-    // The answer to every confirmation.
-    public bool Confirms { get; set; }
+    public Func<Confirmation, bool> Answer { get; set; } = _ => false;
+
+    public List<Confirmation> Confirmations { get; } = [];
 
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
@@ -30,5 +31,9 @@ public class ViewModelTestContext
     public MainWindowViewModel CreateMainWindowViewModel() =>
         new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _time, ErrorBanner);
 
-    private Task<bool> ConfirmAsync(Confirmation confirmation) => Task.FromResult(Confirms);
+    private Task<bool> ConfirmAsync(Confirmation confirmation)
+    {
+        Confirmations.Add(confirmation);
+        return Task.FromResult(Answer(confirmation));
+    }
 }

@@ -82,6 +82,12 @@ public class GitOperation
             RepositoryAreas.Branches | RepositoryAreas.Head,
             (git, location) => git.RenameBranchAsync(location.WorkingTree, localBranchName, newLocalBranchName));
 
+    public static GitOperation DeleteBranch(string localBranchName) =>
+        IndexWrite("Deleting branch", RepositoryAreas.Branches, (git, location) => git.DeleteBranchAsync(location.WorkingTree, localBranchName));
+
+    public static GitOperation ForceDeleteBranch(string localBranchName) =>
+        IndexWrite("Deleting branch", RepositoryAreas.Branches, (git, location) => git.ForceDeleteBranchAsync(location.WorkingTree, localBranchName));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =

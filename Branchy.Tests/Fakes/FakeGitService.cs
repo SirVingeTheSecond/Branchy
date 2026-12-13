@@ -93,6 +93,10 @@ public class FakeGitService : IGitService
     public Task RenameBranchAsync(string workingTree, string localBranchName, string newLocalBranchName) =>
         RecordAsync($"branch -m {localBranchName} {newLocalBranchName}");
 
+    public Task DeleteBranchAsync(string workingTree, string localBranchName) => RecordAsync($"branch -d {localBranchName}");
+
+    public Task ForceDeleteBranchAsync(string workingTree, string localBranchName) => RecordAsync($"branch -D {localBranchName}");
+
     public Task<string?> FormatBranchNameAsync(string workingTree, string typedName) => Task.FromResult<string?>(typedName);
 
     public Task StageAsync(string workingTree, string relativePath) => RecordAsync($"stage {relativePath}");

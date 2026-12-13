@@ -11,12 +11,14 @@
     <TableView.KeyBindings>
       <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
       <KeyBinding Gesture="{x:Static views:Shortcuts.Rename}" Command="{Binding RenameCommand}" />
+      <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DeleteCommand}" />
     </TableView.KeyBindings>
     <TableView.ContextMenu>
       <ContextMenu>
         <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
         <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
         <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="{x:Static views:Shortcuts.Rename}" />
+        <MenuItem Header="_Delete..." Command="{Binding DeleteCommand}" InputGesture="{x:Static views:Shortcuts.Delete}" />
       </ContextMenu>
     </TableView.ContextMenu>
     <TableView.Columns>

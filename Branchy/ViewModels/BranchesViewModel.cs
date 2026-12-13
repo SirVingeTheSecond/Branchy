@@ -9,15 +9,18 @@ namespace Branchy.ViewModels;
 public partial class BranchesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
+    private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
 
     public BranchesViewModel(
         Repository repository,
+        Func<Confirmation, Task<bool>> confirm,
         Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
+        _confirm = confirm;
         _askBranchName = askBranchName;
         SwitchCommand = CreateCommand(
             () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.Branch.LocalName)),
@@ -29,6 +32,7 @@ public partial class BranchesViewModel : ViewModelBase
             () => CreateBranchAsync(SelectedBranch!.Branch.FullName, SelectedBranch.Branch.Name),
             () => SelectedBranch is not null);
         RenameCommand = CreateCommand(RenameAsync, () => SelectedBranch is { Branch.IsRemote: false });
+        DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { Branch: { IsRemote: false, IsCurrent: false } });
 
         OnSnapshotChanged();
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -37,7 +41,7 @@ public partial class BranchesViewModel : ViewModelBase
     public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand), nameof(DeleteCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
@@ -47,6 +51,8 @@ public partial class BranchesViewModel : ViewModelBase
     public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
 
     public IAsyncRelayCommand RenameCommand { get; }
+
+    public IAsyncRelayCommand DeleteCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
 
@@ -76,6 +82,31 @@ public partial class BranchesViewModel : ViewModelBase
                 var refusal = await _repository.ValidateBranchNameAsync(answer.Name, renamedLocalName: localName);
                 return refusal ?? await RunOrRefuseAsync(GitOperation.RenameBranch(localName, answer.Name));
             });
+    }
+
+    // Git decides whether the branch is merged.
+    // lazygit asks the same second question before it forces the delete.
+    private async Task DeleteAsync()
+    {
+        var localName = SelectedBranch!.Branch.LocalName;
+        if (!await _confirm(new Confirmation($"Delete the branch {localName}?", "Delete")))
+        {
+            return;
+        }
+
+        try
+        {
+            await _repository.RunAsync(GitOperation.DeleteBranch(localName));
+        }
+        catch (GitException exception) when (exception.Kind == GitErrorKind.BranchNotFullyMerged)
+        {
+            var forceQuestion = new Confirmation(
+                $"{localName} has commits that no other branch has. Delete it and those commits anyway?", "Delete anyway");
+            if (await _confirm(forceQuestion))
+            {
+                await _repository.RunAsync(GitOperation.ForceDeleteBranch(localName));
+            }
+        }
     }
 
     // Git's refusal goes to the name window so that the user can correct the typed name.
@@ -119,5 +150,6 @@ public partial class BranchesViewModel : ViewModelBase
 
         SwitchCommand.NotifyCanExecuteChanged();
         NewBranchCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
     }
 }

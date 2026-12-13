@@ -1,12 +1,16 @@
 using Branchy.Services;
+using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public class CommitMessageViewModelTests
+public class CommitMessageViewModelTests : IDisposable
 {
-    private readonly ViewModelTestContext _context = new();
+    private readonly ViewModelTestContext _context = new() { Answer = _ => true };
+    private readonly TemporaryGitRepository _gitRepository = new();
+
+    public void Dispose() => _gitRepository.Dispose();
 
     [Theory]
     [InlineData(false, "")]
