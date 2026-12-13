@@ -23,11 +23,6 @@ public class FakeGitService : IGitService
 
     public Exception? NextFailure { get; set; }
 
-    /// <summary>
-    /// Reported by the next pull or push before it is recorded.
-    /// </summary>
-    public GitProgress? NextProgress { get; set; }
-
     public TaskCompletionSource? NextCommandHold { get; set; }
 
     public event Action<CommandLogEntry>? CommandLogged
@@ -75,10 +70,10 @@ public class FakeGitService : IGitService
         Task.FromResult(string.Empty);
 
     public Task PullAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemoteAsync("pull", onProgress, cancellationToken);
+        RecordRemoteAsync("pull", cancellationToken);
 
     public Task PushAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemoteAsync("push", onProgress, cancellationToken);
+        RecordRemoteAsync("push", cancellationToken);
 
     public Task SwitchAsync(string workingTree, string localBranchName) => RecordAsync($"switch {localBranchName}");
 
@@ -101,16 +96,7 @@ public class FakeGitService : IGitService
 
     public Task AddSafeDirectoryAsync(string repositoryPath) => RecordAsync($"trust {repositoryPath}");
 
-    private async Task RecordRemoteAsync(string command, Action<GitProgress> onProgress, CancellationToken cancellationToken)
-    {
-        if (NextProgress is { } step)
-        {
-            NextProgress = null;
-            onProgress(step);
-        }
-
-        await RecordAsync(command).WaitAsync(cancellationToken);
-    }
+    private Task RecordRemoteAsync(string command, CancellationToken cancellationToken) => RecordAsync(command).WaitAsync(cancellationToken);
 
     private async Task RecordAsync(string command)
     {

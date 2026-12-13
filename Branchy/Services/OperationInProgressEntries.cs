@@ -11,4 +11,6 @@ public static class OperationInProgressEntries
     public const string RebaseApply = "rebase-apply";
 
     public const string Sequencer = "sequencer";
+
+    public static readonly string[] All = [MergeHead, CherryPickHead, RevertHead, RebaseMerge, RebaseApply, Sequencer];
 }
