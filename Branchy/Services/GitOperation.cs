@@ -61,6 +61,24 @@ public sealed class GitOperation
             ? git.DeleteUntrackedAsync(path, change.Path)
             : git.RestoreAsync(path, change.Path));
 
+    public static GitOperation StageLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Staging lines",
+            new LineChange(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.ForStage, (git, path, patch) => git.StagePatchAsync(path, patch), Stage(change)));
+
+    public static GitOperation UnstageLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Unstaging lines",
+            new LineChange(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.ForReverse, (git, path, patch) => git.UnstagePatchAsync(path, patch), Unstage(change)));
+
+    public static GitOperation DiscardLines(FileChange change, string shownDiff, LineSelection selection) =>
+        LineWrite(
+            "Discarding lines",
+            new LineChange(change, shownDiff, selection),
+            new LinePatch(PatchBuilder.ForReverse, (git, path, patch) => git.DiscardPatchAsync(path, patch), Discard(change)));
+
     // The first commit of a repository creates its branch.
     public static GitOperation Commit(string message) =>
         IndexWrite("Committing", RepositoryArea.All, (git, path) => git.CommitAsync(path, message));
@@ -94,6 +112,30 @@ public sealed class GitOperation
     private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, string, Task> run) =>
         new(name, changes, RepositoryLocks.Index, (git, path, _, _) => run(git, path));
 
+    // The diff is read again under the index lock and compared with the text the user selected the lines on.
+    // A changed text would make the selection point at other lines.
+    // lazygit avoids the same problem by reading the diff again on every key.
+    // A selection of every changed line runs the operation on the whole file, as lazygit does.
+    // An added, deleted or mode-changed file then keeps its real state.
+    private static GitOperation LineWrite(string name, LineChange lines, LinePatch patch) =>
+        IndexWrite(name, RepositoryArea.Status, async (git, path) =>
+        {
+            var current = await Repository.ReadDiffAsync(git, path, lines.Change, CancellationToken.None);
+            if (current.Text != lines.ShownDiff)
+            {
+                throw new InvalidOperationException($"The diff of {lines.Change.Path} changed after it was shown. Select the lines again.");
+            }
+
+            var diff = DiffParser.Parse(lines.ShownDiff).Single();
+            if (lines.Selection.CoversEveryChangedLineOf(diff))
+            {
+                await patch.WholeFile.Run(git, path, _ => { }, CancellationToken.None);
+                return;
+            }
+
+            await patch.Apply(git, path, patch.Build(lines.Change.Path, diff, lines.Selection));
+        });
+
     // Saving file times only makes later reads faster.
     // When another git keeps the index locked the reads go ahead without it.
     internal static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
@@ -106,4 +148,15 @@ public sealed class GitOperation
         {
         }
     }
+
+    /// <param name="ShownDiff">The diff text the user selected the lines on.</param>
+    private sealed record LineChange(FileChange Change, string ShownDiff, LineSelection Selection);
+
+    /// <param name="Build">Builds the patch from the path, the diff and the selection.</param>
+    /// <param name="Apply">Applies the patch in the repository at the path.</param>
+    /// <param name="WholeFile">The operation on the whole file that a selection of every changed line runs.</param>
+    private sealed record LinePatch(
+        Func<string, FileDiff, LineSelection, string> Build,
+        Func<IGitService, string, string, Task> Apply,
+        GitOperation WholeFile);
 }

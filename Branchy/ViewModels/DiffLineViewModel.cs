@@ -25,8 +25,6 @@ public sealed class DiffLineViewModel(string text, int? hunkIndex = null, DiffLi
 
     public bool IsRemoved => Line?.Kind == DiffLineKind.Removed;
 
-    public bool IsHunkHeader => HunkIndex is not null && Line is null;
-
     /// <summary>
     /// Whether the row is drawn dimmed.
     /// Every row but a hunk line is.

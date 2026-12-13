@@ -35,4 +35,7 @@ public sealed class LineSelection
     public bool Contains(int hunkIndex, int lineIndex) => _lines.Contains((hunkIndex, lineIndex));
 
     public bool HasLineIn(int hunkIndex) => _lines.Any(line => line.HunkIndex == hunkIndex);
+
+    public bool CoversEveryChangedLineOf(FileDiff diff) =>
+        _lines.Count == diff.Hunks.Sum(hunk => hunk.Lines.Count(line => line.Kind != DiffLineKind.Context));
 }

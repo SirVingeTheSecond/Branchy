@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -44,7 +43,7 @@ public sealed class MainWindowTests
                 messageBox.IsFocused.Should().BeTrue();
                 var (gesture, command) = GetShortcut(shortcut, viewModel, workspace);
 
-                Press(window, gesture);
+                WindowInput.Press(window, gesture);
 
                 command.ExecutionTask.Should().NotBeNull();
                 window.GetLogicalDescendants().OfType<MenuItem>().Single(item => item.Command == command).InputGesture.Should().Be(gesture);
@@ -63,9 +62,9 @@ public sealed class MainWindowTests
             () =>
             {
                 var window = ShowWindowWithChanges();
-                FocusRow(window, listName, 0);
+                WindowInput.FocusRow(window, listName, 0);
 
-                Press(window, KeyGesture.Parse(key));
+                WindowInput.Press(window, KeyGesture.Parse(key));
 
                 _context.Git.Commands.Should().Equal(expectedCommand);
                 window.Close();
@@ -79,9 +78,9 @@ public sealed class MainWindowTests
             {
                 _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("feature", "feature", IsCurrent: false, IsRemote: false)];
                 var window = ShowWindowWithChanges();
-                FocusRow(window, "BranchList", 1);
+                WindowInput.FocusRow(window, "BranchList", 1);
 
-                Press(window, new KeyGesture(Key.Enter));
+                WindowInput.Press(window, new KeyGesture(Key.Enter));
 
                 _context.Git.Commands.Should().Equal("switch feature");
                 window.Close();
@@ -95,10 +94,10 @@ public sealed class MainWindowTests
             () =>
             {
                 var window = ShowWindowWithChanges();
-                FocusRow(window, "UnstagedList", 0);
-                Press(window, new KeyGesture(Key.Space));
+                WindowInput.FocusRow(window, "UnstagedList", 0);
+                WindowInput.Press(window, new KeyGesture(Key.Space));
 
-                Press(window, new KeyGesture(Key.Space));
+                WindowInput.Press(window, new KeyGesture(Key.Space));
 
                 _context.Git.Commands.Should().Equal("stage unstaged.txt", "stage unstaged.txt");
                 window.Close();
@@ -118,23 +117,6 @@ public sealed class MainWindowTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
-    }
-
-    private static void FocusRow(Window window, string listName, int index)
-    {
-        var list = window.FindControl<TableView>(listName)!;
-        list.SelectedIndex = index;
-        Dispatcher.UIThread.RunJobs();
-        list.ContainerFromIndex(index)!.Focus(NavigationMethod.Tab);
-    }
-
-    // RawInputModifiers gives Alt, Control, Shift and Meta the same values as KeyModifiers.
-    private static void Press(Window window, KeyGesture gesture)
-    {
-        var modifiers = (RawInputModifiers)gesture.KeyModifiers;
-        window.KeyPress(gesture.Key, modifiers, PhysicalKey.None, null);
-        window.KeyRelease(gesture.Key, modifiers, PhysicalKey.None, null);
-        Dispatcher.UIThread.RunJobs();
     }
 
     private static (KeyGesture Gesture, IAsyncRelayCommand Command) GetShortcut(

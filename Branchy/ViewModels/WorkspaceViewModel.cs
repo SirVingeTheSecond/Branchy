@@ -36,7 +36,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         _localStatus = new DelayedStatus(time);
         Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
-        Diff = new DiffViewModel(repository, errorBanner);
+        Diff = new DiffViewModel(repository, confirmDiscard, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
         CommandLog = new CommandLogViewModel(repository);
 

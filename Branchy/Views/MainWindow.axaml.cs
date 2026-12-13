@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -20,6 +21,7 @@ public sealed partial class MainWindow : Window
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private CommandLogWindow? _commandLogWindow;
+    private Control? _lastFocusedList;
 
     // Avalonia's XAML loader needs a constructor without parameters.
     // The settings therefore come through a required property.
@@ -104,12 +106,17 @@ public sealed partial class MainWindow : Window
         _commandLogWindow.Show(this);
     }
 
+    private void OnListGotFocus(object? sender, FocusChangedEventArgs args) => _lastFocusedList = (Control)sender!;
+
     // A refresh replaces the items of a list and removes the focused row with them.
     // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
+    // A refresh of the file lists also reloads the diff.
+    // Only the list that had the focus last takes it back so that the keys keep working where the user was.
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
-        var list = (TableView)sender!;
-        if (list.SelectedItem is { } item && FocusManager?.GetFocusedElement() is null)
+        var list = (SelectingItemsControl)sender!;
+        var hadFocusLast = _lastFocusedList is null || _lastFocusedList == list;
+        if (list.SelectedItem is { } item && hadFocusLast && FocusManager?.GetFocusedElement() is null)
         {
             Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
         }
@@ -119,9 +126,19 @@ public sealed partial class MainWindow : Window
     private async void OnDiffLinesKeyDown(object? sender, KeyEventArgs args)
     {
         var copyGestures = Application.Current?.PlatformSettings?.HotkeyConfiguration.Copy ?? [];
-        if (copyGestures.Any(gesture => gesture.Matches(args)) && sender is ListBox { DataContext: DiffViewModel diff } && Clipboard is { } clipboard)
+        if (copyGestures.Any(gesture => gesture.Matches(args)))
         {
             args.Handled = true;
+            await CopySelectedDiffLinesAsync();
+        }
+    }
+
+    private async void OnCopyDiffLinesClick(object? sender, RoutedEventArgs args) => await CopySelectedDiffLinesAsync();
+
+    private async Task CopySelectedDiffLinesAsync()
+    {
+        if (DiffLines.DataContext is DiffViewModel diff && Clipboard is { } clipboard)
+        {
             await clipboard.SetTextAsync(diff.SelectedText);
         }
     }

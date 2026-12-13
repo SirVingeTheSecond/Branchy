@@ -172,6 +172,7 @@
                        ItemsSource="{Binding Branches}"
                        SelectedItem="{Binding SelectedBranch}"
                        SelectionChanged="OnListSelectionChanged"
+                       GotFocus="OnListGotFocus"
                        DoubleTapped="OnBranchListDoubleTapped">
               <TableView.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
@@ -221,7 +222,7 @@
                 <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
                 <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
               </DockPanel>
-              <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}" SelectionChanged="OnListSelectionChanged">
+              <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
                 <TableView.KeyBindings>
                   <KeyBinding Gesture="Space" Command="{Binding UnstageCommand}" />
                   <KeyBinding Gesture="Enter" Command="{Binding UnstageCommand}" />
@@ -243,7 +244,7 @@
                 <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
               </DockPanel>
               <Panel Grid.Row="4">
-                <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}" SelectionChanged="OnListSelectionChanged">
+                <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
                   <TableView.KeyBindings>
                     <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
                     <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
@@ -282,25 +283,50 @@
                 <TextBlock Text="Diff" />
               </Border>
               <Panel>
-                <ListBox Name="DiffLines"
-                         Classes="diff"
-                         ItemsSource="{Binding Lines}"
-                         Selection="{Binding Selection}"
-                         SelectionMode="Multiple"
-                         KeyDown="OnDiffLinesKeyDown">
-                  <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DiffLineViewModel">
-                      <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
-                        <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
-                      </Border>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
                 <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
-                <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
-                  <TextBlock Classes="placeholder" Text="{Binding Message}" />
-                  <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
-                </StackPanel>
+                <DockPanel IsVisible="{Binding HasSelection}">
+                  <TextBlock DockPanel.Dock="Top"
+                             Classes="section"
+                             Margin="6,2"
+                             Text="{Binding LineNote}"
+                             IsVisible="{Binding LineNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Panel>
+                    <ListBox Name="DiffLines"
+                             Classes="diff"
+                             ItemsSource="{Binding Lines}"
+                             Selection="{Binding Selection}"
+                             SelectionMode="Multiple"
+                             SelectionChanged="OnListSelectionChanged"
+                             GotFocus="OnListGotFocus"
+                             KeyDown="OnDiffLinesKeyDown">
+                      <ListBox.KeyBindings>
+                        <KeyBinding Gesture="S" Command="{Binding StageLinesCommand}" />
+                        <KeyBinding Gesture="U" Command="{Binding UnstageLinesCommand}" />
+                        <KeyBinding Gesture="Shift+Delete" Command="{Binding DiscardLinesCommand}" />
+                      </ListBox.KeyBindings>
+                      <ListBox.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="S" />
+                          <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="U" />
+                          <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="Shift+Delete" />
+                          <Separator />
+                          <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
+                        </ContextMenu>
+                      </ListBox.ContextMenu>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiffLineViewModel">
+                          <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                            <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
+                          </Border>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+                      <TextBlock Classes="placeholder" Text="{Binding Message}" />
+                      <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
+                    </StackPanel>
+                  </Panel>
+                </DockPanel>
               </Panel>
             </DockPanel>
           </Border>

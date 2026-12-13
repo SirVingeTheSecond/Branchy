@@ -1,15 +1,25 @@
+using System.Text;
 using Branchy.Models;
+using Branchy.Services;
+using Branchy.Tests.Fakes;
+using Branchy.Tests.Services;
+using Branchy.ViewModels;
 using FluentAssertions;
 using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class DiffViewModelTests
+public sealed class DiffViewModelTests : IDisposable
 {
     private static readonly FileChange FirstFile = new("first.txt", FileChangeKind.Modified, IsStaged: false);
     private static readonly FileChange SecondFile = new("second.txt", FileChangeKind.Modified, IsStaged: false);
 
     private readonly ViewModelTestContext _context = new();
+
+    // The repository a submodule case adds as its submodule.
+    private TempGitRepository? _submodule;
+
+    public void Dispose() => _submodule?.Dispose();
 
     [Fact]
     public async Task ShowAsync_WithASlowerEarlierSelection_ShowsTheLaterSelection()
@@ -27,6 +37,150 @@ public sealed class DiffViewModelTests
 
         workspace.Diff.Lines[0].Text.Should().Be(DiffOf(SecondFile.Path).Split('\n')[0]);
     }
+
+    // The second press comes as soon as the first command finishes, as a key held down does.
+    [Fact]
+    public async Task StageLinesCommand_PressedTwice_StagesTheNextChangedLine()
+    {
+        using var repository = new TempGitRepository();
+        repository.RunGit(["config", "core.autocrlf", "false"]);
+        repository.CommitFile("file.txt", "1\n2\n3\n");
+        repository.WriteFile("file.txt", "1\ntwo\n3\n");
+        using var workspace = new WorkspaceViewModel(
+            await Repository.OpenAsync(new GitCliService(), repository.Path),
+            new FakeFileWatcherService(),
+            _ => Task.FromResult(false),
+            TimeProvider.System,
+            _context.ErrorBanner);
+        var change = workspace.Changes.UnstagedChanges.Single();
+        workspace.Changes.SelectedUnstagedChange = change;
+        await workspace.Diff.ShowAsync(change);
+        workspace.Diff.Selection.Select(workspace.Diff.Lines.ToList().FindIndex(row => row.IsRemoved));
+
+        foreach (var press in Enumerable.Range(0, 2))
+        {
+            workspace.Diff.StageLinesCommand.CanExecute(null).Should().BeTrue();
+            await workspace.Diff.StageLinesCommand.ExecuteAsync(null);
+        }
+
+        _context.ErrorBanner.Message.Should().BeNull();
+        repository.RunGit(["diff", "--cached"]).Should().Contain("-2").And.Contain("+two");
+    }
+
+    // Every line operation of the file is offered only when the rule allows it.
+    // The command that changes the shown side is asked with every row selected.
+    [Theory]
+    [InlineData("modified file", true)]
+    [InlineData("staged modification", true)]
+    [InlineData("untracked file", false)]
+    [InlineData("binary file", false)]
+    [InlineData("submodule", false)]
+    [InlineData("staged deletion", false)]
+    [InlineData("unstaged deletion", false)]
+    [InlineData("staged rename", false)]
+    [InlineData("staged type change", false)]
+    [InlineData("conflicted file", false)]
+    [InlineData("Latin-1 file", false)]
+    [InlineData("read over the limit", false)]
+    [InlineData("large diff", false)]
+    [InlineData("large diff after Show diff", true)]
+    public async Task LineCommands_ForFileKind_AreEnabledOnlyForPartialText(string fileKind, bool isEnabled)
+    {
+        using var repository = new TempGitRepository();
+        repository.RunGit(["config", "core.autocrlf", "false"]);
+        var (path, isStaged) = ArrangeFile(repository, fileKind);
+        using var workspace = new WorkspaceViewModel(
+            await Repository.OpenAsync(new GitCliService(), repository.Path),
+            new FakeFileWatcherService(),
+            _ => Task.FromResult(false),
+            TimeProvider.System,
+            _context.ErrorBanner);
+        var changes = isStaged ? workspace.Changes.StagedChanges : workspace.Changes.UnstagedChanges;
+
+        await workspace.Diff.ShowAsync(changes.Single(change => change.Path == path));
+        if (fileKind == "large diff after Show diff")
+        {
+            workspace.Diff.ShowLargeDiffCommand.Execute(null);
+        }
+
+        workspace.Diff.Selection.SelectAll();
+        var command = isStaged ? workspace.Diff.UnstageLinesCommand : workspace.Diff.StageLinesCommand;
+        _context.ErrorBanner.Message.Should().BeNull();
+        command.CanExecute(null).Should().Be(isEnabled);
+    }
+
+    // Returns the path of the file and whether its change is staged.
+    private (string Path, bool IsStaged) ArrangeFile(TempGitRepository repository, string fileKind)
+    {
+        const string Path = "file.txt";
+        switch (fileKind)
+        {
+            case "modified file":
+                repository.CommitFile(Path, "a\nb\n");
+                repository.WriteFile(Path, "a\nB\n");
+                return (Path, false);
+            case "staged modification":
+                repository.CommitFile(Path, "a\nb\n");
+                repository.WriteFile(Path, "a\nB\n");
+                repository.RunGit(["add", Path]);
+                return (Path, true);
+            case "untracked file":
+                repository.WriteFile(Path, "a\n");
+                return (Path, false);
+            case "binary file":
+                repository.CommitFile(Path, "a\0b");
+                repository.WriteFile(Path, "a\0c");
+                return (Path, false);
+            case "submodule":
+                _submodule = new TempGitRepository();
+                _submodule.CommitFile("first.txt", "a\n");
+                _submodule.CommitFile("second.txt", "b\n");
+                repository.RunGit(["-c", "protocol.file.allow=always", "submodule", "--quiet", "add", _submodule.Path, "sub"]);
+                repository.RunGit(["commit", "--quiet", "-m", "Adding sub"]);
+                repository.RunGit(["-C", "sub", "checkout", "--quiet", "HEAD~1"]);
+                return ("sub", false);
+            case "staged deletion":
+                repository.CommitFile(Path, "a\n");
+                repository.RunGit(["rm", "--quiet", Path]);
+                return (Path, true);
+            case "unstaged deletion":
+                repository.CommitFile(Path, "a\n");
+                File.Delete(repository.FullPath(Path));
+                return (Path, false);
+            case "staged rename":
+                repository.CommitFile(Path, "a\nb\nc\n");
+                repository.RunGit(["mv", Path, "renamed.txt"]);
+                return ("renamed.txt", true);
+            case "staged type change":
+                // A symbolic link is written into the index directly because Windows does not create one by default.
+                repository.CommitFile(Path, "a\n");
+                repository.WriteFile("link-target.txt", "target");
+                var linkTarget = repository.RunGit(["hash-object", "-w", "link-target.txt"]).Trim();
+                repository.RunGit(["update-index", "--cacheinfo", $"120000,{linkTarget},{Path}"]);
+                return (Path, true);
+            case "conflicted file":
+                repository.CommitConflictingBranches();
+                repository.StopOnConflict(repository.Path, "merge", "other");
+                return (Path, false);
+            case "Latin-1 file":
+                repository.CommitFile(Path, "a\n");
+                File.WriteAllBytes(repository.FullPath(Path), Encoding.Latin1.GetBytes("caf\u00e9\n"));
+                return (Path, false);
+            case "read over the limit":
+                repository.CommitFile(Path, "a\n");
+                repository.WriteFile(Path, new string('x', DiffRead.MaxDiffLength));
+                return (Path, false);
+            case "large diff" or "large diff after Show diff":
+                repository.CommitFile(Path, NumberedLines("line", DiffViewModel.MaxChangedLines / 2 + 1));
+                repository.WriteFile(Path, NumberedLines("LINE", DiffViewModel.MaxChangedLines / 2 + 1));
+                return (Path, false);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(fileKind), fileKind, "No arrangement for this file kind.");
+        }
+    }
+
+    private static string NumberedLines(string text, int count) =>
+        string.Concat(Enumerable.Range(1, count).Select(number => $"{text} {number}\n"));
 
     private static string DiffOf(string path) =>
         $"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-before\n+after\n";
