@@ -141,7 +141,8 @@ public sealed class MergeAndConflictsTests : IDisposable
                     return Task.FromResult(true);
                 },
                 (_, _) => Task.CompletedTask,
-                _ => Task.CompletedTask),
+                _ => Task.CompletedTask,
+                () => Task.FromResult<StashRequest?>(null)),
             TimeProvider.System,
             _errorBanner);
         var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

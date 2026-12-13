@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.Tests.Services;
@@ -58,7 +59,8 @@ public sealed class BranchesTests : IDisposable
                     new Dialogs(
                         confirmation => ConfirmWindow.AskAsync(window!, confirmation),
                         (request, submit) => BranchNameWindow.AskAsync(window!, request, submit),
-                        _ => Task.CompletedTask),
+                        _ => Task.CompletedTask,
+                        () => Task.FromResult<StashRequest?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

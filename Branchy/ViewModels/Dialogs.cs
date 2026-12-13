@@ -1,3 +1,5 @@
+using Branchy.Models;
+
 namespace Branchy.ViewModels;
 
 /// <summary>
@@ -12,7 +14,9 @@ namespace Branchy.ViewModels;
 /// It returns null when it used the name and the window closes.
 /// </param>
 /// <param name="OpenFile">Opens the file at the full path with the operating system's default app.</param>
+/// <param name="AskStash">Asks for the message of a new stash and returns null when the user cancels.</param>
 public sealed record Dialogs(
     Func<Confirmation, Task<bool>> Confirm,
     Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> AskBranchName,
-    Func<string, Task> OpenFile);
+    Func<string, Task> OpenFile,
+    Func<Task<StashRequest?>> AskStash);

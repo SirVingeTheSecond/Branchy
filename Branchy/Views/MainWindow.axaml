@@ -85,6 +85,8 @@
             <MenuItem Header="Open in merge too_l" Command="{Binding Changes.OpenInMergeToolCommand}" />
             <Separator />
             <MenuItem Header="_Commit" Command="{Binding Commit.CommitCommand}" InputGesture="{x:Static views:Shortcuts.Commit}" />
+            <Separator />
+            <MenuItem Header="Stas_h..." Command="{Binding Stashes.StashCommand}" />
           </MenuItem>
         </Menu>
 
@@ -97,6 +99,7 @@
             <Button Content="Fetch" Command="{Binding FetchCommand}" />
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
+            <Button Content="Stash..." Command="{Binding Stashes.StashCommand}" />
           </StackPanel>
           <Separator Classes="toolbar" />
           <Button Content="Open..." Command="{Binding OpenCommand}" />

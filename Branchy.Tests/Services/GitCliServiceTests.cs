@@ -413,6 +413,32 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StashAsync_WithUntrackedFile_StashesItAndCleansTheTree()
+    {
+        _repository.CommitFile("file.txt", "content");
+        _repository.WriteFile("file.txt", "changed");
+        _repository.WriteFile("new.txt", "new");
+
+        await _git.StashAsync(_repository.Path, new StashRequest("half done", IncludeUntracked: true));
+
+        (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Should().BeEmpty();
+        _repository.RunGit(["stash", "list", "--format=%gs"]).Trim().Should().Be("On main: half done");
+    }
+
+    // Git writes the reason without a "fatal:" prefix.
+    [Fact]
+    public async Task StashAsync_OnUnbornBranch_ShowsGitsReason()
+    {
+        _repository.RunGit(["config", "core.autocrlf", "false"]);
+        _repository.WriteFile("file.txt", "content");
+        _repository.RunGit(["add", "file.txt"]);
+
+        var stash = () => _git.StashAsync(_repository.Path, new StashRequest(string.Empty, IncludeUntracked: true));
+
+        (await stash.Should().ThrowAsync<GitException>()).Which.Message.Should().Contain("initial commit");
+    }
+
+    [Fact]
     public async Task GetVersionAsync_WithTheGitOnThePath_ReturnsAtLeastTheMinimum()
     {
         var version = await _git.GetVersionAsync();

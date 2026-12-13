@@ -43,7 +43,8 @@ public sealed class App : Application
             new Dialogs(
                 confirmation => ConfirmWindow.AskAsync(window, confirmation),
                 (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
-                window.OpenFileAsync),
+                window.OpenFileAsync,
+                () => StashWindow.AskAsync(window)),
             TimeProvider.System,
             errorBanner);
 

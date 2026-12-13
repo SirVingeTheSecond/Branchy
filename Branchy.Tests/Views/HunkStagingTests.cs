@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.Tests.Services;
@@ -51,7 +52,8 @@ public sealed class HunkStagingTests : IDisposable
                             return Task.FromResult(false);
                         },
                         (_, _) => Task.CompletedTask,
-                        _ => Task.CompletedTask),
+                        _ => Task.CompletedTask,
+                        () => Task.FromResult<StashRequest?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

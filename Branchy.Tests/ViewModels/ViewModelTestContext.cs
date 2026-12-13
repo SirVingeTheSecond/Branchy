@@ -1,3 +1,4 @@
+using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.ViewModels;
@@ -43,9 +44,14 @@ public sealed class ViewModelTestContext
     public List<string> OpenedFiles { get; } = [];
 
     /// <summary>
+    /// The answer to every stash window.
+    /// </summary>
+    public StashRequest? StashRequest { get; set; }
+
+    /// <summary>
     /// Records each window the view models open and answers it as the properties above say.
     /// </summary>
-    public Dialogs Dialogs => new(ConfirmAsync, AskBranchNameAsync, OpenFileAsync);
+    public Dialogs Dialogs => new(ConfirmAsync, AskBranchNameAsync, OpenFileAsync, AskStashAsync);
 
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
@@ -76,6 +82,8 @@ public sealed class ViewModelTestContext
             }
         }
     }
+
+    private Task<StashRequest?> AskStashAsync() => Task.FromResult(StashRequest);
 
     private Task OpenFileAsync(string path)
     {

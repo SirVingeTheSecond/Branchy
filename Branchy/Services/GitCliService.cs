@@ -351,6 +351,25 @@ public sealed partial class GitCliService : IGitService
     public Task CommitAsync(string repositoryPath, string message) =>
         WriteAsync(repositoryPath, ["commit", "--file=-"], standardInput: message);
 
+    // Without a message git writes "WIP on branch: commit subject".
+    // Git deletes the stashed untracked files with the pathspec ":/".
+    // GIT_LITERAL_PATHSPECS of GitRunner would make that pathspec match nothing and leave the files behind.
+    public Task StashAsync(string repositoryPath, StashRequest request)
+    {
+        List<string> arguments = ["--no-literal-pathspecs", "stash", "push"];
+        if (request.IncludeUntracked)
+        {
+            arguments.Add("--include-untracked");
+        }
+
+        if (request.Message.Length > 0)
+        {
+            arguments.AddRange(["-m", request.Message]);
+        }
+
+        return WriteAsync(repositoryPath, arguments);
+    }
+
     // Git saves the time it last checked each file in the index and a status skips a file whose time still matches.
     // A status with "--no-optional-locks" never saves new times.
     // After a build or a checkout in another tool touched many files every status would check them all again.

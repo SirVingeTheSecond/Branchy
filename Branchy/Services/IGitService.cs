@@ -207,6 +207,11 @@ public interface IGitService
     Task CommitAsync(string repositoryPath, string message);
 
     /// <summary>
+    /// Saves the changes of the working tree and the index in a new stash and leaves the working tree clean.
+    /// </summary>
+    Task StashAsync(string repositoryPath, StashRequest request);
+
+    /// <summary>
     /// Saves in the index the times of the files git finds unchanged.
     /// Later status reads then skip those files.
     /// </summary>
