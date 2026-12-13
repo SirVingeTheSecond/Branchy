@@ -105,7 +105,7 @@ public sealed class LineOperationTests : IDisposable
         var isStaged = lineCase.Operation == LineOperation.Unstage;
         var change = new FileChange(lineCase.Path, lineCase.Head is null ? FileChangeKind.Added : FileChangeKind.Modified, isStaged);
         var repository = await Repository.OpenAsync(_git, _repository.Path);
-        var read = await repository.GetDiffAsync(change, TestContext.Current.CancellationToken);
+        var read = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(change), TestContext.Current.CancellationToken);
         var diff = DiffParser.Parse(read.Text).Single();
         var selection = LineSelection.Of(diff, lineCase.Selected.Select(line => Find(diff, line)));
 
@@ -124,7 +124,7 @@ public sealed class LineOperationTests : IDisposable
         _repository.WriteFile(DefaultPath, "a\nB\nc\n");
         var change = new FileChange(DefaultPath, FileChangeKind.Modified, IsStaged: false);
         var repository = await Repository.OpenAsync(_git, _repository.Path);
-        var shown = await repository.GetDiffAsync(change, TestContext.Current.CancellationToken);
+        var shown = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(change), TestContext.Current.CancellationToken);
         var diff = DiffParser.Parse(shown.Text).Single();
         var selection = LineSelection.Of(diff, [Find(diff, "+c")]);
         _repository.WriteFile(DefaultPath, "a\nB\nC\nc\n");

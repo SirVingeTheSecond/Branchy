@@ -162,7 +162,7 @@ public sealed class RepositoryTests
         _git.Diff = "diff";
         var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
 
-        var diff = await repository.GetDiffAsync(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false), CancellationToken.None);
+        var diff = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false)), CancellationToken.None);
         holdPush.SetResult();
         await push;
 
@@ -282,7 +282,7 @@ public sealed class RepositoryTests
         _git.StagedDiff = "staged";
         var repository = await OpenAsync();
 
-        var diff = await repository.GetDiffAsync(UntrackedFile with { IsStaged = true }, TestContext.Current.CancellationToken);
+        var diff = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(UntrackedFile with { IsStaged = true }), TestContext.Current.CancellationToken);
 
         diff.Text.Should().Be("staged");
     }

@@ -32,9 +32,9 @@ public sealed class DiffViewModelTests : IDisposable
         var slowFirstDiff = new TaskCompletionSource<string>();
         _context.Git.HoldNextDiff = slowFirstDiff;
 
-        var firstLoad = workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[0]);
+        var firstLoad = workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[0].Source);
         _context.Git.Diff = DiffOf(SecondFile.Path);
-        await workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[1]);
+        await workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[1].Source);
         slowFirstDiff.SetResult(DiffOf(FirstFile.Path));
         await firstLoad;
 
@@ -82,9 +82,10 @@ public sealed class DiffViewModelTests : IDisposable
             _context.Dialogs,
             TimeProvider.System,
             _context.ErrorBanner);
+        await workspace.History.LatestLoad;
         var change = workspace.Changes.UnstagedChanges.Single();
         workspace.Changes.SelectedUnstagedChange = change;
-        await workspace.Diff.ShowAsync(change);
+        await workspace.Diff.ShowAsync(change.Source);
         workspace.Diff.Selection.Select(workspace.Diff.Lines.ToList().FindIndex(row => row.IsRemoved));
 
         foreach (var press in Enumerable.Range(0, 2))
@@ -114,6 +115,7 @@ public sealed class DiffViewModelTests : IDisposable
     [InlineData("read over the limit", false)]
     [InlineData("large diff", false)]
     [InlineData("large diff after Show diff", true)]
+    [InlineData("commit file", false)]
     public async Task LineCommands_ForFileKind_AreEnabledOnlyForPartialText(string fileKind, bool isEnabled)
     {
         using var repository = new TempGitRepository();
@@ -125,11 +127,16 @@ public sealed class DiffViewModelTests : IDisposable
             _context.Dialogs,
             TimeProvider.System,
             _context.ErrorBanner);
+        await workspace.History.LatestLoad;
+        await workspace.CommitFiles.LatestLoad;
         IEnumerable<FileChangeViewModel> changes = isStaged
             ? workspace.Changes.StagedChanges
             : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
+        var source = fileKind == "commit file"
+            ? workspace.CommitFiles.SelectedFile!.Source
+            : changes.Single(change => change.Path == path).Source;
 
-        await workspace.Diff.ShowAsync(changes.Single(change => change.Path == path));
+        await workspace.Diff.ShowAsync(source);
         if (fileKind == "large diff after Show diff")
         {
             workspace.Diff.ShowLargeDiffCommand.Execute(null);
@@ -202,6 +209,10 @@ public sealed class DiffViewModelTests : IDisposable
                 repository.CommitFile(Path, "a\n");
                 repository.WriteFile(Path, new string('x', DiffRead.MaxDiffLength));
                 return (Path, false);
+            case "commit file":
+                repository.CommitFile(Path, "a\nb\n");
+                repository.CommitFile(Path, "a\nB\n");
+                return (Path, false);
             case "large diff" or "large diff after Show diff":
                 repository.CommitFile(Path, NumberedLines("line", DiffViewModel.MaxChangedLines / 2 + 1));
                 repository.WriteFile(Path, NumberedLines("LINE", DiffViewModel.MaxChangedLines / 2 + 1));
@@ -219,6 +230,7 @@ public sealed class DiffViewModelTests : IDisposable
         _context.Git.Status = _context.Git.Status with { Changes = [FirstFile] };
         _context.Git.Diff = DiffOf(FirstFile.Path);
         var workspace = await _context.OpenWorkspaceAsync();
+        await workspace.History.LatestLoad;
         workspace.Changes.SelectedUnstagedChange = workspace.Changes.UnstagedChanges[0];
         return workspace;
     }
@@ -232,7 +244,7 @@ public sealed class DiffViewModelTests : IDisposable
         var heldWrite = new TaskCompletionSource();
         _context.Git.HoldNextCommand = heldWrite;
         var running = workspace.Repository.RunAsync(operation, TestContext.Current.CancellationToken);
-        var failingShow = workspace.Diff.ShowAsync(workspace.Changes.SelectedChange);
+        var failingShow = workspace.Diff.ShowAsync(workspace.Changes.SelectedChange?.Source);
 
         failingDiff.SetException(new GitException(DiffFailure));
         await failingShow;

@@ -213,6 +213,32 @@ public sealed partial class GitCliService : IGitService
         return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
     }
 
+    // "diff-tree" compares the commit with its first parent.
+    // A merge therefore lists only what the merged branch brought, as "git show --first-parent" does.
+    // A combined diff of all parents would have a column of signs per parent that the diff pane does not parse.
+    // "--no-commit-id" leaves out the commit id that diff-tree prints first for a single commit.
+    // Both reads go through ReadDiffAsync so that a partial clone can download the files without a timeout.
+    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken)
+    {
+        var read = await ReadDiffAsync(
+            repositoryPath, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(commit)], cancellationToken);
+        return read.IsOverLimit
+            ? throw new InvalidOperationException($"The list of the files that commit {commit.ShortId} changed is larger than the limit of {DiffRead.MaxDiffMebibytes} MiB.")
+            : DiffTreeParser.Parse(read.Text);
+    }
+
+    // Git detects a rename only when both of its paths pass the path filter.
+    public Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
+        ReadDiffAsync(
+            repositoryPath,
+            ["diff-tree", "-p", "--no-commit-id", "-M", ContextLines, .. ComparedCommits(commit), "--", file.Path, .. file.OriginalPath is null ? Array.Empty<string>() : [file.OriginalPath]],
+            cancellationToken);
+
+    // A root commit and a commit at the boundary of a shallow clone have no parent.
+    // "--root" compares them with the empty tree.
+    private static string[] ComparedCommits(Commit commit) =>
+        commit.ParentIds is [var firstParent, ..] ? [firstParent, commit.Id] : ["--root", commit.Id];
+
     /// <summary>
     /// Whether a remote of the repository is a promisor remote.
     /// A promisor remote makes the repository a partial clone.

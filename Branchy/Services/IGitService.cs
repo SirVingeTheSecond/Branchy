@@ -48,6 +48,16 @@ public interface IGitService
     Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the files the commit changed against its first parent, or against no file for a commit without a parent.
+    /// </summary>
+    Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the diff of one file the commit changed against its first parent.
+    /// </summary>
+    Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the diff of the working tree file against the index.
     /// </summary>
     Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);

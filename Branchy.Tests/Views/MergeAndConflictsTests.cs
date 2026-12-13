@@ -36,7 +36,8 @@ public sealed class MergeAndConflictsTests : IDisposable
                 WindowInput.Press(window, new KeyGesture(Key.Up));
 
                 WindowInput.ChooseMenuItem(window, Key.R, Key.M);
-                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 2 && workspace.Commit.Message.Length > 0);
+                // The conflicts make the tree dirty and its row in the history then shows the conflict list.
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 2 && workspace.Commit.Message.Length > 0 && workspace.IsWorkingTreeShown);
                 var bannerWithConflicts = workspace.OperationBanner.Text;
                 WindowInput.FocusRow(window, "ConflictList", 0);
                 WindowInput.ChooseMenuItem(window, Key.C, Key.O);

@@ -22,6 +22,18 @@
     <KeyBinding Gesture="{x:Static views:Shortcuts.NewBranch}" Command="{Binding Workspace.Branches.NewBranchCommand}" />
   </Window.KeyBindings>
 
+  <Window.Styles>
+    <Style Selector="Grid.selectedRowArea.commitShown > Border.changesPane, Grid.selectedRowArea.commitShown > Grid > :is(Control).commitMessage">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.selectedRowArea:not(.commitShown) > Border.commitFilesPane">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.selectedRowArea.commitShown > Grid > Border.diffPane">
+      <Setter Property="Grid.RowSpan" Value="3" />
+    </Style>
+  </Window.Styles>
+
   <DockPanel>
 
     <Border DockPanel.Dock="Top" Classes="chrome" BorderThickness="0,0,0,1">
@@ -340,14 +352,15 @@
 
           <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
 
-          <Grid Grid.Row="2">
+          <!-- The working tree row shows the changes and the commit message beside the diff, and a commit shows its files. -->
+          <Grid Grid.Row="2" Classes="selectedRowArea" Classes.commitShown="{Binding !IsWorkingTreeShown}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="320" MinWidth="160" />
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" MinWidth="200" />
             </Grid.ColumnDefinitions>
 
-            <Border Classes="pane" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
+            <Border Classes="pane changesPane" DataContext="{Binding Changes}" x:DataType="vm:ChangesViewModel">
               <DockPanel>
                 <Border DockPanel.Dock="Top" Classes="paneHeader">
                   <TextBlock Text="Changes" />
@@ -435,6 +448,25 @@
               </DockPanel>
             </Border>
 
+            <Border Classes="pane commitFilesPane" DataContext="{Binding CommitFiles}" x:DataType="vm:CommitFilesViewModel">
+              <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="paneHeader">
+                  <TextBlock Text="{Binding Files.Count, StringFormat='Files ({0})'}" />
+                </Border>
+                <TableView Name="CommitFileList"
+                           ItemsSource="{Binding Files}"
+                           SelectedItem="{Binding SelectedFile}"
+                           SelectionChanged="OnListSelectionChanged"
+                           GotFocus="OnListGotFocus">
+                  <TableView.Columns>
+                    <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+                    <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+                    <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+                  </TableView.Columns>
+                </TableView>
+              </DockPanel>
+            </Border>
+
             <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
             <Grid Grid.Column="2">
@@ -444,7 +476,7 @@
                 <RowDefinition Height="120" MinHeight="80" />
               </Grid.RowDefinitions>
 
-              <Border Classes="pane" DataContext="{Binding Diff}" x:DataType="vm:DiffViewModel">
+              <Border Classes="pane diffPane" DataContext="{Binding Diff}" x:DataType="vm:DiffViewModel">
                 <DockPanel>
                   <Border DockPanel.Dock="Top" Classes="paneHeader">
                     <TextBlock Text="Diff" />
@@ -498,9 +530,9 @@
                 </DockPanel>
               </Border>
 
-              <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+              <GridSplitter Grid.Row="1" Classes="commitMessage" ResizeDirection="Rows" />
 
-              <Border Grid.Row="2" Classes="pane" DataContext="{Binding Commit}" x:DataType="vm:CommitViewModel">
+              <Border Grid.Row="2" Classes="pane commitMessage" DataContext="{Binding Commit}" x:DataType="vm:CommitViewModel">
                 <DockPanel>
                   <Border DockPanel.Dock="Top" Classes="paneHeader">
                     <TextBlock Text="Commit message" />

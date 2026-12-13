@@ -124,6 +124,12 @@ public sealed class FakeGitService : IGitService
         }
     }
 
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CommitFileChange>>([]);
+
+    public Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
+        Task.FromResult(new DiffRead(Diff, IsOverLimit: false));
+
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult(Stashes);

@@ -8,7 +8,8 @@ using CommunityToolkit.Mvvm.Input;
 namespace Branchy.ViewModels;
 
 /// <summary>
-/// Shows the diff of the selected file as one row per line and stages, unstages or discards the selected lines.
+/// Shows the diff of the selected file as one row per line.
+/// It stages, unstages or discards the selected lines of a working tree file and shows the file of a commit read only.
 /// Selecting another file cancels the load of the one before.
 /// A diff that is too large to read shows a message.
 /// A diff with many lines shows a message and its lines only on request.
@@ -44,11 +45,11 @@ public sealed partial class DiffViewModel : ViewModelBase
         ShowLargeDiffCommand = new RelayCommand(() => Show(_shown! with { IsLargeDiffShown = true }));
         StageLinesCommand = CreateCommand(
             () => RunOnSelectedLinesAsync(GitOperation.StageLines),
-            () => CanChangeSelectedLines && !_shown!.Change.IsStaged);
+            () => ChangeOfSelectedLines is { IsStaged: false });
         UnstageLinesCommand = CreateCommand(
             () => RunOnSelectedLinesAsync(GitOperation.UnstageLines),
-            () => CanChangeSelectedLines && _shown!.Change.IsStaged);
-        DiscardLinesCommand = CreateCommand(DiscardLinesAsync, () => CanChangeSelectedLines && !_shown!.Change.IsStaged);
+            () => ChangeOfSelectedLines is { IsStaged: true });
+        DiscardLinesCommand = CreateCommand(DiscardLinesAsync, () => ChangeOfSelectedLines is { IsStaged: false });
         Selection.SelectionChanged += (_, _) => NotifyLineCommands();
     }
 
@@ -93,7 +94,8 @@ public sealed partial class DiffViewModel : ViewModelBase
     public string SelectedText =>
         string.Join('\n', Selection.SelectedIndexes.Order().Select(index => Lines[index].Text));
 
-    // Line operations need selected lines of the text diff of one modified or added file that git decodes as UTF-8.
+    // Line operations need selected lines of the text diff of one modified or added working tree file that git decodes as UTF-8.
+    // A file of a commit is read only.
     // A large diff that is not shown has no rows to select.
     // An untracked file is staged whole.
     // A deleted file has no lines on the side a line operation would change.
@@ -101,10 +103,13 @@ public sealed partial class DiffViewModel : ViewModelBase
     // A type change, such as a file replaced by a symbolic link, is the deletion of one file and the addition of another.
     // A staged rename would leave the deletion of its old path staged.
     // An invalid UTF-8 byte would be written back as U+FFFD.
-    private bool CanChangeSelectedLines =>
+    // Returns the change whose selected lines can be staged, unstaged or discarded, or null.
+    private FileChange? ChangeOfSelectedLines =>
         HasSelection
-        && _shown is { TextFile: not null, IsUtf8: true, Change.Kind: FileChangeKind.Modified or FileChangeKind.Added }
-        && !SelectedLines().IsEmpty;
+        && _shown is { TextFile: not null, IsUtf8: true, Source: DiffSource.WorkingTreeFile { Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added } change } }
+        && !SelectedLines().IsEmpty
+            ? change
+            : null;
 
     /// <summary>
     /// Shows the diff of the file.
@@ -113,19 +118,19 @@ public sealed partial class DiffViewModel : ViewModelBase
     /// Showing the same file again keeps the selection while its diff is unchanged.
     /// After the diff changed the first changed line at or after the first selected row is selected, as lazygit does after staging a line.
     /// </summary>
-    public Task ShowAsync(FileChangeViewModel? change)
+    public Task ShowAsync(DiffSource? source)
     {
-        _latestShow = ReadAndShowAsync(change);
+        _latestShow = ReadAndShowAsync(source);
         return _latestShow;
     }
 
     public override void Dispose() => _diffRead.Cancel();
 
-    private async Task ReadAndShowAsync(FileChangeViewModel? change)
+    private async Task ReadAndShowAsync(DiffSource? source)
     {
-        HasSelection = change is not null;
+        HasSelection = source is not null;
         NotifyLineCommands();
-        if (change is null)
+        if (source is null)
         {
             _diffRead.Cancel();
             return;
@@ -133,7 +138,7 @@ public sealed partial class DiffViewModel : ViewModelBase
 
         try
         {
-            await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), read => ShowRead(change.Change, read));
+            await _diffRead.RunAsync(token => _repository.GetDiffAsync(source, token), read => ShowRead(source, read));
         }
         catch (GitException) when (_repository.IsReadAfterWritePending(RepositoryArea.Status))
         {
@@ -152,9 +157,9 @@ public sealed partial class DiffViewModel : ViewModelBase
 
     // A path filter makes git print one file, or two for a type change.
     // A file that changed back since the status was read has no diff.
-    private void ShowRead(FileChange change, DiffRead read)
+    private void ShowRead(DiffSource source, DiffRead read)
     {
-        var isSameFile = _shown?.Change == change;
+        var isSameFile = _shown?.Source == source;
         if (isSameFile && _shown!.Read == read)
         {
             return;
@@ -162,7 +167,7 @@ public sealed partial class DiffViewModel : ViewModelBase
 
         var firstSelectedRow = isSameFile ? Selection.SelectedIndexes.DefaultIfEmpty(-1).Min() : -1;
         var files = read.IsOverLimit ? [] : DiffParser.Parse(read.Text);
-        Show(new ShownDiff(change, read, files, IsLargeDiffShown: isSameFile && _shown!.IsLargeDiffShown));
+        Show(new ShownDiff(source, read, files, IsLargeDiffShown: isSameFile && _shown!.IsLargeDiffShown));
         if (firstSelectedRow >= 0)
         {
             SelectFirstChangedLineFrom(firstSelectedRow);
@@ -191,7 +196,7 @@ public sealed partial class DiffViewModel : ViewModelBase
             IsLargeDiffHidden = false;
         }
 
-        LineNote = shown is { TextFile: not null, IsUtf8: false }
+        LineNote = shown is { TextFile: not null, IsUtf8: false, Source: DiffSource.WorkingTreeFile }
             ? "Lines of this file cannot be staged because it is not UTF-8."
             : null;
         NotifyLineCommands();
@@ -237,7 +242,7 @@ public sealed partial class DiffViewModel : ViewModelBase
         LineSelection.Of(_shown!.TextFile!, Selection.SelectedItems.Where(row => row?.HunkIndex is not null).Select(row => (row!.HunkIndex!.Value, row.LineIndex)));
 
     private Task RunOnSelectedLinesAsync(Func<FileChange, string, LineSelection, GitOperation> operation) =>
-        RunLineOperationAsync(operation(_shown!.Change, _shown.Read.Text, SelectedLines()));
+        RunLineOperationAsync(operation(ChangeOfSelectedLines!, _shown!.Read.Text, SelectedLines()));
 
     // The status read after the operation selects the file again and starts the read of its new diff.
     // The command runs until that diff is shown.
@@ -251,11 +256,12 @@ public sealed partial class DiffViewModel : ViewModelBase
     // The file and the lines are read before the question because a refresh can change them while the user decides.
     private async Task DiscardLinesAsync()
     {
-        var shown = _shown!;
+        var change = ChangeOfSelectedLines!;
+        var text = _shown!.Read.Text;
         var selection = SelectedLines();
-        if (await _confirm(new Confirmation($"Discard the selected lines of {shown.Change.Path}?", "Discard")))
+        if (await _confirm(new Confirmation($"Discard the selected lines of {change.Path}?", "Discard")))
         {
-            await RunLineOperationAsync(GitOperation.DiscardLines(shown.Change, shown.Read.Text, selection));
+            await RunLineOperationAsync(GitOperation.DiscardLines(change, text, selection));
         }
     }
 
@@ -268,7 +274,7 @@ public sealed partial class DiffViewModel : ViewModelBase
 
     /// <param name="Files">The parsed files of the diff, none for a read over the limit and for a file without a diff.</param>
     /// <param name="IsLargeDiffShown">Whether the user asked to see a large diff.</param>
-    private sealed record ShownDiff(FileChange Change, DiffRead Read, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
+    private sealed record ShownDiff(DiffSource Source, DiffRead Read, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
     {
         /// <summary>
         /// The one text file that line operations change, or null when the diff is not one text file.

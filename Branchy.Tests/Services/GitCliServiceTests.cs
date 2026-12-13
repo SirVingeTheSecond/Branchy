@@ -593,6 +593,36 @@ public sealed class GitCliServiceTests : IDisposable
         commits[^1].ParentIds.Should().BeEmpty();
     }
 
+    // A merge lists only what the merged branch brought against the first parent.
+    [Theory]
+    [InlineData("root commit", "A first.txt")]
+    [InlineData("rename", "R renamed.txt first.txt")]
+    [InlineData("merge", "A other.txt")]
+    public async Task GetCommitFilesAsync_ForCommit_ListsItsFiles(string commitKind, string expectedFile)
+    {
+        _repository.CommitFile("first.txt", "1\n2\n3\n4\n");
+        switch (commitKind)
+        {
+            case "rename":
+                _repository.RunGit(["mv", "first.txt", "renamed.txt"]);
+                _repository.RunGit(["commit", "-m", "Renaming"]);
+                break;
+            case "merge":
+                _repository.RunGit(["switch", "-c", "other"]);
+                _repository.CommitFile("other.txt", "content");
+                _repository.RunGit(["switch", "main"]);
+                _repository.CommitFile("main.txt", "content");
+                _repository.RunGit(["merge", "--no-ff", "-m", "Merging", "other"]);
+                break;
+        }
+
+        var head = (await ReadLogAsync())[0];
+        var files = await _git.GetCommitFilesAsync(_repository.Path, head, TestContext.Current.CancellationToken);
+
+        var kindLetters = new Dictionary<FileChangeKind, string> { [FileChangeKind.Added] = "A", [FileChangeKind.Renamed] = "R" };
+        files.Select(file => $"{kindLetters[file.Kind]} {file.Path} {file.OriginalPath}".Trim()).Should().Equal(expectedFile);
+    }
+
     private async Task<List<Commit>> ReadLogAsync()
     {
         var commits = new List<Commit>();

@@ -246,8 +246,15 @@ public sealed class Repository : IDisposable
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
-    public Task<DiffRead> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
-        ReadDiffAsync(_git, Path, change, cancellationToken);
+    public Task<DiffRead> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
+    {
+        DiffSource.WorkingTreeFile file => ReadDiffAsync(_git, Path, file.Change, cancellationToken),
+        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Path, file.Commit, file.File, cancellationToken),
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown diff source.")
+    };
+
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(Commit commit, CancellationToken cancellationToken) =>
+        _git.GetCommitFilesAsync(Path, commit, cancellationToken);
 
     /// <summary>
     /// Returns the merge tool that the git config names in merge.tool, or null when it names none.
