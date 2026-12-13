@@ -15,6 +15,7 @@ public class WorkspaceViewModel : ViewModelBase
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;
     private readonly DelayedRunningText _localRunningText;
+    private readonly IAsyncRelayCommand[] _remoteCommands;
 
     public WorkspaceViewModel(
         Repository repository,
@@ -35,16 +36,23 @@ public class WorkspaceViewModel : ViewModelBase
         CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
+        FetchCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Fetch, cancellationToken));
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
         PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
+        _remoteCommands = [FetchCommand, PullCommand, PushCommand];
         CancelRemoteCommand = new RelayCommand(
             () =>
             {
-                PullCommand.Cancel();
-                PushCommand.Cancel();
+                foreach (var command in _remoteCommands)
+                {
+                    command.Cancel();
+                }
             },
             () => IsRemoteRunning);
-        NotifyWhenRunning(nameof(IsRemoteRunning), PullCommand, PushCommand);
+        foreach (var command in _remoteCommands)
+        {
+            command.PropertyChanged += OnRemoteCommandPropertyChanged;
+        }
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -106,13 +114,15 @@ public class WorkspaceViewModel : ViewModelBase
 
     public IAsyncRelayCommand RefreshCommand { get; }
 
+    public IAsyncRelayCommand FetchCommand { get; }
+
     public IAsyncRelayCommand PullCommand { get; }
 
     public IAsyncRelayCommand PushCommand { get; }
 
     public IRelayCommand CancelRemoteCommand { get; }
 
-    public bool IsRemoteRunning => PullCommand.IsRunning || PushCommand.IsRunning;
+    public bool IsRemoteRunning => _remoteCommands.Any(command => command.IsRunning);
 
     public override void Dispose()
     {
@@ -181,6 +191,15 @@ public class WorkspaceViewModel : ViewModelBase
     }
 
     private void OnProgressTextChanged() => OnPropertyChanged(nameof(ProgressText));
+
+    private void OnRemoteCommandPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(IAsyncRelayCommand.IsRunning))
+        {
+            OnPropertyChanged(nameof(IsRemoteRunning));
+            CancelRemoteCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     private void OnSnapshotChanged()
     {

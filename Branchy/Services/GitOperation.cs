@@ -87,6 +87,14 @@ public class GitOperation
             RepositoryLocks.Remote,
             (git, location, onProgress, cancellationToken) => git.PushAsync(location.WorkingTree, onProgress, cancellationToken));
 
+    // A fetch moves only the remote branches and the counts of commits ahead and behind.
+    public static GitOperation Fetch { get; } =
+        new(
+            "Fetching",
+            RepositoryAreas.Status | RepositoryAreas.Branches,
+            RepositoryLocks.Remote,
+            (git, location, onProgress, cancellationToken) => git.FetchAsync(location.WorkingTree, onProgress, cancellationToken));
+
     public static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryAreas.All, (git, location) => RefreshIndexUnlessLockedAsync(git, location.WorkingTree));
 

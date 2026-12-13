@@ -15,6 +15,7 @@ public class RepositoryTests
     {
         ["pull"] = GitOperation.Pull,
         ["push"] = GitOperation.Push,
+        ["fetch"] = GitOperation.Fetch,
         ["commit"] = GitOperation.Commit("Adding a file"),
         ["stage"] = GitOperation.Stage(UntrackedFile)
     };
@@ -38,12 +39,13 @@ public class RepositoryTests
         repository.Snapshot.Head.Should().Be(mergingHead);
     });
 
-    // A push leaves the index alone and therefore lets a stage run beside it.
+    // A push and a fetch leave the index alone and therefore let a stage run beside them.
     public static TheoryData<string, string, bool> RunningAndNextOperations => new()
     {
         { "pull", "commit", true },
         { "push", "pull", true },
-        { "push", "stage", false }
+        { "push", "stage", false },
+        { "fetch", "stage", false }
     };
 
     [Theory]

@@ -7,6 +7,8 @@ namespace Branchy.Services;
 // Every member runs on the UI thread and no other thread touches the fields.
 public class Repository : IDisposable
 {
+    // 2.41 added "diff --default-prefix" that the diff of an untracked file passes.
+    // Every other option Branchy passes exists since 2.37.
     public static readonly Version MinimumGitVersion = new(2, 41);
 
     public const string HeadRevision = "HEAD";

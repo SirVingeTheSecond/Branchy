@@ -78,6 +78,9 @@ public class FakeGitService : IGitService
     public Task PushAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         RecordRemoteAsync("push", cancellationToken);
 
+    public Task FetchAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        RecordRemoteAsync("fetch", cancellationToken);
+
     public Task SwitchAsync(string workingTree, string localBranchName) => RecordAsync($"switch {localBranchName}");
 
     public Task StageAsync(string workingTree, string relativePath) => RecordAsync($"stage {relativePath}");

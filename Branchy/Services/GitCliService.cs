@@ -152,6 +152,11 @@ public partial class GitCliService : IGitService
     public Task PushAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         WriteRemoteAsync(workingTree, ["-c", "push.autoSetupRemote=true", "push", "--progress"], onProgress, cancellationToken);
 
+    // "--prune" applies even when the user's fetch.prune is false.
+    // A branch deleted on the remote would otherwise stay in the list until the user prunes by hand.
+    public Task FetchAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        WriteRemoteAsync(workingTree, ["fetch", "--all", "--prune", "--progress"], onProgress, cancellationToken);
+
     // A name that only a remote has creates a local branch that tracks the remote one.
     public Task SwitchAsync(string workingTree, string localBranchName) =>
         WriteAsync(workingTree, ["switch", localBranchName]);

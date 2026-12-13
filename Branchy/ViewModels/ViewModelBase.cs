@@ -38,18 +38,4 @@ public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : Observab
             ErrorBanner.Report(exception);
         }
     }
-
-    protected void NotifyWhenRunning(string propertyName, params IAsyncRelayCommand[] commands)
-    {
-        foreach (var command in commands)
-        {
-            command.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName == nameof(IAsyncRelayCommand.IsRunning))
-                {
-                    OnPropertyChanged(propertyName);
-                }
-            };
-        }
-    }
 }

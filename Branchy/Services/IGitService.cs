@@ -29,6 +29,8 @@ public interface IGitService
 
     Task PushAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
+    Task FetchAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
+
     Task SwitchAsync(string workingTree, string localBranchName);
 
     Task StageAsync(string workingTree, string relativePath);
