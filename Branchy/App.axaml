@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Branchy.App">
+             x:Class="Branchy.App"
+             RequestedThemeVariant="Dark">
 
   <!-- Application resources win over the theme's resources of the same key. -->
   <!-- These four turn FluentTheme into the square Segoe UI 9 pt look of a Windows 10 desktop tool. -->

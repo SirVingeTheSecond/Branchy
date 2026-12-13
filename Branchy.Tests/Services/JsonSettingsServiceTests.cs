@@ -15,15 +15,17 @@ public sealed class JsonSettingsServiceTests : IDisposable
     private string SettingsFile => Path.Combine(_folder.FullName, "settings.json");
 
     [Fact]
-    public void SetTheme_AfterAnUnreadableFile_KeepsTheUnreadableFileBesideTheNewOne()
+    public void SetWindowState_AfterAnUnreadableFile_KeepsTheUnreadableFileBesideTheNewOne()
     {
         File.WriteAllText(SettingsFile, "{ not json");
         var settings = new JsonSettingsService(SettingsFile, new FakeLogService());
 
-        settings.SetTheme(AppTheme.Light);
+        var state = new SavedWindowState(10, 20, 800, 600, IsMaximized: false);
+
+        settings.SetWindowState(state);
 
         File.ReadAllText(SettingsFile + JsonSettingsService.UnreadableSuffix).Should().Be("{ not json");
-        new JsonSettingsService(SettingsFile, new FakeLogService()).GetTheme().Should().Be(AppTheme.Light);
+        new JsonSettingsService(SettingsFile, new FakeLogService()).GetWindowState().Should().Be(state);
     }
 
 }

@@ -25,7 +25,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         IGitService git,
         IFileDialogService fileDialog,
         IFileWatcherService fileWatcher,
-        IThemeService theme,
         ISettingsService settings,
         Func<string, Task<bool>> confirmDiscard,
         ErrorBannerViewModel errorBanner)
@@ -41,7 +40,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
         BrowseCommand = CreateCommand(BrowseAsync);
         TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync, () => CanTrustRepository);
-        ToggleThemeCommand = new RelayCommand(theme.ToggleTheme);
 
         // The generated setter notifies OpenCommand and therefore runs after the command exists.
         PathInput = string.Empty;
@@ -91,8 +89,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public IAsyncRelayCommand BrowseCommand { get; }
 
     public IAsyncRelayCommand TrustRepositoryCommand { get; }
-
-    public IRelayCommand ToggleThemeCommand { get; }
 
     public override void Dispose()
     {
