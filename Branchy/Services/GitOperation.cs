@@ -131,6 +131,13 @@ public sealed class GitOperation
             RepositoryLocks.Remote,
             (git, path, onProgress, cancellationToken) => git.FetchAsync(path, onProgress, cancellationToken));
 
+    public static GitOperation DeleteRemoteBranch(string remoteName, string localBranchName) =>
+        new(
+            "Deleting remote branch",
+            RepositoryArea.Status | RepositoryArea.Branches,
+            RepositoryLocks.Remote,
+            (git, path, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(path, remoteName, localBranchName, onProgress, cancellationToken));
+
     // A refresh saves file times first and then reads every area.
     internal static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);

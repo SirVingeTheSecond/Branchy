@@ -19,11 +19,16 @@ public static class WindowInput
     }
 
     // RawInputModifiers gives Alt, Control, Shift and Meta the same values as KeyModifiers.
+    // A dialog that the key closes on its press gets no release because a closed window takes no input.
     public static void Press(Window window, KeyGesture gesture)
     {
         var modifiers = (RawInputModifiers)gesture.KeyModifiers;
         window.KeyPress(gesture.Key, modifiers, PhysicalKey.None, null);
-        window.KeyRelease(gesture.Key, modifiers, PhysicalKey.None, null);
+        if (window.IsVisible)
+        {
+            window.KeyRelease(gesture.Key, modifiers, PhysicalKey.None, null);
+        }
+
         Dispatcher.UIThread.RunJobs();
     }
 }

@@ -1,5 +1,6 @@
 using Branchy.Models;
 using Branchy.Services;
+using Branchy.Tests.Fakes;
 using Branchy.Tests.Services;
 using Branchy.ViewModels;
 using FluentAssertions;
@@ -26,14 +27,20 @@ public sealed class WorkspaceViewModelTests
     }
 
     [Theory]
-    [InlineData(nameof(WorkspaceViewModel.PushCommand))]
-    [InlineData(nameof(WorkspaceViewModel.FetchCommand))]
+    [InlineData("push")]
+    [InlineData("fetch")]
+    [InlineData("delete remote branch")]
     public async Task CancelRemoteCommand_WhileARemoteCommandRuns_StopsItWithoutAnError(string remoteCommand)
     {
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Remote("origin", "topic")];
         using var workspace = await _context.OpenWorkspaceAsync();
         _context.Git.HoldNextCommand = new TaskCompletionSource();
-        var command = remoteCommand == nameof(WorkspaceViewModel.PushCommand) ? workspace.PushCommand : workspace.FetchCommand;
-        var running = command.ExecuteAsync(null);
+        var running = remoteCommand switch
+        {
+            "push" => workspace.PushCommand.ExecuteAsync(null),
+            "fetch" => workspace.FetchCommand.ExecuteAsync(null),
+            _ => workspace.Branches.DeleteRemoteBranchCommand.ExecuteAsync(workspace.Branches.Branches[1])
+        };
 
         workspace.CancelRemoteCommand.Execute(null);
         await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);

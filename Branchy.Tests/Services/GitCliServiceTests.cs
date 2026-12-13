@@ -277,6 +277,36 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteRemoteBranchAsync_WithATagOfTheSameName_DeletesOnlyTheBranch()
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["tag", "topic"]);
+        _repository.RunGit(["push", "origin", "main", "main:topic", "refs/tags/topic"]);
+
+        await _git.DeleteRemoteBranchAsync(_repository.Path, "origin", "topic", _ => { }, TestContext.Current.CancellationToken);
+
+        remote.RunGit(["for-each-ref", "--format=%(refname)"]).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Should().Equal("refs/heads/main", "refs/tags/topic");
+    }
+
+    [Fact]
+    public async Task DeleteRemoteBranchAsync_OfABranchTheRemoteNoLongerHas_RemovesItsRemoteBranch()
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["push", "origin", "main", "main:gone"]);
+        remote.RunGit(["branch", "-D", "gone"]);
+
+        await _git.DeleteRemoteBranchAsync(_repository.Path, "origin", "gone", _ => { }, TestContext.Current.CancellationToken);
+
+        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
+        branches.Select(branch => branch.Name).Should().Equal("main", "origin/main");
+    }
+
+    [Fact]
     public async Task PullAsync_WithADivergedBranch_MergesWithoutAskingForAMessage()
     {
         using var remote = new TempGitRepository(isBare: true);

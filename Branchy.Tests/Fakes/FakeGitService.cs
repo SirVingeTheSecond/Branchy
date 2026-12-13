@@ -89,6 +89,10 @@ public sealed class FakeGitService : IGitService
     public Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         RecordRemote("fetch", onProgress, cancellationToken);
 
+    public Task DeleteRemoteBranchAsync(
+        string repositoryPath, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        RecordRemote($"push {remoteName} --delete {localBranchName}", onProgress, cancellationToken);
+
     public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
 
     public Task CreateBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>

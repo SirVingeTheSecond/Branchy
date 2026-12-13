@@ -188,6 +188,13 @@ public sealed partial class GitCliService : IGitService
     public Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         WriteRemoteAsync(repositoryPath, ["fetch", "--all", "--prune", "--progress"], onProgress, cancellationToken);
 
+    // The full name keeps git from deleting a tag of the same name.
+    // The remote accepts the delete of a branch it no longer has with a warning.
+    public Task DeleteRemoteBranchAsync(
+        string repositoryPath, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
+        WriteRemoteAsync(
+            repositoryPath, ["push", "--progress", remoteName, "--delete", BranchRefPrefix + localBranchName], onProgress, cancellationToken);
+
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
 

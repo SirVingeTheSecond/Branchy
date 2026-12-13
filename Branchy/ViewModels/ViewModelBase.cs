@@ -32,6 +32,14 @@ public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : Observab
         new AsyncRelayCommand<TParameter>(parameter => ReportFailuresAsync(() => execute(parameter!)));
 
     /// <summary>
+    /// Creates a command with a parameter that <see cref="IAsyncRelayCommand.Cancel"/> can stop.
+    /// A cancelled command reports nothing.
+    /// </summary>
+    protected IAsyncRelayCommand<TParameter> CreateCommand<TParameter>(Func<TParameter, CancellationToken, Task> execute) =>
+        new AsyncRelayCommand<TParameter>(
+            (parameter, cancellationToken) => ReportFailuresAsync(() => execute(parameter!, cancellationToken), cancellationToken));
+
+    /// <summary>
     /// Runs the work and reports a failure to the error banner instead of throwing it.
     /// A cancellation the user asked for through the token is not reported.
     /// </summary>

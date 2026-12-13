@@ -46,7 +46,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         FetchCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Fetch, cancellationToken));
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
         PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
-        _remoteCommands = [FetchCommand, PullCommand, PushCommand];
+        _remoteCommands = [FetchCommand, PullCommand, PushCommand, Branches.DeleteRemoteBranchCommand];
         CancelRemoteCommand = new RelayCommand(
             () =>
             {
