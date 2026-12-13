@@ -12,6 +12,8 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     // Pull and push wait for the network and no established git client limits them.
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
+    private const int ReadBufferLength = 4096;
+
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
     public static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
@@ -47,6 +49,11 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         var startedAt = DateTimeOffset.Now;
         var result = await RunProcessAsync(command, timeout.Token);
         RaiseCommandLogged(command, startedAt, result.ExitCode, result.StandardOutput + result.StandardError);
+        if (result.IsOverLimit)
+        {
+            return result;
+        }
+
         if (result.ExitCode is not { } exitCode)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -111,7 +118,10 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are read to their end even after a cancellation so that the command log keeps what git printed before it was stopped.
-        var outputTask = ReadErrorAsync(process.StandardOutput, onLine: null);
+        // Passing the output limit stops the wait for git like a cancellation.
+        using var outputLimitReached = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
+        var outputTask = ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadErrorAsync(process.StandardError, command.OnErrorLine);
 
         // Standard input is always closed so that git never waits for it.
@@ -125,30 +135,55 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         int exitCode;
         try
         {
-            exitCode = await process.WaitForExitAsync(cancellationToken);
+            exitCode = await process.WaitForExitAsync(stop.Token);
 
             // A process that git left running can keep the pipes open after git has exited.
-            await Task.WhenAll(outputTask, errorTask).WaitAsync(cancellationToken);
+            await Task.WhenAll(outputTask, errorTask).WaitAsync(stop.Token);
         }
         catch (OperationCanceledException)
         {
             // Every process that can keep a pipe open is in the job.
             // Ending the job therefore ends both reads.
             process.Kill();
-            return new GitResult(ExitCode: null, await outputTask, await errorTask);
+            return new GitResult(ExitCode: null, await outputTask, await errorTask)
+            {
+                IsOverLimit = outputLimitReached.IsCancellationRequested
+            };
         }
 
-        return new GitResult(exitCode, await outputTask, await errorTask);
+        // Git can write its last output and exit before the read passes the limit.
+        var output = await outputTask;
+        return new GitResult(exitCode, output, await errorTask) { IsOverLimit = outputLimitReached.IsCancellationRequested };
     }
 
     // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
     // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
     // A carriage return therefore ends a line too.
+    // Reads standard output to its end or until it passes the limit.
+    // Past the limit it keeps nothing and signals the source so that git is killed.
+    private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
+    {
+        var all = new StringBuilder();
+        var buffer = new char[ReadBufferLength];
+        int count;
+        while ((count = await reader.ReadAsync(buffer)) > 0)
+        {
+            all.Append(buffer, 0, count);
+            if (all.Length > limit)
+            {
+                await limitReached.CancelAsync();
+                return string.Empty;
+            }
+        }
+
+        return all.ToString();
+    }
+
     private static async Task<string> ReadErrorAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
         var line = new StringBuilder();
-        var buffer = new char[4096];
+        var buffer = new char[ReadBufferLength];
         int count;
         while ((count = await reader.ReadAsync(buffer)) > 0)
         {

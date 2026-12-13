@@ -6,6 +6,8 @@ public record GitCommand(string WorkingDirectory, IReadOnlyList<string> Argument
 
     public TimeSpan? Timeout { get; init; }
 
+    public int? OutputLimit { get; init; }
+
     public bool IsLogged { get; init; }
 
     public Action<string>? OnErrorLine { get; init; }
