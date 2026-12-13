@@ -14,8 +14,13 @@ public sealed class GitCliServiceTests : IDisposable
 {
     private readonly GitCliService _git = new();
     private readonly TempGitRepository _repository = new();
+    private readonly List<TempGitRepository> _remotes = [];
 
-    public void Dispose() => _repository.Dispose();
+    public void Dispose()
+    {
+        _repository.Dispose();
+        _remotes.ForEach(remote => remote.Dispose());
+    }
 
     [Fact]
     public async Task GetFoldersAsync_InASubfolderOfALinkedWorktree_ReturnsItsRootItsGitFolderAndTheSharedOne()
@@ -412,7 +417,8 @@ public sealed class GitCliServiceTests : IDisposable
     [Theory]
     [InlineData("unborn", "main", OperationInProgress.None)]
     [InlineData("detached", null, OperationInProgress.None)]
-    [InlineData("merge", "main", OperationInProgress.Merge)]
+    [InlineData("merge", "main", OperationInProgress.Merge, "other")]
+    [InlineData("merge from pull", "main", OperationInProgress.Merge, "origin/main")]
     [InlineData("rebase", "main", OperationInProgress.Rebase)]
     [InlineData("rebase of a detached HEAD", null, OperationInProgress.Rebase)]
     [InlineData("cherry-pick", "main", OperationInProgress.CherryPick)]
@@ -420,15 +426,19 @@ public sealed class GitCliServiceTests : IDisposable
     [InlineData("cherry-pick of two commits after the first is committed", "main", OperationInProgress.CherryPick)]
     [InlineData("revert", "main", OperationInProgress.Revert)]
     [InlineData("linked worktree beside a merge in the main worktree", "linked", OperationInProgress.None)]
-    [InlineData("merge in a linked worktree", "linked", OperationInProgress.Merge)]
-    public async Task GetHeadAsync_InAState_ReturnsItsBranchCommitAndOperation(string state, string? branchName, OperationInProgress operation)
+    [InlineData("merge in a linked worktree", "linked", OperationInProgress.Merge, "other")]
+    public async Task GetHeadAsync_InAState_ReturnsItsBranchCommitAndOperation(
+        string state,
+        string? branchName,
+        OperationInProgress operation,
+        string? mergeSourceName = null)
     {
         var folder = ArrangeHeadState(state);
 
         var head = await _git.GetHeadAsync(await _git.GetFoldersAsync(folder), TestContext.Current.CancellationToken);
 
         var commitId = state == "unborn" ? null : _repository.RunGit(["-C", folder, "rev-parse", "HEAD"]).Trim();
-        head.Should().Be(new RepositoryHead(branchName, commitId, operation));
+        head.Should().Be(new RepositoryHead(branchName, commitId, operation, mergeSourceName));
     }
 
     private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
@@ -449,6 +459,10 @@ public sealed class GitCliServiceTests : IDisposable
                 return _repository.Path;
             case "merge" or "rebase" or "cherry-pick":
                 _repository.StopOnConflict(_repository.Path, state, "other");
+                return _repository.Path;
+            case "merge from pull":
+                ArrangePullOfOtherAsOriginMain();
+                _repository.StopOnConflict(_repository.Path, "pull", "--no-rebase");
                 return _repository.Path;
             case "rebase of a detached HEAD":
                 _repository.RunGit(["switch", "--detach"]);
@@ -479,6 +493,13 @@ public sealed class GitCliServiceTests : IDisposable
             default:
                 throw new ArgumentOutOfRangeException(nameof(state), state, "No arrangement for this state.");
         }
+    }
+
+    private void ArrangePullOfOtherAsOriginMain()
+    {
+        var remote = new TempGitRepository(isBare: true);
+        _remotes.Add(remote);
+        _repository.MoveOtherToOriginMain(remote);
     }
 
     private string AddLinkedWorktreeOnBranchLinked()

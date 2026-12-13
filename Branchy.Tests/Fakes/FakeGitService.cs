@@ -125,6 +125,11 @@ public sealed class FakeGitService : IGitService
 
     public Task UnstageAllAsync(string repositoryPath) => Record("unstage all");
 
+    public Task CheckoutSideAsync(string repositoryPath, string relativePath, ConflictSide side) =>
+        Record($"checkout {side} {relativePath}");
+
+    public Task RemoveAsync(string repositoryPath, string relativePath) => Record($"remove {relativePath}");
+
     public Task RestoreAsync(string repositoryPath, string relativePath) => Record($"restore {relativePath}");
 
     public Task DeleteUntrackedAsync(string repositoryPath, string relativePath) => Record($"delete {relativePath}");

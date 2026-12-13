@@ -113,6 +113,77 @@ public sealed class ChangesViewModelTests
         changes.ConflictedChanges.Select(change => change.Path).Should().Equal("file.txt");
         changes.UnstagedChanges.Select(change => change.Path).Should().Equal("other.txt");
         changes.SelectedConflictedChange.Should().BeSameAs(changes.ConflictedChanges[0]);
+        changes.StageAllCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    // The cases are the markers git wrote, a file the user resolved and a binary file with a marker line.
+    // The answer to the question is no.
+    [Theory]
+    [InlineData("<<<<<<< HEAD\nmain\n=======\nother\n>>>>>>> other\n", true)]
+    [InlineData("resolved\n", false)]
+    [InlineData("<<<<<<< HEAD\n\0", false)]
+    public async Task MarkResolved_WithMarkersLeft_AsksFirst(string content, bool asks)
+    {
+        using var temp = new TempGitRepository();
+        temp.CommitConflictingBranches();
+        temp.StopOnConflict(temp.Path, "merge", "other");
+        temp.WriteFile("file.txt", content);
+        using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
+        var questions = new List<Confirmation>();
+        using var changes = new ChangesViewModel(
+            repository,
+            confirmation =>
+            {
+                questions.Add(confirmation);
+                return Task.FromResult(false);
+            },
+            _context.ErrorBanner);
+
+        await changes.MarkResolvedCommand.ExecuteAsync(null);
+
+        questions.Should().HaveCount(asks ? 1 : 0);
+        changes.ConflictedChanges.Should().HaveCount(asks ? 1 : 0);
+    }
+
+    // Two different renames of file.txt make it deleted by both sides.
+    // The working tree then has no file.txt to look for markers in.
+    [Fact]
+    public async Task MarkResolved_ForAFileBothSidesDeleted_ResolvesItWithoutAsking()
+    {
+        using var temp = new TempGitRepository();
+        temp.CommitFile("file.txt", "base");
+        temp.RunGit(["switch", "--quiet", "-c", "other"]);
+        temp.RunGit(["mv", "file.txt", "theirs.txt"]);
+        temp.RunGit(["commit", "--quiet", "-m", "Renaming on other"]);
+        temp.RunGit(["switch", "--quiet", "main"]);
+        temp.RunGit(["mv", "file.txt", "ours.txt"]);
+        temp.RunGit(["commit", "--quiet", "-m", "Renaming on main"]);
+        temp.StopOnConflict(temp.Path, "merge", "other");
+        using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
+        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _context.ErrorBanner);
+        changes.SelectedConflictedChange = changes.ConflictedChanges.Single(change => change.Change.Conflict == ConflictKind.BothDeleted);
+
+        await changes.MarkResolvedCommand.ExecuteAsync(null);
+
+        _context.ErrorBanner.Message.Should().BeNull();
+        changes.ConflictedChanges.Select(change => change.Path).Should().Equal("ours.txt", "theirs.txt");
+    }
+
+    [Theory]
+    [InlineData(OperationInProgress.Merge, "main", "feature")]
+    [InlineData(OperationInProgress.Rebase, "the branch being rebased onto", "the commit being replayed")]
+    [InlineData(OperationInProgress.CherryPick, "main", "the picked commit")]
+    [InlineData(OperationInProgress.Revert, "main", "the reverted commit")]
+    [InlineData(OperationInProgress.None, "main", "the stash")]
+    public async Task TakeSideTooltip_ForOperation_NamesTheSide(OperationInProgress operation, string ours, string theirs)
+    {
+        var mergeSourceName = operation == OperationInProgress.Merge ? "feature" : null;
+        _context.Git.Head = new RepositoryHead("main", "1a2b3c4d", operation, mergeSourceName);
+
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Changes.TakeOursToolTip.Should().Be($"Keep the version of {ours}");
+        workspace.Changes.TakeTheirsToolTip.Should().Be($"Keep the version of {theirs}");
     }
 
     private void SetChanges(params FileChange[] changes) =>

@@ -26,8 +26,11 @@ public sealed class ChangesViewModel : ViewModelBase
         StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(SelectedUnstagedChange!.Change)), () => SelectedUnstagedChange is not null);
         UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(SelectedStagedChange!.Change)), () => SelectedStagedChange is not null);
         DiscardCommand = CreateCommand(DiscardAsync, () => SelectedUnstagedChange is not null);
-        StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll));
+        StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll), () => !HasConflicts);
         UnstageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.UnstageAll));
+        TakeOursCommand = CreateCommand(() => TakeSideAsync(ConflictSide.Ours), () => SelectedConflictedChange is not null);
+        TakeTheirsCommand = CreateCommand(() => TakeSideAsync(ConflictSide.Theirs), () => SelectedConflictedChange is not null);
+        MarkResolvedCommand = CreateCommand(MarkResolvedAsync, () => SelectedConflictedChange is not null);
 
         Update();
         repository.SnapshotChanged += Update;
@@ -79,6 +82,26 @@ public sealed class ChangesViewModel : ViewModelBase
 
     public IAsyncRelayCommand UnstageAllCommand { get; }
 
+    public IAsyncRelayCommand TakeOursCommand { get; }
+
+    public IAsyncRelayCommand TakeTheirsCommand { get; }
+
+    /// <summary>
+    /// Stages the selected conflicted file.
+    /// It asks first when the file still has conflict markers.
+    /// </summary>
+    public IAsyncRelayCommand MarkResolvedCommand { get; }
+
+    /// <summary>
+    /// Whose version Take ours keeps, such as "Keep the version of main".
+    /// </summary>
+    public string TakeOursToolTip => KeepVersionText(ConflictSide.Ours);
+
+    /// <summary>
+    /// Whose version Take theirs keeps, such as "Keep the version of feature" during a merge of feature.
+    /// </summary>
+    public string TakeTheirsToolTip => KeepVersionText(ConflictSide.Theirs);
+
     public override void Dispose() => _repository.SnapshotChanged -= Update;
 
     // The change is read before the question because a refresh can change the selection while the user decides.
@@ -89,6 +112,49 @@ public sealed class ChangesViewModel : ViewModelBase
         {
             await _repository.RunAsync(GitOperation.Discard(change));
         }
+    }
+
+    private Task TakeSideAsync(ConflictSide side) =>
+        _repository.RunAsync(GitOperation.TakeSide(SelectedConflictedChange!.Change, side));
+
+    // Marking a file resolved stages it the way Stage does.
+    // The change is read before the question because a refresh can change the selection while the user decides.
+    private async Task MarkResolvedAsync()
+    {
+        var change = SelectedConflictedChange!.Change;
+        var hasMarkers = await ConflictMarkers.AreInFileAsync(Path.Combine(_repository.Path, change.Path));
+        var question = new Confirmation($"{change.Path} still contains conflict markers. Mark it resolved anyway?", "Mark resolved");
+        if (!hasMarkers || await _confirm(question))
+        {
+            await _repository.RunAsync(GitOperation.Stage(change));
+        }
+    }
+
+    private string KeepVersionText(ConflictSide side) => $"Keep the version of {VersionOwner(_repository.Snapshot.Head, side)}";
+
+    // Git's ours is the side of HEAD.
+    // During a rebase HEAD is the branch being rebased onto and theirs is the commit being replayed.
+    // Conflicts without an operation come from a stash that applied with conflicts.
+    private static string VersionOwner(RepositoryHead head, ConflictSide side)
+    {
+        if (head.OperationInProgress == OperationInProgress.Rebase)
+        {
+            return side == ConflictSide.Ours ? "the branch being rebased onto" : "the commit being replayed";
+        }
+
+        if (side == ConflictSide.Ours)
+        {
+            return head.CurrentName;
+        }
+
+        return head.OperationInProgress switch
+        {
+            OperationInProgress.Merge => head.MergeSourceName ?? throw new InvalidOperationException("A merge in progress has no merge source."),
+            OperationInProgress.CherryPick => "the picked commit",
+            OperationInProgress.Revert => "the reverted commit",
+            OperationInProgress.None => "the stash",
+            var operation => throw new ArgumentOutOfRangeException(nameof(head), operation, "Unknown operation in progress.")
+        };
     }
 
     private static string DiscardQuestion(FileChange change) => change.Kind == FileChangeKind.Untracked
@@ -126,6 +192,9 @@ public sealed class ChangesViewModel : ViewModelBase
         OnPropertyChanged(nameof(StagedCount));
         OnPropertyChanged(nameof(UnstagedCount));
         OnPropertyChanged(nameof(IsClean));
+        OnPropertyChanged(nameof(TakeOursToolTip));
+        OnPropertyChanged(nameof(TakeTheirsToolTip));
+        StageAllCommand.NotifyCanExecuteChanged();
     }
 
     private static ChangeSection SectionOf(FileChange change)
@@ -178,6 +247,9 @@ public sealed class ChangesViewModel : ViewModelBase
         StageCommand.NotifyCanExecuteChanged();
         UnstageCommand.NotifyCanExecuteChanged();
         DiscardCommand.NotifyCanExecuteChanged();
+        TakeOursCommand.NotifyCanExecuteChanged();
+        TakeTheirsCommand.NotifyCanExecuteChanged();
+        MarkResolvedCommand.NotifyCanExecuteChanged();
     }
 
     private enum ChangeSection

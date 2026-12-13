@@ -136,7 +136,14 @@ public sealed partial class GitCliService : IGitService
         var operation = await GetOperationInProgressAsync(folders.GitFolder, path, cancellationToken);
         var currentBranchName = await branchName;
         var shownBranchName = operation == OperationInProgress.Rebase ? ReadRebasedBranchName(folders.GitFolder) : currentBranchName;
-        return new RepositoryHead(shownBranchName, await commitId, operation);
+        if (operation != OperationInProgress.Merge)
+        {
+            return new RepositoryHead(shownBranchName, await commitId, operation);
+        }
+
+        // A merge that ends between the two reads leaves no MERGE_HEAD and no merge.
+        var mergeSourceName = await ReadMergeSourceNameAsync(path, cancellationToken);
+        return new RepositoryHead(shownBranchName, await commitId, mergeSourceName is null ? OperationInProgress.None : operation, mergeSourceName);
     }
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
@@ -256,6 +263,12 @@ public sealed partial class GitCliService : IGitService
     public Task UnstageAllAsync(string repositoryPath) =>
         WriteAsync(repositoryPath, ["reset"]);
 
+    public Task CheckoutSideAsync(string repositoryPath, string relativePath, ConflictSide side) =>
+        WriteAsync(repositoryPath, ["checkout", SideOption(side), "--", relativePath]);
+
+    public Task RemoveAsync(string repositoryPath, string relativePath) =>
+        WriteAsync(repositoryPath, ["rm", "--quiet", "--", relativePath]);
+
     public Task RestoreAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["restore", "--worktree", "--", relativePath]);
 
@@ -313,6 +326,24 @@ public sealed partial class GitCliService : IGitService
 
         var emptyTree = await ReadAsync(repositoryPath, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
         return emptyTree.Trim();
+    }
+
+    // SourceGit names the merged branch from MERGE_HEAD as well.
+    // "for-each-ref" lists refs/heads before refs/remotes and a local branch therefore wins over a remote one at the same commit.
+    // GitBranchParser leaves out refs/remotes/origin/HEAD that would read "origin".
+    private async Task<string?> ReadMergeSourceNameAsync(string path, CancellationToken cancellationToken)
+    {
+        var mergeHead = await ReadRevisionAsync(path, OperationInProgressEntries.MergeHead, cancellationToken);
+        if (mergeHead is null)
+        {
+            return null;
+        }
+
+        var branches = await ReadAsync(
+            path,
+            ["for-each-ref", $"--points-at={mergeHead}", $"--format={GitBranchParser.Format}", "refs/heads", "refs/remotes"],
+            cancellationToken);
+        return GitBranchParser.Parse(branches).FirstOrDefault()?.Name ?? mergeHead[..RepositoryHead.ShortCommitIdLength];
     }
 
     // Several states can exist at once and the first match wins in the order of git's git-prompt.sh.
@@ -405,6 +436,13 @@ public sealed partial class GitCliService : IGitService
     // Anything else, such as "detached HEAD" in a rebase, names no branch.
     private static string? BranchNameOf(string? refName) =>
         refName is not null && refName.StartsWith(BranchRefPrefix, StringComparison.Ordinal) ? refName[BranchRefPrefix.Length..] : null;
+
+    private static string SideOption(ConflictSide side) => side switch
+    {
+        ConflictSide.Ours => "--ours",
+        ConflictSide.Theirs => "--theirs",
+        _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown conflict side.")
+    };
 
     // Returns the full commit id, or null when the revision does not exist.
     private async Task<string?> ReadRevisionAsync(string path, string revision, CancellationToken cancellationToken)

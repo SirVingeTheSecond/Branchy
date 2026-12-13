@@ -56,6 +56,20 @@ public sealed class TempGitRepository : IDisposable
     }
 
     /// <summary>
+    /// Makes the commit of other the main of the bare remote as origin and deletes the local branch other.
+    /// The fetch also creates origin/HEAD at that commit.
+    /// Only the remote branches then point at the commit a pull of main merges.
+    /// </summary>
+    public void MoveOtherToOriginMain(TempGitRepository remote)
+    {
+        RunGit(["push", "--quiet", remote.Path, "other:main"]);
+        RunGit(["remote", "add", "origin", remote.Path]);
+        RunGit(["fetch", "--quiet", "origin"]);
+        RunGit(["branch", "--quiet", "--delete", "--force", "other"]);
+        RunGit(["branch", "--quiet", "--set-upstream-to=origin/main"]);
+    }
+
+    /// <summary>
     /// Runs a git command in the folder that is expected to stop on a conflict.
     /// Git then exits with 1.
     /// </summary>

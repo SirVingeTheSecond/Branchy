@@ -144,6 +144,17 @@ public interface IGitService
     Task UnstageAllAsync(string repositoryPath);
 
     /// <summary>
+    /// Writes the side's version of a conflicted file from the index to the working tree.
+    /// The file stays conflicted until it is staged.
+    /// </summary>
+    Task CheckoutSideAsync(string repositoryPath, string relativePath, ConflictSide side);
+
+    /// <summary>
+    /// Deletes the file from the index and the working tree.
+    /// </summary>
+    Task RemoveAsync(string repositoryPath, string relativePath);
+
+    /// <summary>
     /// Restores the working tree file from the index.
     /// Staged changes to the file are kept.
     /// </summary>
