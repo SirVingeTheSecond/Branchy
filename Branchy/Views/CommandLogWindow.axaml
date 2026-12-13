@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Branchy.ViewModels"
+        x:Class="Branchy.Views.CommandLogWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Command log - Branchy"
+        Width="800"
+        Height="500"
+        MinWidth="400"
+        MinHeight="250"
+        WindowStartupLocation="CenterOwner">
+  <Panel>
+    <TextBlock Classes="placeholder"
+               Text="Open a repository to see the commands Branchy runs in it."
+               IsVisible="{Binding Workspace, Converter={x:Static ObjectConverters.IsNull}}" />
+    <Grid DataContext="{Binding Workspace.CommandLog}"
+          x:DataType="vm:CommandLogViewModel"
+          IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}"
+          RowDefinitions="*,Auto,*">
+      <Panel>
+        <TableView ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
+          <TableView.Columns>
+            <TableViewColumn Header="Time" Width="70" Binding="{Binding Time}" />
+            <TableViewColumn Header="Command" Width="*" Binding="{Binding CommandLine}" />
+            <TableViewColumn Header="Result" Width="170" Binding="{Binding Result}" />
+          </TableView.Columns>
+        </TableView>
+        <TextBlock Classes="placeholder"
+                   Text="No command has changed the repository since it was opened."
+                   IsVisible="{Binding !Entries.Count}" />
+      </Panel>
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+      <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" Padding="4,2">
+        <SelectableTextBlock Text="{Binding SelectedEntry.Output, FallbackValue={x:Null}}"
+                             FontFamily="{StaticResource GitOutputFont}"
+                             TextWrapping="NoWrap" />
+      </ScrollViewer>
+    </Grid>
+  </Panel>
+</Window>

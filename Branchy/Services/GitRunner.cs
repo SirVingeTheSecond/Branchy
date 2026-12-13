@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using Branchy.Models;
 
 namespace Branchy.Services;
 
@@ -19,6 +20,8 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
     /// Pull and push wait for the network and no established git client limits them.
     /// </summary>
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
+
+    private static readonly TimeSpan OutputWaitAfterKill = TimeSpan.FromSeconds(2);
 
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
@@ -46,9 +49,15 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
     private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>
+    /// Raised after each command that <see cref="GitCommand.IsLogged"/> marks, on the thread that awaited <see cref="RunAsync"/>.
+    /// </summary>
+    public event Action<GitCommandRecord>? CommandLogged;
+
+    /// <summary>
     /// Runs the command and returns what git printed.
     /// Throws a <see cref="GitException"/> when git exits with a code the command does not expect.
     /// Throws a <see cref="TimeoutException"/> when the command runs longer than its timeout.
+    /// Throws an <see cref="OperationCanceledException"/> when the cancellation stops it.
     /// </summary>
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken = default)
     {
@@ -58,17 +67,16 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
             timeout.CancelAfter(limit);
         }
 
-        GitResult result;
-        try
+        var startedAt = DateTimeOffset.Now;
+        var result = await StartAsync(command, timeout.Token);
+        Log(command, startedAt, result.ExitCode, result.Output + result.Error);
+        if (result.ExitCode is not { } exitCode)
         {
-            result = await StartAsync(command, timeout.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
+            cancellationToken.ThrowIfCancellationRequested();
             throw new TimeoutException($"git {NameOf(command)} did not finish within {command.Timeout!.Value.TotalSeconds} seconds.");
         }
 
-        return command.SuccessExitCodes.Contains(result.ExitCode)
+        return command.SuccessExitCodes.Contains(exitCode)
             ? result
             : throw new GitException(result.Error, result.Output);
     }
@@ -92,6 +100,23 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
         return arguments[0];
     }
+
+    private void Log(GitCommand command, DateTimeOffset startedAt, int? exitCode, string output)
+    {
+        if (command.IsLogged)
+        {
+            CommandLogged?.Invoke(new GitCommandRecord(command.WorkingDirectory, CommandLineOf(command), startedAt, exitCode, LastStateOfEachLine(output)));
+        }
+    }
+
+    // An argument with a space or no text at all is quoted so that the arguments stay apart.
+    private static string CommandLineOf(GitCommand command) =>
+        string.Join(' ', command.Arguments.Select(argument => argument.Length == 0 || argument.Contains(' ') ? $"\"{argument}\"" : argument).Prepend("git"));
+
+    // Git rewrites a progress line in place by ending it with a carriage return.
+    // A terminal shows only the text after the last carriage return of each line.
+    internal static string LastStateOfEachLine(string output) =>
+        string.Join('\n', output.Split('\n').Select(line => line.TrimEnd('\r')).Select(line => line[(line.LastIndexOf('\r') + 1)..]));
 
     private async Task<GitResult> StartAsync(GitCommand command, CancellationToken cancellationToken)
     {
@@ -128,8 +153,9 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are therefore read from the start.
-        var outputTask = ReadAllAsync(process.StandardOutput, onLine: null, cancellationToken);
-        var errorTask = ReadAllAsync(process.StandardError, command.OnErrorLine, cancellationToken);
+        // They are read to their end even after a cancellation so that the command log keeps what git printed before it was stopped.
+        var outputTask = ReadAllAsync(process.StandardOutput, onLine: null);
+        var errorTask = ReadAllAsync(process.StandardError, command.OnErrorLine);
 
         // Standard input is closed at once when there is nothing to write.
         // Git then sees the end of its input instead of waiting for it.
@@ -148,7 +174,7 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         {
             job?.Kill();
             KillIfRunning(process);
-            throw;
+            return new GitResult(ExitCode: null, await ReadAfterKillAsync(outputTask), await ReadAfterKillAsync(errorTask));
         }
 
         return new GitResult(process.ExitCode, await outputTask, await errorTask);
@@ -157,13 +183,28 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
     // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
     // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
     // A carriage return therefore ends a line too.
-    private static async Task<string> ReadAllAsync(StreamReader reader, Action<string>? onLine, CancellationToken cancellationToken)
+    // Killing git closes its pipes and ends the reads.
+    // A process that git started outside the job can keep a pipe open.
+    // The output then stays unknown instead of blocking the cancellation.
+    private static async Task<string> ReadAfterKillAsync(Task<string> read)
+    {
+        try
+        {
+            return await read.WaitAsync(OutputWaitAfterKill);
+        }
+        catch (TimeoutException)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static async Task<string> ReadAllAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
         var line = new StringBuilder();
         var buffer = new char[4096];
         int count;
-        while ((count = await reader.ReadAsync(buffer, cancellationToken)) > 0)
+        while ((count = await reader.ReadAsync(buffer)) > 0)
         {
             all.Append(buffer, 0, count);
             if (onLine is null)
@@ -217,6 +258,12 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
     public TimeSpan? Timeout { get; init; }
 
     /// <summary>
+    /// Whether the command appears in the command log.
+    /// Branchy sets it on the commands that change a repository for the user.
+    /// </summary>
+    public bool IsLogged { get; init; }
+
+    /// <summary>
     /// Gets each line of standard error as soon as git has written it.
     /// </summary>
     public Action<string>? OnErrorLine { get; init; }
@@ -228,4 +275,5 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
     public IReadOnlySet<int> SuccessExitCodes { get; init; } = new HashSet<int> { GitRunner.SuccessExitCode };
 }
 
-internal sealed record GitResult(int ExitCode, string Output, string Error);
+/// <param name="ExitCode">Null when Branchy stopped git before it exited.</param>
+internal sealed record GitResult(int? ExitCode, string Output, string Error);

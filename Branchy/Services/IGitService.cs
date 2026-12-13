@@ -9,6 +9,11 @@ namespace Branchy.Services;
 public interface IGitService
 {
     /// <summary>
+    /// Raised after each command that changes a repository for the user, on the thread that awaited it.
+    /// </summary>
+    event Action<GitCommandRecord>? CommandLogged;
+
+    /// <summary>
     /// Returns the version of the git on the PATH, such as 2.56.1 for "git version 2.56.1.windows.2".
     /// </summary>
     Task<Version> GetVersionAsync();

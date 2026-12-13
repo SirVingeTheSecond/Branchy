@@ -208,6 +208,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         if (request != _openRequests)
         {
+            repository.Dispose();
             return;
         }
 

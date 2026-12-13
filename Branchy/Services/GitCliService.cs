@@ -40,6 +40,12 @@ public sealed partial class GitCliService : IGitService
         _runner = new GitRunner(askpassVariables);
     }
 
+    public event Action<GitCommandRecord>? CommandLogged
+    {
+        add => _runner.CommandLogged += value;
+        remove => _runner.CommandLogged -= value;
+    }
+
     // The version does not depend on a repository.
     // Git therefore runs in the temporary folder.
     public async Task<Version> GetVersionAsync()
@@ -152,13 +158,15 @@ public sealed partial class GitCliService : IGitService
     // After a build or a checkout in another tool touched many files every status would check them all again.
     // "update-index --refresh" saves the new times and is a write like any other.
     // "-q" keeps it from failing on a file whose content changed.
+    // Branchy saves the times on its own and leaves the command out of the command log.
     public Task RefreshIndexAsync(string repositoryPath) =>
-        WriteAsync(repositoryPath, ["update-index", "-q", "--refresh"]);
+        WriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--refresh"]), CancellationToken.None);
 
     // Git does not trust the repository yet and refuses to run inside it.
     // It therefore runs in the temporary folder.
+    // It changes the global settings and no repository's command log shows it.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
-        WriteAsync(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]);
+        WriteAsync(new GitCommand(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]), CancellationToken.None);
 
     // A diff in a partial clone may download the file and gets no timeout.
     // Whether the repository is one is asked once per repository.
@@ -201,7 +209,7 @@ public sealed partial class GitCliService : IGitService
             cancellationToken);
 
     private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
-        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput }, CancellationToken.None);
+        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput, IsLogged = true }, CancellationToken.None);
 
     // A cancelled pull can leave the index locked when it is killed while it merges.
     // The next write then names the lock file in its error.
@@ -213,6 +221,7 @@ public sealed partial class GitCliService : IGitService
         WriteAsync(
             new GitCommand(workingDirectory, arguments)
             {
+                IsLogged = true,
                 OnErrorLine = line =>
                 {
                     if (GitProgressParser.Parse(line) is { } step)
@@ -226,6 +235,7 @@ public sealed partial class GitCliService : IGitService
     // A git command in a terminal or an editor's git integration can hold the index lock for a moment.
     // Git tries the lock once and fails.
     // Branchy tries again after each delay in LockRetryDelays.
+    // Each try is a command of its own in the command log.
     private async Task WriteAsync(GitCommand command, CancellationToken cancellationToken)
     {
         foreach (var delay in LockRetryDelays)

@@ -9,7 +9,7 @@ namespace Branchy.Services;
 /// Reads such as a diff never wait for a write.
 /// Each area keeps only its newest read.
 /// </summary>
-public sealed class Repository
+public sealed class Repository : IDisposable
 {
     /// <summary>
     /// The oldest git Branchy supports.
@@ -38,6 +38,7 @@ public sealed class Repository
         _git = git;
         Folders = folders;
         Snapshot = snapshot;
+        git.CommandLogged += OnCommandLogged;
     }
 
     public RepositoryFolders Folders { get; }
@@ -54,6 +55,11 @@ public sealed class Repository
     public event Action? ProgressChanged;
 
     public event Action? LocalOperationNameChanged;
+
+    /// <summary>
+    /// Raised after each command that changed this repository for the user, on the thread that awaited it.
+    /// </summary>
+    public event Action<GitCommandRecord>? CommandLogged;
 
     /// <summary>
     /// The newest status and branches.
@@ -150,6 +156,8 @@ public sealed class Repository
             }
         }
     }
+
+    public void Dispose() => _git.CommandLogged -= OnCommandLogged;
 
     /// <summary>
     /// Lets the next refresh save file times in the index before it reads.
@@ -305,5 +313,15 @@ public sealed class Repository
         var status = git.GetStatusAsync(path, CancellationToken.None);
         var branches = git.GetBranchesAsync(path, CancellationToken.None);
         return new RepositorySnapshot(await status, await branches);
+    }
+
+    // Git reports the commands of every repository.
+    // Branchy runs each command in the root of its repository.
+    private void OnCommandLogged(GitCommandRecord record)
+    {
+        if (record.WorkingDirectory == Path)
+        {
+            CommandLogged?.Invoke(record);
+        }
     }
 }

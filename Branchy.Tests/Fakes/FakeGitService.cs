@@ -31,6 +31,10 @@ public sealed class FakeGitService : IGitService
 
     public TaskCompletionSource? HoldNextCommand { get; set; }
 
+    public event Action<GitCommandRecord>? CommandLogged;
+
+    public void Log(GitCommandRecord record) => CommandLogged?.Invoke(record);
+
     public TaskCompletionSource<string>? HoldNextDiff { get; set; }
 
     /// <summary>

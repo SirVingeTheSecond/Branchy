@@ -44,6 +44,41 @@ public sealed class GitCliServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CommandLogged_AfterAWriteAReadAndAnIndexRefresh_HasOnlyTheWriteWithItsExitCode()
+    {
+        _repository.WriteFile("file.txt", "content");
+        var logged = new List<GitCommandRecord>();
+        _git.CommandLogged += logged.Add;
+
+        await _git.StageAsync(_repository.Path, "file.txt");
+        await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
+        await _git.RefreshIndexAsync(_repository.Path);
+
+        logged.Should().ContainSingle().Which.Should().Match<GitCommandRecord>(record =>
+            record.CommandLine == "git add -- file.txt" && record.ExitCode == GitRunner.SuccessExitCode);
+    }
+
+    [Fact]
+    public async Task CommandLogged_AfterAFailedWrite_HasItsExitCodeAndGitsError()
+    {
+        _repository.CommitFile("file.txt", "content");
+        var logged = new List<GitCommandRecord>();
+        _git.CommandLogged += logged.Add;
+
+        var switchToMissingBranch = () => _git.SwitchAsync(_repository.Path, "missing");
+
+        await switchToMissingBranch.Should().ThrowAsync<GitException>();
+        logged.Should().ContainSingle().Which.Should().Match<GitCommandRecord>(record =>
+            record.ExitCode != GitRunner.SuccessExitCode && record.Output.Contains("missing"));
+    }
+
+    [Theory]
+    [InlineData("Writing objects:  50%\rWriting objects: 100%, done.\n", "Writing objects: 100%, done.\n")]
+    [InlineData("first\r\nsecond", "first\nsecond")]
+    public void LastStateOfEachLine_WithProgressAndLineEnds_KeepsTheLastStateOfEachLine(string output, string expected) =>
+        GitRunner.LastStateOfEachLine(output).Should().Be(expected);
+
+    [Fact]
     public async Task StageAsync_WithAPatternCharacterInThePath_StagesOnlyThatFile()
     {
         _repository.WriteFile("[ab].txt", "content");

@@ -45,6 +45,9 @@
             <Separator />
             <MenuItem Header="E_xit" Click="OnExitClick" />
           </MenuItem>
+          <MenuItem Header="_View">
+            <MenuItem Header="_Command log" Click="OnCommandLogClick" />
+          </MenuItem>
           <MenuItem Header="_Repository"
                     DataContext="{Binding Workspace}"
                     x:DataType="vm:WorkspaceViewModel"
@@ -278,7 +281,7 @@
                 <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
                 <ScrollViewer IsVisible="{Binding HasSelection}" HorizontalScrollBarVisibility="Auto" Padding="4,2">
                   <SelectableTextBlock Text="{Binding DiffText}"
-                                       FontFamily="Consolas,Cascadia Mono,Menlo,monospace"
+                                       FontFamily="{StaticResource GitOutputFont}"
                                        TextWrapping="NoWrap" />
                 </ScrollViewer>
               </Panel>

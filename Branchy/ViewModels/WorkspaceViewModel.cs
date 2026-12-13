@@ -8,6 +8,7 @@ namespace Branchy.ViewModels;
 /// The panels of one open repository.
 /// It exists only while the repository is open.
 /// It watches the repository's folders while it exists.
+/// It owns the repository and disposes it.
 /// </summary>
 public sealed class WorkspaceViewModel : ViewModelBase
 {
@@ -31,6 +32,7 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Branches = new BranchesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
+        CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
@@ -63,6 +65,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
     public DiffViewModel Diff { get; }
 
     public CommitViewModel Commit { get; }
+
+    public CommandLogViewModel CommandLog { get; }
 
     /// <summary>
     /// The current branch and how many commits it is ahead of and behind its upstream.
@@ -131,6 +135,8 @@ public sealed class WorkspaceViewModel : ViewModelBase
         Branches.Dispose();
         Diff.Dispose();
         Commit.Dispose();
+        CommandLog.Dispose();
+        Repository.Dispose();
     }
 
     /// <summary>

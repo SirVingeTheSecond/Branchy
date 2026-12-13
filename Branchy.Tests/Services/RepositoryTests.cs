@@ -183,6 +183,20 @@ public sealed class RepositoryTests
         diff.Should().Be("staged");
     }
 
+    [Fact]
+    public async Task CommandLogged_WithACommandOfAnotherRepository_IsNotRaised()
+    {
+        using var repository = await OpenAsync();
+        var logged = new List<GitCommandRecord>();
+        repository.CommandLogged += logged.Add;
+        var ownCommand = new GitCommandRecord(repository.Path, "git add -- a.txt", DateTimeOffset.Now, 0, string.Empty);
+
+        _git.Log(ownCommand);
+        _git.Log(ownCommand with { WorkingDirectory = "other repo" });
+
+        logged.Should().Equal(ownCommand);
+    }
+
     private Task<Repository> OpenAsync() => Repository.OpenAsync(_git, "repo");
 
     private TaskCompletionSource HoldNextCommand()
