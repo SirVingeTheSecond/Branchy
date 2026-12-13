@@ -207,6 +207,34 @@ public sealed class RepositoryTests
         repository.Snapshot.Status.Should().Be(statusBefore);
     }
 
+    // The branches arrive first and their handler runs on this thread.
+    // The status arrives on another thread while that handler still runs.
+    [Fact]
+    public async Task SnapshotChanged_WithTwoAreasArrivingAtOnce_RunsOneHandlerAtATime()
+    {
+        var repository = await OpenAsync();
+        var slowStatus = new TaskCompletionSource<RepositoryStatus>();
+        _git.HoldNextStatus = slowStatus;
+        var running = 0;
+        var mostRunning = 0;
+        repository.SnapshotChanged += () =>
+        {
+            var nowRunning = Interlocked.Increment(ref running);
+            mostRunning = Math.Max(mostRunning, nowRunning);
+            if (!slowStatus.Task.IsCompleted)
+            {
+                _ = Task.Run(() => slowStatus.SetResult(_git.Status));
+                Thread.Sleep(200);
+            }
+
+            Interlocked.Decrement(ref running);
+        };
+
+        await repository.RefreshAsync();
+
+        mostRunning.Should().Be(1);
+    }
+
     [Fact]
     public async Task OpenAsync_RefreshesTheIndex()
     {

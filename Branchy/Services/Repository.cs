@@ -57,6 +57,10 @@ public sealed class Repository : IDisposable
     /// </summary>
     public string Path => Folders.WorkingTree;
 
+    /// <summary>
+    /// Raised after each change of <see cref="Snapshot"/>.
+    /// Its handlers run for one change at a time in the order of the changes.
+    /// </summary>
     public event Action? SnapshotChanged;
 
     public event Action? IsBusyChanged;
@@ -400,16 +404,19 @@ public sealed class Repository : IDisposable
         return Task.WhenAll(reads);
     }
 
-    // Two areas can finish at the same moment.
+    // Two areas can finish at the same moment on different threads.
     // The lock keeps one from losing the other's change.
+    // It also lets the handlers of one change finish before the next change is made.
+    // In the app every read finishes on the UI thread and the lock never waits.
+    // Without a synchronization context, as in tests, the reads finish on pool threads.
+    // A handler must therefore not wait for another thread that changes the snapshot.
     private void UpdateSnapshot(Func<RepositorySnapshot, RepositorySnapshot> change)
     {
         lock (_snapshotLock)
         {
             Snapshot = change(Snapshot);
+            SnapshotChanged?.Invoke();
         }
-
-        SnapshotChanged?.Invoke();
     }
 
     // The command's own failure is the one to report.
