@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.Input;
 
@@ -7,16 +8,18 @@ namespace Branchy.ViewModels;
 public class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
+    private readonly Func<string, Task<bool>> _confirmDiscard;
     private FileChangeViewModel? _selectedStagedChange;
     private FileChangeViewModel? _selectedUnstagedChange;
 
-    public ChangesViewModel(Repository repository, ErrorBannerViewModel errorBanner)
+    public ChangesViewModel(Repository repository, Func<string, Task<bool>> confirmDiscard, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
+        _confirmDiscard = confirmDiscard;
         StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
         UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(_selectedStagedChange!.Change)), () => _selectedStagedChange is not null);
-        DiscardCommand = CreateCommand(() => repository.RunAsync(GitOperation.Discard(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
+        DiscardCommand = CreateCommand(DiscardAsync, () => _selectedUnstagedChange is not null);
         StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll));
         UnstageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.UnstageAll));
 
@@ -63,6 +66,20 @@ public class ChangesViewModel : ViewModelBase
     public IAsyncRelayCommand UnstageAllCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
+
+    // The change is read before the question because a refresh can change the selection while the user decides.
+    private async Task DiscardAsync()
+    {
+        var change = _selectedUnstagedChange!.Change;
+        if (await _confirmDiscard(DiscardQuestion(change)))
+        {
+            await _repository.RunAsync(GitOperation.Discard(change));
+        }
+    }
+
+    private static string DiscardQuestion(FileChange change) => change.Kind == FileChangeKind.Untracked
+        ? $"Delete the untracked file {change.Path}? Git has no copy of it and it cannot be restored."
+        : $"Discard the unstaged changes to {change.Path}? They cannot be restored.";
 
     private void OnSnapshotChanged()
     {

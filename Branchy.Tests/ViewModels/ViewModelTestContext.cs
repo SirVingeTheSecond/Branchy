@@ -14,12 +14,17 @@ public class ViewModelTestContext
 
     public ErrorBannerViewModel ErrorBanner { get; } = new();
 
+    // The answer to every question about a discard.
+    public bool ConfirmsDiscard { get; set; }
+
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync()
     {
         var repository = await Repository.OpenAsync(Git, "repo");
-        return new WorkspaceViewModel(repository, FileWatcher, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, ConfirmDiscardAsync, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, new FakeThemeService(), Settings, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, new FakeThemeService(), Settings, ConfirmDiscardAsync, ErrorBanner);
+
+    private Task<bool> ConfirmDiscardAsync(string question) => Task.FromResult(ConfirmsDiscard);
 }
