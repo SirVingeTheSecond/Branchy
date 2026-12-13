@@ -19,6 +19,7 @@ public sealed partial class GitCliService : IGitService
     private const int NoMatchingConfigExitCode = 1;
 
     private const string Head = "HEAD";
+    private const string ContextLines = "-U3";
     private const string BranchRefPrefix = "refs/heads/";
 
     // A rebase writes the branch it rebases into this file of its folder.
@@ -127,13 +128,15 @@ public sealed partial class GitCliService : IGitService
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also rewrite the index when its cached file times are out of date.
     // That takes the index lock a git command in a terminal may need.
+    // Every hunk gets three lines of context whatever the user's diff.context says.
+    // A patch of selected lines then has context that git apply checks.
     public Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
-        ReadDiffAsync(repositoryPath, ["diff-files", "-p", "--", relativePath], cancellationToken);
+        ReadDiffAsync(repositoryPath, ["diff-files", "-p", ContextLines, "--", relativePath], cancellationToken);
 
     public async Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await GetHeadTreeAsync(repositoryPath, cancellationToken);
-        return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
+        return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
     }
 
     /// <summary>
