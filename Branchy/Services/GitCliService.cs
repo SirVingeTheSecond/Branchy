@@ -33,6 +33,8 @@ public partial class GitCliService : IGitService
 
     private const string StandardInputFile = "-";
 
+    private const string MergeMessageFile = "MERGE_MSG";
+
     private const string RebaseHeadNameFile = "head-name";
 
     // "git am" uses the folder of an apply rebase and marks it with this file.
@@ -279,6 +281,26 @@ public partial class GitCliService : IGitService
     public Task MergeAsync(string workingTree, string branchName) =>
         WriteAsync(workingTree, ["merge", "--no-edit", branchName]);
 
+    // A merge that ends while the file is read leaves no message.
+    public async Task<string?> GetMergeMessageAsync(RepositoryLocation location)
+    {
+        try
+        {
+            return await File.ReadAllTextAsync(Path.Combine(location.GitFolder, MergeMessageFile));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public Task AbortAsync(string workingTree, OperationInProgress operation) =>
+        WriteAsync(workingTree, [CommandOf(operation), "--abort"]);
+
+    // GIT_EDITOR keeps the message git prepared for each commit.
+    public Task ContinueAsync(string workingTree, OperationInProgress operation) =>
+        WriteAsync(workingTree, [CommandOf(operation), "--continue"]);
+
     public Task RestoreAsync(string workingTree, string relativePath) =>
         WriteAsync(workingTree, ["restore", "--worktree", "--", relativePath]);
 
@@ -439,6 +461,15 @@ public partial class GitCliService : IGitService
 
     private static string? BranchNameOf(string? refName) =>
         refName is not null && refName.StartsWith(BranchParser.LocalRefPrefix, StringComparison.Ordinal) ? refName[BranchParser.LocalRefPrefix.Length..] : null;
+
+    private static string CommandOf(OperationInProgress operation) => operation switch
+    {
+        OperationInProgress.Merge => "merge",
+        OperationInProgress.Rebase => "rebase",
+        OperationInProgress.CherryPick => "cherry-pick",
+        OperationInProgress.Revert => "revert",
+        _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "No operation is in progress.")
+    };
 
     private static string SideOption(ConflictSide side) => side switch
     {

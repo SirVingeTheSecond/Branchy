@@ -5,4 +5,5 @@ public record UpstreamCounts(int AheadBy, int BehindBy);
 
 public record RepositoryStatus(UpstreamCounts Upstream, IReadOnlyList<FileChange> Changes)
 {
+    public int ConflictCount => Changes.Count(change => change.Conflict is not null);
 }

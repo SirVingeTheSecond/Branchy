@@ -177,16 +177,28 @@ public class Repository : IDisposable
     public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
         _git.GetMergeConflictsAsync(Location.WorkingTree, branchName, cancellationToken);
 
+    public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Location);
+
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
         try
         {
             await operation.Run(_git, Location, onProgress, cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
             // A failed command such as a pull that stops on a conflict can still have changed the repository.
             await ReadIgnoringFailureAsync(operation.ChangedAreas);
+
+            // The user resolves the conflicts of an operation in progress and continues it.
+            // A stash pop that stops on a conflict leaves no operation in progress and its failure is thrown.
+            var isConflict = exception is GitException { Kind: GitErrorKind.Conflict };
+            var isOperationInProgress = Snapshot.Head.OperationInProgress != OperationInProgress.None;
+            if (isConflict && isOperationInProgress)
+            {
+                return;
+            }
+
             throw;
         }
 

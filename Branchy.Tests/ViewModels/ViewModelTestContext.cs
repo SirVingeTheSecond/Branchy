@@ -2,6 +2,7 @@ using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.ViewModels;
 using Microsoft.Extensions.Time.Testing;
+using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
@@ -30,6 +31,19 @@ public class ViewModelTestContext
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
         new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmAsync, (_, _) => Task.CompletedTask, _ => Task.CompletedTask, _time, ErrorBanner);
+
+    // The message box reads MERGE_MSG after the head read that found the merge.
+    // The diff of the first conflict is read after the workspace opens.
+    // A diff read that runs while an abort rewrites the file fails and fills the error banner.
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!condition())
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+    }
 
     private Task<bool> ConfirmAsync(Confirmation confirmation)
     {

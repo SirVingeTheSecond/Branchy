@@ -115,6 +115,13 @@ public class GitOperation
     public static GitOperation Merge(string branchName) =>
         IndexWrite("Merging", RepositoryAreas.All, (git, location) => git.MergeAsync(location.WorkingTree, branchName));
 
+    public static GitOperation Abort(OperationInProgress operation) =>
+        IndexWrite("Aborting", RepositoryAreas.All, (git, location) => git.AbortAsync(location.WorkingTree, operation));
+
+    // A merge is concluded by Commit instead.
+    public static GitOperation Continue(OperationInProgress operation) =>
+        IndexWrite("Continuing", RepositoryAreas.All, (git, location) => git.ContinueAsync(location.WorkingTree, operation));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =

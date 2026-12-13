@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.Input;
 
@@ -30,6 +29,7 @@ public class WorkspaceViewModel : ViewModelBase
         Branches = new BranchesViewModel(repository, confirm, askBranchName, errorBanner);
         Diff = new DiffViewModel(repository, confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
+        OperationBanner = new OperationBannerViewModel(repository, CommitMessage, confirm, errorBanner);
         CommandLog = new CommandLogViewModel(repository);
 
         RefreshCommand = CreateCommand(repository.RefreshAsync);
@@ -74,6 +74,8 @@ public class WorkspaceViewModel : ViewModelBase
 
     public CommitMessageViewModel CommitMessage { get; }
 
+    public OperationBannerViewModel OperationBanner { get; }
+
     public CommandLogViewModel CommandLog { get; }
 
     public string BranchText
@@ -87,15 +89,7 @@ public class WorkspaceViewModel : ViewModelBase
         }
     }
 
-    public string OperationInProgressText => Repository.Snapshot.Head.OperationInProgress switch
-    {
-        OperationInProgress.None => string.Empty,
-        OperationInProgress.Merge => "Merging",
-        OperationInProgress.Rebase => "Rebasing",
-        OperationInProgress.CherryPick => "Cherry-picking",
-        OperationInProgress.Revert => "Reverting",
-        var operation => throw new ArgumentOutOfRangeException(nameof(OperationInProgress), operation, "Unknown operation in progress.")
-    };
+    public string OperationInProgressText => OperationInProgressNames.GerundOf(Repository.Snapshot.Head.OperationInProgress);
 
     public string ProgressText => Repository.Progress switch
     {
@@ -137,6 +131,7 @@ public class WorkspaceViewModel : ViewModelBase
         Branches.Dispose();
         Diff.Dispose();
         CommitMessage.Dispose();
+        OperationBanner.Dispose();
         CommandLog.Dispose();
         Repository.Dispose();
     }

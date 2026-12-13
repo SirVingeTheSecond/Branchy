@@ -77,6 +77,12 @@ public interface IGitService
 
     Task MergeAsync(string workingTree, string branchName);
 
+    Task<string?> GetMergeMessageAsync(RepositoryLocation location);
+
+    Task AbortAsync(string workingTree, OperationInProgress operation);
+
+    Task ContinueAsync(string workingTree, OperationInProgress operation);
+
     Task RestoreAsync(string workingTree, string relativePath);
 
     Task DeleteUntrackedAsync(string workingTree, string relativePath);

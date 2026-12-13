@@ -132,6 +132,12 @@ public class FakeGitService : IGitService
 
     public Task MergeAsync(string workingTree, string branchName) => RecordAsync($"merge {branchName}");
 
+    public Task<string?> GetMergeMessageAsync(RepositoryLocation location) => Task.FromResult<string?>(null);
+
+    public Task AbortAsync(string workingTree, OperationInProgress operation) => RecordAsync($"abort {operation}");
+
+    public Task ContinueAsync(string workingTree, OperationInProgress operation) => RecordAsync($"continue {operation}");
+
     public Task RestoreAsync(string workingTree, string relativePath) => RecordAsync($"restore {relativePath}");
 
     public Task DeleteUntrackedAsync(string workingTree, string relativePath) => RecordAsync($"delete {relativePath}");

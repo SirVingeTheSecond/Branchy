@@ -26,4 +26,20 @@ public class CommitMessageViewModelTests : IDisposable
         workspace.CommitMessage.Message.Should().Be(expectedMessage);
         _context.ErrorBanner.HasMessage.Should().Be(fails);
     }
+
+    [Fact]
+    public Task Message_AfterAMergeStopsOnAConflict_IsFilledFromMergeMsgWithoutComments() => UIThread.Run(async () =>
+    {
+        _gitRepository.CommitConflictingBranches();
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), _gitRepository.Path);
+        _gitRepository.StopOnConflict(_gitRepository.Path, "merge", "other");
+
+        await workspace.RefreshCommand.ExecuteAsync(null);
+        await ViewModelTestContext.WaitUntilAsync(() => workspace.CommitMessage.Message.Length > 0);
+        var filled = workspace.CommitMessage.Message;
+        await workspace.OperationBanner.AbortCommand.ExecuteAsync(null);
+
+        filled.Should().Be("Merge branch 'other'");
+        workspace.CommitMessage.Message.Should().BeEmpty();
+    });
 }
