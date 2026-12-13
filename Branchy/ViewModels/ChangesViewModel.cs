@@ -84,42 +84,45 @@ public sealed class ChangesViewModel : ViewModelBase
         : $"Discard the unstaged changes to {change.Path}? They cannot be restored.";
 
     /// <summary>
-    /// Replaces the lists and keeps the selected file selected.
-    /// A file that moved to the other section is selected there.
+    /// Replaces the lists and keeps the selection in its list.
+    /// The selected file stays selected while it is still in that list.
+    /// A file that left the list passes the selection to the file now at its row.
     /// </summary>
     private void Update()
     {
         var status = _repository.Snapshot.Status;
         var selectedPath = SelectedChange?.Path;
         var wasStaged = _selectedStagedChange is not null;
+        var selectedRow = SelectedChange is { } selected ? ListOf(wasStaged).IndexOf(selected) : -1;
 
         StagedChanges.Clear();
         UnstagedChanges.Clear();
         foreach (var change in status.Changes)
         {
-            (change.IsStaged ? StagedChanges : UnstagedChanges).Add(new FileChangeViewModel(change));
+            ListOf(change.IsStaged).Add(new FileChangeViewModel(change));
         }
 
-        var staged = StagedChanges.FirstOrDefault(change => change.Path == selectedPath);
-        var unstaged = UnstagedChanges.FirstOrDefault(change => change.Path == selectedPath);
-        if (staged is not null && (wasStaged || unstaged is null))
+        var list = ListOf(wasStaged);
+        var selection = list.FirstOrDefault(change => change.Path == selectedPath) ?? ChangeAtRow(list, selectedRow);
+        if (wasStaged)
         {
-            SelectedStagedChange = staged;
-        }
-        else if (unstaged is not null)
-        {
-            SelectedUnstagedChange = unstaged;
+            SelectedStagedChange = selection;
         }
         else
         {
-            SelectedStagedChange = null;
-            SelectedUnstagedChange = null;
+            SelectedUnstagedChange = selection;
         }
 
         OnPropertyChanged(nameof(StagedCount));
         OnPropertyChanged(nameof(UnstagedCount));
         OnPropertyChanged(nameof(IsClean));
     }
+
+    private ObservableCollection<FileChangeViewModel> ListOf(bool isStaged) => isStaged ? StagedChanges : UnstagedChanges;
+
+    // A row past the end of the shorter list falls back to its last row.
+    private static FileChangeViewModel? ChangeAtRow(ObservableCollection<FileChangeViewModel> changes, int row) =>
+        row < 0 ? null : changes.ElementAtOrDefault(Math.Min(row, changes.Count - 1));
 
     // Selecting a file in one section clears the selection in the other.
     private void Select(ref FileChangeViewModel? selection, FileChangeViewModel? value, ref FileChangeViewModel? otherSelection)
