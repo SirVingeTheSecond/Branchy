@@ -4,6 +4,11 @@
   <!-- Git output lines up in columns only in a font whose letters are all one width. -->
   <FontFamily x:Key="GitOutputFont">Consolas,Cascadia Mono,Menlo,monospace</FontFamily>
 
+  <!-- The green 107C10 and the red E81123 of the Windows 10 accent palette at 25 percent opacity on the dark background. -->
+  <!-- They are fixed so that added and removed lines differ whatever accent the user chose. -->
+  <SolidColorBrush x:Key="DiffAddedBackgroundBrush" Color="#40107C10" />
+  <SolidColorBrush x:Key="DiffRemovedBackgroundBrush" Color="#40E81123" />
+
   <!-- 24 by 24 view box. -->
   <StreamGeometry x:Key="CloseIcon">M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12Z</StreamGeometry>
 </ResourceDictionary>

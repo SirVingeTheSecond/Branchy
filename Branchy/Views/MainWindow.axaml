@@ -282,12 +282,25 @@
                 <TextBlock Text="Diff" />
               </Border>
               <Panel>
+                <ListBox Name="DiffLines"
+                         Classes="diff"
+                         ItemsSource="{Binding Lines}"
+                         Selection="{Binding Selection}"
+                         SelectionMode="Multiple"
+                         KeyDown="OnDiffLinesKeyDown">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DiffLineViewModel">
+                      <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                        <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
+                      </Border>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
                 <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
-                <ScrollViewer IsVisible="{Binding HasSelection}" HorizontalScrollBarVisibility="Auto" Padding="4,2">
-                  <SelectableTextBlock Text="{Binding DiffText}"
-                                       FontFamily="{StaticResource GitOutputFont}"
-                                       TextWrapping="NoWrap" />
-                </ScrollViewer>
+                <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+                  <TextBlock Classes="placeholder" Text="{Binding Message}" />
+                  <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
+                </StackPanel>
               </Panel>
             </DockPanel>
           </Border>

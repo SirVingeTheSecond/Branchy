@@ -79,6 +79,35 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
+  <!-- The diff pane shows one dense row per line of git's output. -->
+  <Style Selector="ListBox.diff">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+  </Style>
+
+  <Style Selector="ListBox.diff ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+
+  <Style Selector="ListBox.diff TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource GitOutputFont}" />
+    <Setter Property="Padding" Value="4,0" />
+  </Style>
+
+  <Style Selector="ListBox.diff Border.added">
+    <Setter Property="Background" Value="{DynamicResource DiffAddedBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.diff Border.removed">
+    <Setter Property="Background" Value="{DynamicResource DiffRemovedBackgroundBrush}" />
+  </Style>
+
+  <!-- File header lines, hunk headers and the marker of a missing newline. -->
+  <Style Selector="ListBox.diff TextBlock.dimmed">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+  </Style>
+
   <!-- Remote branches are dimmed to set them apart from the local branches. -->
   <Style Selector="TextBlock.remote">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />

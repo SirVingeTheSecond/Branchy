@@ -41,6 +41,11 @@ public interface IGitService
     Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the diff of an untracked file as a new file.
+    /// </summary>
+    Task<DiffRead> GetUntrackedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the diff of the file in the index against HEAD.
     /// </summary>
     Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);

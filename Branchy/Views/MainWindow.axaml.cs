@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -111,6 +112,17 @@ public sealed partial class MainWindow : Window
         if (list.SelectedItem is { } item && FocusManager?.GetFocusedElement() is null)
         {
             Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
+        }
+    }
+
+    // The diff pane's list copies with the platform's copy keys, such as Ctrl+C on Windows.
+    private async void OnDiffLinesKeyDown(object? sender, KeyEventArgs args)
+    {
+        var copyGestures = Application.Current?.PlatformSettings?.HotkeyConfiguration.Copy ?? [];
+        if (copyGestures.Any(gesture => gesture.Matches(args)) && sender is ListBox { DataContext: DiffViewModel diff } && Clipboard is { } clipboard)
+        {
+            args.Handled = true;
+            await clipboard.SetTextAsync(diff.SelectedText);
         }
     }
 

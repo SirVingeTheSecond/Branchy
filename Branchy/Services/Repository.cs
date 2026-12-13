@@ -179,9 +179,23 @@ public sealed class Repository : IDisposable
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
     public Task<DiffRead> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
-        change.IsStaged
-            ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
-            : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);
+        ReadDiffAsync(_git, Path, change, cancellationToken);
+
+    /// <summary>
+    /// Reads the diff of the staged or unstaged change.
+    /// An untracked file is shown as a new file.
+    /// </summary>
+    internal static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
+    {
+        if (change.IsStaged)
+        {
+            return git.GetStagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+        }
+
+        return change.Kind == FileChangeKind.Untracked
+            ? git.GetUntrackedDiffAsync(repositoryPath, change.Path, cancellationToken)
+            : git.GetUnstagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+    }
 
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
