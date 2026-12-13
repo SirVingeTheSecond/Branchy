@@ -16,16 +16,16 @@
             DataContext="{Binding ErrorBanner}"
             x:DataType="vm:ErrorBannerViewModel"
             IsVisible="{Binding HasMessage}"
-            Background="{DynamicResource ErrorSoftBrush}">
+            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
       <DockPanel>
         <Button DockPanel.Dock="Right"
                 Classes="icon"
                 Command="{Binding DismissCommand}"
                 ToolTip.Tip="Dismiss">
-          <PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12" Foreground="{DynamicResource ErrorBrush}" />
+          <PathIcon Data="{StaticResource CloseIcon}" Width="12" Height="12" Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
         </Button>
         <TextBlock Text="{Binding Message}"
-                   Foreground="{DynamicResource ErrorBrush}"
+                   Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
                    TextWrapping="Wrap"
                    VerticalAlignment="Center"
                    Margin="{StaticResource PanelPadding}" />
@@ -40,7 +40,7 @@
                 Margin="0,0,8,0"
                 Command="{Binding ToggleThemeCommand}"
                 ToolTip.Tip="Switch between the light and the dark theme">
-          <PathIcon Data="{StaticResource ContrastIcon}" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <PathIcon Data="{StaticResource ContrastIcon}" Width="16" Height="16" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
         </Button>
         <StackPanel Orientation="Horizontal" Spacing="{StaticResource PanelSpacing}" Margin="{StaticResource PanelPadding}">
           <TextBox Width="420"
@@ -64,8 +64,8 @@
             <Button Content="Pull" Command="{Binding PullCommand}" />
             <Button Content="Push" Command="{Binding PushCommand}" />
             <Button Content="Cancel" Command="{Binding CancelRemoteCommand}" IsVisible="{Binding IsRemoteRunning}" />
-            <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Text="{Binding BranchText}" VerticalAlignment="Center" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+            <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
           </StackPanel>
         </StackPanel>
       </DockPanel>
@@ -93,7 +93,7 @@
                       <DataTemplate x:DataType="vm:BranchViewModel">
                         <Border Background="Transparent" Padding="12,4" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
                           <DockPanel>
-                            <Ellipse DockPanel.Dock="Right" Width="6" Height="6" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
+                            <Ellipse DockPanel.Dock="Right" Width="6" Height="6" Fill="{DynamicResource SystemControlForegroundAccentBrush}" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
                             <TextBlock Text="{Binding LocalName}" TextTrimming="CharacterEllipsis" />
                           </DockPanel>
                         </Border>
@@ -106,7 +106,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:BranchViewModel">
                         <Border Background="Transparent" Padding="12,4" DoubleTapped="OnBranchDoubleTapped" ToolTip.Tip="Double-click to switch to it">
-                          <TextBlock Text="{Binding LocalName}" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding LocalName}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" TextTrimming="CharacterEllipsis" />
                         </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -122,17 +122,16 @@
                 <DockPanel>
                   <Border DockPanel.Dock="Left"
                           Background="{Binding Kind, Converter={x:Static converters:FileChangeKindToBrushConverter.Instance}}"
-                          CornerRadius="2"
                           MinWidth="20"
                           Padding="4,1"
                           VerticalAlignment="Center">
-                    <TextBlock Text="{Binding KindLetter}" Foreground="White" FontSize="{StaticResource SmallFontSize}" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding KindLetter}" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" />
                   </Border>
                   <StackPanel Margin="8,0,0,0">
                     <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Folder}"
-                               Foreground="{DynamicResource TextMutedBrush}"
-                               FontSize="{StaticResource SmallFontSize}"
+                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                              
                                TextTrimming="CharacterEllipsis"
                                IsVisible="{Binding HasFolder}" />
                   </StackPanel>
@@ -142,11 +141,11 @@
 
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Classes="title" Text="Changes" />
-              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,1,0,0" Padding="8">
+              <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="8">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                   <Button Content="Stage" Command="{Binding StageCommand}" />
                   <Button Content="Unstage" Command="{Binding UnstageCommand}" />
-                  <Button Content="Discard" Command="{Binding DiscardCommand}" Foreground="{DynamicResource ErrorBrush}" ToolTip.Tip="Throw away the unstaged changes to this file" />
+                  <Button Content="Discard" Command="{Binding DiscardCommand}" Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" ToolTip.Tip="Throw away the unstaged changes to this file" />
                 </StackPanel>
               </Border>
               <Panel>
@@ -188,7 +187,6 @@
                 <ScrollViewer IsVisible="{Binding HasSelection}" HorizontalScrollBarVisibility="Auto" Padding="12,0,12,12">
                   <SelectableTextBlock Text="{Binding DiffText}"
                                        FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
-                                       FontSize="{StaticResource DiffFontSize}"
                                        TextWrapping="NoWrap" />
                 </ScrollViewer>
               </Panel>
