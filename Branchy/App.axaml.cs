@@ -41,6 +41,7 @@ public sealed class App : Application
             fileWatcher,
             settings,
             confirmation => ConfirmWindow.AskAsync(window, confirmation),
+            (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
             TimeProvider.System,
             errorBanner);
 

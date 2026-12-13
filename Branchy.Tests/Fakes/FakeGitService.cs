@@ -12,9 +12,9 @@ public sealed class FakeGitService : IGitService
 {
     public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 
-    public IReadOnlyList<Branch> Branches { get; set; } = [new Branch("main", "main", IsCurrent: true, IsRemote: false)];
+    public IReadOnlyList<Branch> Branches { get; set; } = [TestBranch.Local("main", isCurrent: true)];
 
-    public RepositoryHead Head { get; set; } = new("main", CommitId: null, OperationInProgress.None);
+    public RepositoryHead Head { get; set; } = new("main", CommitId: new string('a', 40), OperationInProgress.None);
 
     public string Diff { get; set; } = string.Empty;
 
@@ -90,6 +90,14 @@ public sealed class FakeGitService : IGitService
         RecordRemote("fetch", onProgress, cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
+
+    public Task CreateBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
+        Record($"branch {localBranchName} {startPoint}");
+
+    public Task SwitchToNewBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
+        Record($"switch -c {localBranchName} {startPoint}");
+
+    public Task<string?> FormatBranchNameAsync(string repositoryPath, string typedName) => Task.FromResult<string?>(typedName);
 
     public Task StageAsync(string repositoryPath, string relativePath) => Record($"stage {relativePath}");
 

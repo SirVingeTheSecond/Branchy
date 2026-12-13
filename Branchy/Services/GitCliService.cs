@@ -18,6 +18,9 @@ public sealed partial class GitCliService : IGitService
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
+    // "check-ref-format --branch" exits with 128 when the name is not a valid branch name.
+    private const int InvalidBranchNameExitCode = 128;
+
     private const string Head = "HEAD";
     private const string ContextLines = "-U3";
 
@@ -187,6 +190,25 @@ public sealed partial class GitCliService : IGitService
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
+
+    // GitHub Desktop leaves out the upstream when it branches from a remote branch.
+    // Push sets the upstream to the new name through push.autoSetupRemote.
+    // "--no-track" is passed for every start point.
+    // It overrides a branch.autoSetupMerge of "always" or "inherit" that would give a local start point's branch an upstream.
+    public Task CreateBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
+        WriteAsync(repositoryPath, ["branch", "--no-track", localBranchName, startPoint]);
+
+    public Task SwitchToNewBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
+        WriteAsync(repositoryPath, ["switch", "--no-track", "-c", localBranchName, startPoint]);
+
+    // "--branch" refuses a leading dash that "refs/heads/<name>" would allow.
+    // It runs in the repository because it expands "@{-1}" to the branch checked out before the current one.
+    public async Task<string?> FormatBranchNameAsync(string repositoryPath, string typedName)
+    {
+        var result = await RunReadAsync(
+            repositoryPath, ["check-ref-format", "--branch", typedName], CancellationToken.None, InvalidBranchNameExitCode);
+        return result.ExitCode == GitRunner.SuccessExitCode ? result.Output.Trim() : null;
+    }
 
     public Task StageAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["add", "--", relativePath]);

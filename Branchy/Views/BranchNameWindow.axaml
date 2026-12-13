@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Branchy.Views.BranchNameWindow"
+        Width="420"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="12" Spacing="8">
+    <TextBlock Text="Name" />
+    <TextBox x:Name="NameBox" />
+    <TextBlock x:Name="RefusalText"
+               IsVisible="False"
+               TextWrapping="Wrap"
+               Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+    <TextBlock x:Name="StartPointText" />
+    <CheckBox x:Name="SwitchBox" Content="_Switch to the new branch" IsChecked="True" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="ActionButton" MinWidth="75" IsDefault="True" Click="OnAction" />
+      <Button x:Name="CancelButton" Content="Cancel" MinWidth="75" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

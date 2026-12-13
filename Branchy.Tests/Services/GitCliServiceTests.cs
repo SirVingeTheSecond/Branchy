@@ -245,6 +245,23 @@ public sealed class GitCliServiceTests : IDisposable
         branches.Select(branch => branch.Name).Should().Equal("main", "origin/main");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateBranch_FromARemoteBranch_HasNoUpstream(bool switchesToIt)
+    {
+        using var remote = new TempGitRepository(isBare: true);
+        _repository.RunGit(["remote", "add", "origin", remote.Path]);
+        _repository.CommitFile("file.txt", "content");
+        _repository.RunGit(["push", "origin", "main"]);
+
+        var create = switchesToIt ? _git.SwitchToNewBranchAsync : (Func<string, string, string, Task>)_git.CreateBranchAsync;
+        await create(_repository.Path, "topic", "refs/remotes/origin/main");
+
+        var upstream = () => _repository.RunGit(["rev-parse", "--abbrev-ref", "topic@{upstream}"]);
+        upstream.Should().Throw<InvalidOperationException>().WithMessage("*no upstream*");
+    }
+
     [Fact]
     public async Task PullAsync_WithADivergedBranch_MergesWithoutAskingForAMessage()
     {
@@ -314,7 +331,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
 
-        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false));
+        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false, "refs/heads/main", RemoteName: null));
     }
 
     [Fact]

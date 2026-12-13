@@ -12,14 +12,30 @@ namespace Branchy.ViewModels;
 public sealed partial class BranchesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
+    private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
 
-    public BranchesViewModel(Repository repository, ErrorBannerViewModel errorBanner)
+    /// <param name="askBranchName">
+    /// Shows the request and passes each name the user enters to the submit function.
+    /// The submit function returns why it refused the name.
+    /// It returns null when it used the name and the window closes.
+    /// </param>
+    public BranchesViewModel(
+        Repository repository,
+        Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> askBranchName,
+        ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
+        _askBranchName = askBranchName;
         SwitchCommand = CreateCommand(
             () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.LocalName)),
             CanSwitch);
+        NewBranchCommand = CreateCommand(
+            () => CreateBranchAsync(Repository.HeadRevision, repository.Snapshot.Head.BranchName ?? Repository.HeadRevision),
+            () => repository.Snapshot.Head.CommitId is not null);
+        NewBranchFromSelectedCommand = CreateCommand(
+            () => CreateBranchAsync(SelectedBranch!.FullName, SelectedBranch.Name),
+            () => SelectedBranch is not null);
 
         Update();
         repository.SnapshotChanged += Update;
@@ -28,10 +44,20 @@ public sealed partial class BranchesViewModel : ViewModelBase
     public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SwitchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
+
+    /// <summary>
+    /// Creates a branch at HEAD.
+    /// </summary>
+    public IAsyncRelayCommand NewBranchCommand { get; }
+
+    /// <summary>
+    /// Creates a branch at the selected branch.
+    /// </summary>
+    public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;
 
@@ -39,12 +65,43 @@ public sealed partial class BranchesViewModel : ViewModelBase
     private bool CanSwitch() =>
         SelectedBranch is { } selected && selected.LocalName != Branches.FirstOrDefault(branch => branch.IsCurrent)?.LocalName;
 
+    private Task CreateBranchAsync(string startPoint, string shownStartPoint) =>
+        _askBranchName(
+            new BranchNameRequest("New branch", "Create", InitialName: string.Empty, shownStartPoint, OffersSwitch: true),
+            async answer =>
+            {
+                var refusal = await _repository.ValidateBranchNameAsync(answer.Name);
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                return await RunOrRefuseAsync(answer.SwitchToBranch
+                    ? GitOperation.SwitchToNewBranch(answer.Name, startPoint)
+                    : GitOperation.CreateBranch(answer.Name, startPoint));
+            });
+
+    // Git's refusal goes to the name window so that the user can correct the typed name.
+    private async Task<string?> RunOrRefuseAsync(GitOperation operation)
+    {
+        try
+        {
+            await _repository.RunAsync(operation);
+            return null;
+        }
+        catch (GitException exception)
+        {
+            return exception.Message;
+        }
+    }
+
     // A refresh after a switch lists the same branches.
     // Only the current marker moves then and the list keeps its scroll position and selection.
+    // A local branch and a remote branch can have the same short name and the full name tells them apart.
     private void Update()
     {
         var branches = _repository.Snapshot.Branches;
-        if (Branches.Select(branch => branch.Name).SequenceEqual(branches.Select(branch => branch.Name)))
+        if (Branches.Select(branch => branch.FullName).SequenceEqual(branches.Select(branch => branch.FullName)))
         {
             foreach (var (shownBranch, branch) in Branches.Zip(branches))
             {
@@ -53,16 +110,17 @@ public sealed partial class BranchesViewModel : ViewModelBase
         }
         else
         {
-            var selectedName = SelectedBranch?.Name;
+            var selectedFullName = SelectedBranch?.FullName;
             Branches.Clear();
             foreach (var branch in branches)
             {
                 Branches.Add(new BranchViewModel(branch));
             }
 
-            SelectedBranch = Branches.FirstOrDefault(branch => branch.Name == selectedName);
+            SelectedBranch = Branches.FirstOrDefault(branch => branch.FullName == selectedFullName);
         }
 
         SwitchCommand.NotifyCanExecuteChanged();
+        NewBranchCommand.NotifyCanExecuteChanged();
     }
 }

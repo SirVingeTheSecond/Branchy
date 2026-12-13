@@ -78,6 +78,22 @@ public interface IGitService
     /// </summary>
     Task SwitchAsync(string repositoryPath, string localBranchName);
 
+    /// <summary>
+    /// Creates a local branch at the start point without an upstream.
+    /// </summary>
+    Task CreateBranchAsync(string repositoryPath, string localBranchName, string startPoint);
+
+    /// <summary>
+    /// Creates a local branch at the start point without an upstream and switches to it.
+    /// </summary>
+    Task SwitchToNewBranchAsync(string repositoryPath, string localBranchName, string startPoint);
+
+    /// <summary>
+    /// Returns the branch name that git makes of the typed name, or null when git refuses it as a branch name.
+    /// Git expands a name such as "@{-1}" to the branch it stands for.
+    /// </summary>
+    Task<string?> FormatBranchNameAsync(string repositoryPath, string typedName);
+
     Task StageAsync(string repositoryPath, string relativePath);
 
     Task UnstageAsync(string repositoryPath, IReadOnlyList<string> relativePaths);

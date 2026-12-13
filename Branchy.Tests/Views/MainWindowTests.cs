@@ -8,6 +8,7 @@ using Branchy.Tests.ViewModels;
 using Branchy.ViewModels;
 using Branchy.Views;
 using CommunityToolkit.Mvvm.Input;
+using Branchy.Tests.Fakes;
 using FluentAssertions;
 using Xunit;
 
@@ -27,6 +28,7 @@ public sealed class MainWindowTests
     [InlineData(nameof(Shortcuts.Push))]
     [InlineData(nameof(Shortcuts.Fetch))]
     [InlineData(nameof(Shortcuts.Commit))]
+    [InlineData(nameof(Shortcuts.NewBranch))]
     public Task Shortcut_PressedInTheCommitMessageBox_RunsItsCommandAndItsMenuItemShowsIt(string shortcut) =>
         HeadlessTestApp.Session.Dispatch(
             () =>
@@ -77,7 +79,7 @@ public sealed class MainWindowTests
         HeadlessTestApp.Session.Dispatch(
             () =>
             {
-                _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("feature", "feature", IsCurrent: false, IsRemote: false)];
+                _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Local("feature")];
                 var window = ShowWindowWithChanges();
                 WindowInput.FocusRow(window, "BranchList", 1);
 
@@ -131,6 +133,7 @@ public sealed class MainWindowTests
             nameof(Shortcuts.Push) => (Shortcuts.Push, workspace.PushCommand),
             nameof(Shortcuts.Fetch) => (Shortcuts.Fetch, workspace.FetchCommand),
             nameof(Shortcuts.Commit) => (Shortcuts.Commit, workspace.Commit.CommitCommand),
+            nameof(Shortcuts.NewBranch) => (Shortcuts.NewBranch, workspace.Branches.NewBranchCommand),
             _ => throw new ArgumentOutOfRangeException(nameof(shortcut), shortcut, "Shortcuts has no gesture of this name."),
         };
 }

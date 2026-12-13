@@ -117,6 +117,7 @@ public sealed class WorkspaceViewModelTests
             await Repository.OpenAsync(new GitCliService(), repository.Path),
             watcher,
             _ => Task.FromResult(false),
+            (_, _) => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
         var shown = new TaskCompletionSource();

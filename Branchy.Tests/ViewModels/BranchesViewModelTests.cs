@@ -1,4 +1,7 @@
-using Branchy.Models;
+using Branchy.Services;
+using Branchy.Tests.Services;
+using Branchy.ViewModels;
+using Branchy.Tests.Fakes;
 using FluentAssertions;
 using Xunit;
 
@@ -11,12 +14,12 @@ public sealed class BranchesViewModelTests
     [Fact]
     public async Task SwitchCommand_WithAnotherBranch_KeepsTheShownBranchesAndMovesTheCurrentMarker()
     {
-        _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("feature", "feature", IsCurrent: false, IsRemote: false)];
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Local("feature")];
         using var workspace = await _context.OpenWorkspaceAsync();
         var branches = workspace.Branches;
         var shownBefore = branches.Branches.ToList();
         branches.SelectedBranch = branches.Branches[1];
-        _context.Git.Branches = [new Branch("main", "main", IsCurrent: false, IsRemote: false), new Branch("feature", "feature", IsCurrent: true, IsRemote: false)];
+        _context.Git.Branches = [TestBranch.Local("main"), TestBranch.Local("feature", isCurrent: true)];
 
         await branches.SwitchCommand.ExecuteAsync(null);
 
@@ -29,7 +32,7 @@ public sealed class BranchesViewModelTests
     [InlineData(1)]
     public async Task SwitchCommand_WithTheCurrentBranchOrItsRemoteBranchSelected_CannotExecute(int selectedRow)
     {
-        _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("origin/main", "main", IsCurrent: false, IsRemote: true)];
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Remote("origin", "main")];
         using var workspace = await _context.OpenWorkspaceAsync();
 
         workspace.Branches.SelectedBranch = workspace.Branches.Branches[selectedRow];
@@ -40,7 +43,7 @@ public sealed class BranchesViewModelTests
     [Fact]
     public async Task SwitchCommand_WithARemoteBranch_SwitchesToItsLocalName()
     {
-        _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("upstream/feature", "feature", IsCurrent: false, IsRemote: true)];
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Remote("upstream", "feature")];
         using var workspace = await _context.OpenWorkspaceAsync();
         workspace.Branches.SelectedBranch = workspace.Branches.Branches[1];
 
@@ -52,13 +55,40 @@ public sealed class BranchesViewModelTests
     [Fact]
     public async Task Refresh_WithANewBranch_KeepsTheSelectedBranch()
     {
-        _context.Git.Branches = [new Branch("main", "main", IsCurrent: true, IsRemote: false), new Branch("feature", "feature", IsCurrent: false, IsRemote: false)];
+        _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Local("feature")];
         using var workspace = await _context.OpenWorkspaceAsync();
         workspace.Branches.SelectedBranch = workspace.Branches.Branches[1];
-        _context.Git.Branches = [.. _context.Git.Branches, new Branch("fix", "fix", IsCurrent: false, IsRemote: false)];
+        _context.Git.Branches = [.. _context.Git.Branches, TestBranch.Local("fix")];
 
         await workspace.RefreshCommand.ExecuteAsync(null);
 
         workspace.Branches.SelectedBranch.Should().BeSameAs(workspace.Branches.Branches.Single(branch => branch.Name == "feature"));
+    }
+
+    [Fact]
+    public async Task NewBranchCommand_OnUnbornBranch_IsDisabled()
+    {
+        _context.Git.Branches = [];
+        _context.Git.Head = _context.Git.Head with { CommitId = null };
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Branches.NewBranchCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    // The branch that blocks the name is made after the repository was read, as in a terminal beside Branchy.
+    [Theory]
+    [InlineData("topic", "topic", "already exists")]
+    [InlineData("feature/x", "feature", "'refs/heads/feature/x' exists")]
+    public async Task CreateBranch_WithANameGitRefuses_ShowsGitsMessageInTheWindow(string madeInTerminal, string typedName, string gitsMessage)
+    {
+        using var repository = new TempGitRepository();
+        repository.CommitFile("file.txt", "content");
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
+        repository.RunGit(["branch", madeInTerminal]);
+        _context.BranchNameAnswers.Enqueue(new BranchNameAnswer(typedName, SwitchToBranch: true));
+
+        await workspace.Branches.NewBranchCommand.ExecuteAsync(null);
+
+        _context.BranchNameRefusals.Should().ContainSingle().Which.Should().Contain(gitsMessage);
     }
 }

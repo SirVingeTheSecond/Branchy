@@ -22,4 +22,8 @@ public static class Shortcuts
     public static KeyGesture Fetch { get; } = new(Key.L, KeyModifiers.Control | KeyModifiers.Shift);
 
     public static KeyGesture Commit { get; } = new(Key.Enter, KeyModifiers.Control);
+
+    // SourceGit uses the same key.
+    // Ctrl+B is bold in a text editor and Branchy formats no text.
+    public static KeyGesture NewBranch { get; } = new(Key.B, KeyModifiers.Control);
 }

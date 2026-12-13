@@ -20,6 +20,12 @@ public sealed class Repository : IDisposable
     /// </summary>
     public static readonly Version MinimumGitVersion = new(2, 41);
 
+    /// <summary>
+    /// The revision of the commit HEAD points at.
+    /// SourceGit refuses it as a branch name before git runs because git versions differ in what they do with it.
+    /// </summary>
+    public const string HeadRevision = "HEAD";
+
     private readonly IGitService _git;
     private readonly SemaphoreSlim _remoteLock = new(1, 1);
     private readonly SemaphoreSlim _indexLock = new(1, 1);
@@ -174,6 +180,41 @@ public sealed class Repository : IDisposable
         var refreshIndex = _refreshIndexOnNextRefresh;
         _refreshIndexOnNextRefresh = false;
         return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadAsync(RepositoryArea.All);
+    }
+
+    /// <summary>
+    /// Returns why the typed name cannot name a new local branch, or null when it can.
+    /// An empty name is refused.
+    /// A name that a local branch has without regard to case is refused.
+    /// HEAD is refused.
+    /// A name that git refuses or would expand to another, such as "@{-1}", is refused.
+    /// A rename passes the name of the branch it renames.
+    /// That name does not count as taken.
+    /// </summary>
+    public async Task<string?> ValidateBranchNameAsync(string typedName, string? renamedLocalName = null)
+    {
+        if (typedName.Length == 0)
+        {
+            return "Type a name for the branch.";
+        }
+
+        // On Windows and macOS "refs/heads/Main" and "refs/heads/main" are one file.
+        var isTaken = Snapshot.Branches.Any(branch =>
+            !branch.IsRemote
+            && branch.LocalName != renamedLocalName
+            && string.Equals(branch.LocalName, typedName, StringComparison.OrdinalIgnoreCase));
+        if (isTaken)
+        {
+            return $"A branch named {typedName} already exists.";
+        }
+
+        var invalidName = $"{typedName} is not a valid branch name.";
+        if (typedName == HeadRevision)
+        {
+            return invalidName;
+        }
+
+        return await _git.FormatBranchNameAsync(Path, typedName) == typedName ? null : invalidName;
     }
 
     // A diff takes no lock in the repository.

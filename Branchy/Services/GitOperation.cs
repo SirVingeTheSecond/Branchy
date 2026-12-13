@@ -86,6 +86,12 @@ public sealed class GitOperation
     public static GitOperation Switch(string localBranchName) =>
         IndexWrite("Switching branch", RepositoryArea.All, (git, path) => git.SwitchAsync(path, localBranchName));
 
+    public static GitOperation CreateBranch(string localBranchName, string startPoint) =>
+        IndexWrite("Creating branch", RepositoryArea.Branches, (git, path) => git.CreateBranchAsync(path, localBranchName, startPoint));
+
+    public static GitOperation SwitchToNewBranch(string localBranchName, string startPoint) =>
+        IndexWrite("Creating branch", RepositoryArea.All, (git, path) => git.SwitchToNewBranchAsync(path, localBranchName, startPoint));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =

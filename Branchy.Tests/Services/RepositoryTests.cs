@@ -116,6 +116,30 @@ public sealed class RepositoryTests
         commandsWhileStageRuns.Should().Equal("stage all", "push");
     }
 
+    // "@{-1}" names "other" after the switch back to main.
+    [Theory]
+    [InlineData("feature/x", true)]
+    [InlineData("topic", true)]
+    [InlineData("bad name", false)]
+    [InlineData("a..b", false)]
+    [InlineData("x.lock", false)]
+    [InlineData("-x", false)]
+    [InlineData("@{-1}", false)]
+    [InlineData("HEAD", false)]
+    [InlineData("Main", false)]
+    public async Task ValidateBranchNameAsync_WithName_ReturnsItsVerdict(string typedName, bool isValid)
+    {
+        using var temporary = new TempGitRepository();
+        temporary.CommitFile("file.txt", "content");
+        temporary.RunGit(["switch", "-c", "other"]);
+        temporary.RunGit(["switch", "main"]);
+        using var repository = await Repository.OpenAsync(new GitCliService(), temporary.Path);
+
+        var refusal = await repository.ValidateBranchNameAsync(typedName);
+
+        (refusal is null).Should().Be(isValid, refusal);
+    }
+
     [Fact]
     public async Task OpenAsync_WithAGitOlderThanTheMinimum_RefusesToOpen()
     {
