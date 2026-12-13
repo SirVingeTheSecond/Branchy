@@ -19,7 +19,7 @@ public class WorkspaceViewModel : ViewModelBase
     public WorkspaceViewModel(
         Repository repository,
         IFileWatcherService fileWatcher,
-        Func<string, Task<bool>> confirmDiscard,
+        Func<Confirmation, Task<bool>> confirm,
         TimeProvider time,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
@@ -28,9 +28,9 @@ public class WorkspaceViewModel : ViewModelBase
         _fileWatcher = fileWatcher;
         _backgroundRefresher = new BackgroundRefresher(() => ReportFailuresAsync(repository.RefreshAsync), time);
         _localRunningText = new DelayedRunningText(time);
-        Changes = new ChangesViewModel(repository, confirmDiscard, errorBanner);
+        Changes = new ChangesViewModel(repository, confirm, errorBanner);
         Branches = new BranchesViewModel(repository, errorBanner);
-        Diff = new DiffViewModel(repository, confirmDiscard, errorBanner);
+        Diff = new DiffViewModel(repository, confirm, errorBanner);
         CommitMessage = new CommitMessageViewModel(repository, errorBanner);
         CommandLog = new CommandLogViewModel(repository);
 

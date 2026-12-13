@@ -24,8 +24,6 @@ public partial class GitCliService : IGitService
 
     private const string StandardInputFile = "-";
 
-    // Git reads this name as no file on every platform.
-
     private const string RebaseHeadNameFile = "head-name";
 
     // "git am" uses the folder of an apply rebase and marks it with this file.

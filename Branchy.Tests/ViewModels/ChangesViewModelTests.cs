@@ -36,7 +36,7 @@ public class ChangesViewModelTests
         using var workspace = await _context.OpenWorkspaceAsync();
         var changes = workspace.Changes;
         select(changes);
-        _context.ConfirmsDiscard = true;
+        _context.Confirms = true;
         SetChanges(after);
 
         await command(changes).ExecuteAsync(null);
@@ -53,7 +53,7 @@ public class ChangesViewModelTests
         using var workspace = await _context.OpenWorkspaceAsync();
         var changes = workspace.Changes;
         changes.SelectedUnstagedChange = changes.UnstagedChanges[0];
-        _context.ConfirmsDiscard = confirmed;
+        _context.Confirms = confirmed;
 
         await changes.DiscardCommand.ExecuteAsync(null);
 

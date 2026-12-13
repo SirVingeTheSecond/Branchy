@@ -72,6 +72,7 @@ public class Repository : IDisposable
         // The remote lock lets one remote operation run at a time.
         // An index command that runs beside it sets only its own name and never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
+        var readsStatus = operation.ChangedAreas.HasFlag(RepositoryAreas.Status);
         ChangeRunningOperationCount(1);
         if (showsProgress)
         {
