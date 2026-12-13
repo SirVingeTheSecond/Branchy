@@ -95,6 +95,21 @@ public class GitCliServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task DeleteRemoteBranchAsync_WithATagOfTheSameName_DeletesOnlyTheBranch()
+    {
+        using var remote = new TemporaryGitRepository(isBare: true);
+        _gitRepository.RunGit(["remote", "add", "origin", remote.Path]);
+        _gitRepository.CommitFile("file.txt", "content");
+        _gitRepository.RunGit(["tag", "topic"]);
+        _gitRepository.RunGit(["push", "origin", "main", "main:topic", "refs/tags/topic"]);
+
+        await _git.DeleteRemoteBranchAsync(_gitRepository.Path, "origin", "topic", _ => { }, TestContext.Current.CancellationToken);
+
+        remote.RunGit(["for-each-ref", "--format=%(refname)"]).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Should().Equal("refs/heads/main", "refs/tags/topic");
+    }
+
     // Every operation below stops on a conflict.
     // A linked worktree starts on its own branch at the tip of main.
     [Theory]

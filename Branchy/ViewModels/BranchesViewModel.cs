@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -32,7 +33,9 @@ public partial class BranchesViewModel : ViewModelBase
             () => CreateBranchAsync(SelectedBranch!.Branch.FullName, SelectedBranch.Branch.Name),
             () => SelectedBranch is not null);
         RenameCommand = CreateCommand(RenameAsync, () => SelectedBranch is { Branch.IsRemote: false });
-        DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { Branch: { IsRemote: false, IsCurrent: false } });
+        DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { Branch.IsCurrent: false });
+        DeleteRemoteBranchCommand = CreateCommand<Branch>((branch, cancellationToken) =>
+            repository.RunAsync(GitOperation.DeleteRemoteBranch(branch.RemoteName!, branch.LocalName), cancellationToken));
 
         OnSnapshotChanged();
         repository.SnapshotChanged += OnSnapshotChanged;
@@ -53,6 +56,9 @@ public partial class BranchesViewModel : ViewModelBase
     public IAsyncRelayCommand RenameCommand { get; }
 
     public IAsyncRelayCommand DeleteCommand { get; }
+
+    // DeleteCommand runs it after its question so that Cancel stops only the network part.
+    public IAsyncRelayCommand<Branch> DeleteRemoteBranchCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
 
@@ -88,7 +94,14 @@ public partial class BranchesViewModel : ViewModelBase
     // lazygit asks the same second question before it forces the delete.
     private async Task DeleteAsync()
     {
-        var localName = SelectedBranch!.Branch.LocalName;
+        var branch = SelectedBranch!.Branch;
+        if (branch.IsRemote)
+        {
+            await DeleteRemoteAsync(branch);
+            return;
+        }
+
+        var localName = branch.LocalName;
         if (!await _confirm(new Confirmation($"Delete the branch {localName}?", "Delete")))
         {
             return;
@@ -106,6 +119,16 @@ public partial class BranchesViewModel : ViewModelBase
             {
                 await _repository.RunAsync(GitOperation.ForceDeleteBranch(localName));
             }
+        }
+    }
+
+    private async Task DeleteRemoteAsync(Branch branch)
+    {
+        var question = new Confirmation(
+            $"Delete the branch {branch.LocalName} on {branch.RemoteName}? Everyone who uses {branch.RemoteName} loses it.", "Delete");
+        if (await _confirm(question))
+        {
+            await DeleteRemoteBranchCommand.ExecuteAsync(branch);
         }
     }
 

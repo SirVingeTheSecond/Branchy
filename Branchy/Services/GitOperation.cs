@@ -114,6 +114,13 @@ public class GitOperation
             RepositoryLocks.Remote,
             (git, location, onProgress, cancellationToken) => git.FetchAsync(location.WorkingTree, onProgress, cancellationToken));
 
+    public static GitOperation DeleteRemoteBranch(string remoteName, string localBranchName) =>
+        new(
+            "Deleting remote branch",
+            RepositoryAreas.Status | RepositoryAreas.Branches,
+            RepositoryLocks.Remote,
+            (git, location, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(location.WorkingTree, remoteName, localBranchName, onProgress, cancellationToken));
+
     public static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryAreas.All, (git, location) => RefreshIndexUnlessLockedAsync(git, location.WorkingTree));
 

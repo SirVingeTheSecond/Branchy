@@ -29,6 +29,9 @@ public interface IGitService
 
     Task PushAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
+    Task DeleteRemoteBranchAsync(
+        string workingTree, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken);
+
     Task FetchAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     Task SwitchAsync(string workingTree, string localBranchName);
