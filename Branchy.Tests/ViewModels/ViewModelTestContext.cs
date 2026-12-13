@@ -7,11 +7,10 @@ namespace Branchy.Tests.ViewModels;
 
 public class ViewModelTestContext
 {
+    private readonly FakeFileWatcherService _fileWatcher = new();
     private readonly FakeTimeProvider _time = new();
 
     public FakeGitService Git { get; } = new();
-
-    public FakeFileWatcherService FileWatcher { get; } = new();
 
     public FakeSettingsService Settings { get; } = new();
 
@@ -23,11 +22,11 @@ public class ViewModelTestContext
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync()
     {
         var repository = await Repository.OpenAsync(Git, "repo");
-        return new WorkspaceViewModel(repository, FileWatcher, ConfirmDiscardAsync, _time, ErrorBanner);
+        return new WorkspaceViewModel(repository, _fileWatcher, ConfirmDiscardAsync, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmDiscardAsync, _time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), _fileWatcher, Settings, ConfirmDiscardAsync, _time, ErrorBanner);
 
     private Task<bool> ConfirmDiscardAsync(string question) => Task.FromResult(ConfirmsDiscard);
 }

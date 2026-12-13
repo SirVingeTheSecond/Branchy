@@ -11,11 +11,13 @@ public class FakeFileWatcherService : IFileWatcherService
         remove { }
     }
 
-    public RepositoryLocation? WatchedLocation { get; private set; }
+    public void Watch(RepositoryLocation location)
+    {
+    }
 
-    public void Watch(RepositoryLocation location) => WatchedLocation = location;
-
-    public void Stop() => WatchedLocation = null;
+    public void Stop()
+    {
+    }
 
     public void Pause()
     {

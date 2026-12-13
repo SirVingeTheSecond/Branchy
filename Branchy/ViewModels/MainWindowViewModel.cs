@@ -20,6 +20,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly Func<string, Task<bool>> _confirmDiscard;
     private readonly TimeProvider _time;
     private readonly DelayedRunningText _openingRunningText;
+    private int _openRequestCount;
     private bool _isWindowActive = true;
 
     public MainWindowViewModel(
@@ -41,27 +42,23 @@ public partial class MainWindowViewModel : ViewModelBase
         _openingRunningText = new DelayedRunningText(time);
         RecentRepositories = settings.GetRecentRepositories();
 
-        OpenRepositoryCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
+        OpenRepositoryCommand = CreateCommand(OpenFromFolderPickerAsync);
+        OpenRecentCommand = CreateCommand<string>(OpenAsync);
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
-        BrowseCommand = CreateCommand(BrowseAsync);
         TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync, () => CanTrustRepository);
-
-        // The generated setter notifies OpenRepositoryCommand and therefore runs after the command exists.
-        PathInput = string.Empty;
 
         errorBanner.PropertyChanged += OnErrorBannerPropertyChanged;
         _openingRunningText.TextChanged += OnOpeningTextChanged;
     }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(OpenRepositoryCommand))]
-    public partial string PathInput { get; set; }
-
-    [ObservableProperty]
     public partial WorkspaceViewModel? Workspace { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRecentRepositories))]
     public partial IReadOnlyList<string> RecentRepositories { get; private set; }
+
+    public bool HasRecentRepositories => RecentRepositories.Count > 0;
 
     public string OpeningText => _openingRunningText.Text;
 
@@ -74,9 +71,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public IAsyncRelayCommand OpenRepositoryCommand { get; }
 
-    public IAsyncRelayCommand OpenLastRepositoryCommand { get; }
+    public IAsyncRelayCommand<string> OpenRecentCommand { get; }
 
-    public IAsyncRelayCommand BrowseCommand { get; }
+    public IAsyncRelayCommand OpenLastRepositoryCommand { get; }
 
     public IAsyncRelayCommand TrustRepositoryCommand { get; }
 
@@ -125,7 +122,7 @@ public partial class MainWindowViewModel : ViewModelBase
         await OpenAsync(path);
     }
 
-    private async Task BrowseAsync()
+    private async Task OpenFromFolderPickerAsync()
     {
         var path = await _fileDialog.ShowFolderPickerAsync();
         if (path is not null)
@@ -141,6 +138,7 @@ public partial class MainWindowViewModel : ViewModelBase
         await OpenAsync(path);
     }
 
+    // Only the newest open replaces the workspace and clears the opening text.
     private async Task OpenAsync(string folder)
     {
         UntrustedRepositoryPath = null;
@@ -151,6 +149,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        var request = ++_openRequestCount;
         Repository repository;
         _openingRunningText.Start("Opening");
         try
@@ -165,13 +164,20 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
-            _openingRunningText.Stop();
+            if (request == _openRequestCount)
+            {
+                _openingRunningText.Stop();
+            }
+        }
+
+        if (request != _openRequestCount)
+        {
+            return;
         }
 
         // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
         Workspace = new WorkspaceViewModel(repository, _fileWatcher, _confirmDiscard, _time, ErrorBanner);
-        PathInput = repository.Location.WorkingTree;
         RememberRecentRepository(repository.Location.WorkingTree);
     }
 
