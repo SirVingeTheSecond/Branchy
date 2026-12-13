@@ -29,17 +29,17 @@ public sealed partial class DiffViewModel : ViewModelBase
     private const char ReplacementCharacter = '\uFFFD';
 
     private readonly Repository _repository;
-    private readonly Func<string, Task<bool>> _confirmDiscard;
+    private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly LatestRead _diffRead = new();
     private ShownDiff? _shown;
     private Task _latestShow = Task.CompletedTask;
 
-    /// <param name="confirmDiscard">Shows a question and returns whether the user confirms the discard.</param>
-    public DiffViewModel(Repository repository, Func<string, Task<bool>> confirmDiscard, ErrorBannerViewModel errorBanner)
+    /// <param name="confirm">Shows a question and returns whether the user confirms the action.</param>
+    public DiffViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
-        _confirmDiscard = confirmDiscard;
+        _confirm = confirm;
         Lines = [];
         ShowLargeDiffCommand = new RelayCommand(() => Show(_shown! with { IsLargeDiffShown = true }));
         StageLinesCommand = CreateCommand(
@@ -245,7 +245,7 @@ public sealed partial class DiffViewModel : ViewModelBase
     {
         var shown = _shown!;
         var selection = SelectedLines();
-        if (await _confirmDiscard($"Discard the selected lines of {shown.Change.Path}?"))
+        if (await _confirm(new Confirmation($"Discard the selected lines of {shown.Change.Path}?", "Discard")))
         {
             await RunLineOperationAsync(GitOperation.DiscardLines(shown.Change, shown.Read.Text, selection));
         }

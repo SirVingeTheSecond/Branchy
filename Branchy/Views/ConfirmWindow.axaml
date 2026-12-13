@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="Branchy.Views.ConfirmDiscardWindow"
+        x:Class="Branchy.Views.ConfirmWindow"
         Title="Branchy"
         Width="420"
         SizeToContent="Height"
@@ -10,7 +10,7 @@
   <StackPanel Margin="12" Spacing="8">
     <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="Discard" MinWidth="75" Click="OnDiscard" />
+      <Button x:Name="ActionButton" MinWidth="75" Click="OnAction" />
       <Button x:Name="CancelButton" Content="Cancel" MinWidth="75" IsDefault="True" IsCancel="True" Click="OnCancel" />
     </StackPanel>
   </StackPanel>

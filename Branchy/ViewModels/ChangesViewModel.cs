@@ -13,16 +13,16 @@ namespace Branchy.ViewModels;
 public sealed class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
-    private readonly Func<string, Task<bool>> _confirmDiscard;
+    private readonly Func<Confirmation, Task<bool>> _confirm;
     private FileChangeViewModel? _selectedStagedChange;
     private FileChangeViewModel? _selectedUnstagedChange;
 
-    /// <param name="confirmDiscard">Shows a question and returns whether the user confirms the discard.</param>
-    public ChangesViewModel(Repository repository, Func<string, Task<bool>> confirmDiscard, ErrorBannerViewModel errorBanner)
+    /// <param name="confirm">Shows a question and returns whether the user confirms the action.</param>
+    public ChangesViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
-        _confirmDiscard = confirmDiscard;
+        _confirm = confirm;
         StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(_selectedUnstagedChange!.Change)), () => _selectedUnstagedChange is not null);
         UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(_selectedStagedChange!.Change)), () => _selectedStagedChange is not null);
         DiscardCommand = CreateCommand(DiscardAsync, () => _selectedUnstagedChange is not null);
@@ -73,7 +73,7 @@ public sealed class ChangesViewModel : ViewModelBase
     private async Task DiscardAsync()
     {
         var change = _selectedUnstagedChange!.Change;
-        if (await _confirmDiscard(DiscardQuestion(change)))
+        if (await _confirm(new Confirmation(DiscardQuestion(change), "Discard")))
         {
             await _repository.RunAsync(GitOperation.Discard(change));
         }

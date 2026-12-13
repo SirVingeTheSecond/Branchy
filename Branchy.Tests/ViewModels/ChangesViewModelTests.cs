@@ -54,7 +54,7 @@ public sealed class ChangesViewModelTests
             changes.SelectedUnstagedChange = changes.UnstagedChanges[0];
         }
 
-        _context.ConfirmsDiscard = true;
+        _context.Confirms = true;
         SetChanges(bothChanged.Single(change => change.IsStaged != isStaged), next);
 
         await command(changes).ExecuteAsync(null);
@@ -72,7 +72,7 @@ public sealed class ChangesViewModelTests
         using var workspace = await _context.OpenWorkspaceAsync();
         var changes = workspace.Changes;
         changes.SelectedUnstagedChange = changes.UnstagedChanges[0];
-        _context.ConfirmsDiscard = confirmed;
+        _context.Confirms = confirmed;
 
         await changes.DiscardCommand.ExecuteAsync(null);
 
@@ -87,7 +87,7 @@ public sealed class ChangesViewModelTests
         using var workspace = await _context.OpenWorkspaceAsync();
         var changes = workspace.Changes;
         changes.SelectedUnstagedChange = changes.UnstagedChanges[1];
-        _context.ConfirmsDiscard = true;
+        _context.Confirms = true;
         SetChanges(files[0]);
 
         await changes.DiscardCommand.ExecuteAsync(null);

@@ -18,18 +18,18 @@ public sealed class ViewModelTestContext
     public ErrorBannerViewModel ErrorBanner { get; } = new(new FakeLogService());
 
     /// <summary>
-    /// The answer to every question about a discard.
+    /// The answer to every confirmation.
     /// </summary>
-    public bool ConfirmsDiscard { get; set; }
+    public bool Confirms { get; set; }
 
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync()
     {
         var repository = await Repository.OpenAsync(Git, "repo");
-        return new WorkspaceViewModel(repository, FileWatcher, ConfirmDiscardAsync, Time, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, ConfirmAsync, Time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindow() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmDiscardAsync, Time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmAsync, Time, ErrorBanner);
 
-    private Task<bool> ConfirmDiscardAsync(string question) => Task.FromResult(ConfirmsDiscard);
+    private Task<bool> ConfirmAsync(Confirmation confirmation) => Task.FromResult(Confirms);
 }

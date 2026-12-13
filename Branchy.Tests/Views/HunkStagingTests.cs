@@ -38,15 +38,15 @@ public sealed class HunkStagingTests : IDisposable
                 const string WorkingTree = "1\ntwo\n3\n4\n5\n6\n7\n8\n9\n10\neleven\n12\n";
                 _repository.WriteFile(Path, WorkingTree);
                 var errorBanner = new ErrorBannerViewModel(new FakeLogService());
-                var questions = new List<string>();
+                var questions = new List<Confirmation>();
                 var viewModel = new MainWindowViewModel(
                     new GitCliService(),
                     new FakeFileDialogService(),
                     new FakeFileWatcherService(),
                     new FakeSettingsService(),
-                    question =>
+                    confirmation =>
                     {
-                        questions.Add(question);
+                        questions.Add(confirmation);
                         return Task.FromResult(false);
                     },
                     TimeProvider.System,
@@ -77,7 +77,7 @@ public sealed class HunkStagingTests : IDisposable
                 errorBanner.Message.Should().BeNull();
                 var stagedLines = _repository.RunGit(["diff", "--cached"]).Split('\n');
                 stagedLines.Should().Contain(["-2", "+two", "-11"]).And.NotContain("+eleven");
-                questions.Should().Equal($"Discard the selected lines of {Path}?");
+                questions.Should().Equal(new Confirmation($"Discard the selected lines of {Path}?", "Discard"));
                 File.ReadAllText(_repository.FullPath(Path)).Should().Be(WorkingTree);
                 window.Close();
             },

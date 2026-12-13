@@ -40,7 +40,7 @@ public sealed class App : Application
             new FileDialogService(),
             fileWatcher,
             settings,
-            question => ConfirmDiscardWindow.AskAsync(window, question),
+            confirmation => ConfirmWindow.AskAsync(window, confirmation),
             TimeProvider.System,
             errorBanner);
 
