@@ -178,7 +178,7 @@ public sealed class Repository : IDisposable
 
     // A diff takes no lock in the repository.
     // A slow push therefore never delays it.
-    public Task<string> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetDiffAsync(FileChange change, CancellationToken cancellationToken) =>
         change.IsStaged
             ? _git.GetStagedDiffAsync(Path, change.Path, cancellationToken)
             : _git.GetUnstagedDiffAsync(Path, change.Path, cancellationToken);

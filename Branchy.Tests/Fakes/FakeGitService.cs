@@ -71,11 +71,11 @@ public sealed class FakeGitService : IGitService
 
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 
-    public Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
-        HeldOrCurrentDiff(cancellationToken);
+    public async Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+        new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
 
-    public Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
-        Task.FromResult(StagedDiff);
+    public Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+        Task.FromResult(new DiffRead(StagedDiff, IsOverLimit: false));
 
     public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         RecordRemote("pull", onProgress, cancellationToken);

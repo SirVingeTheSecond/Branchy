@@ -136,7 +136,7 @@ public sealed class RepositoryTests
         holdPush.SetResult();
         await push;
 
-        diff.Should().Be("diff");
+        diff.Text.Should().Be("diff");
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class RepositoryTests
 
         var diff = await repository.GetDiffAsync(UntrackedFile with { IsStaged = true }, TestContext.Current.CancellationToken);
 
-        diff.Should().Be("staged");
+        diff.Text.Should().Be("staged");
     }
 
     [Fact]

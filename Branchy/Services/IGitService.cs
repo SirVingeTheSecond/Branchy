@@ -38,12 +38,12 @@ public interface IGitService
     /// <summary>
     /// Returns the diff of the working tree file against the index.
     /// </summary>
-    Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+    Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns the diff of the file in the index against HEAD.
     /// </summary>
-    Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+    Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
 
     /// <summary>
     /// Pulls into the current branch.

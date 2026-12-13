@@ -127,10 +127,10 @@ public sealed partial class GitCliService : IGitService
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also rewrite the index when its cached file times are out of date.
     // That takes the index lock a git command in a terminal may need.
-    public Task<string> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(repositoryPath, ["diff-files", "-p", "--", relativePath], cancellationToken);
 
-    public async Task<string> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken)
+    public async Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await GetHeadTreeAsync(repositoryPath, cancellationToken);
         return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", headTree, "--", relativePath], cancellationToken);
@@ -203,11 +203,16 @@ public sealed partial class GitCliService : IGitService
 
     // A diff in a partial clone may download the file and gets no timeout.
     // Whether the repository is one is asked once per repository.
-    private async Task<string> ReadDiffAsync(string repositoryPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    private async Task<DiffRead> ReadDiffAsync(string repositoryPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var isPartialClone = await _partialClones.GetOrAdd(repositoryPath, IsPartialCloneAsync);
-        var command = new GitCommand(repositoryPath, arguments) { Timeout = isPartialClone ? null : GitRunner.ReadTimeout };
-        return (await _runner.RunAsync(command, cancellationToken)).Output;
+        var command = new GitCommand(repositoryPath, arguments)
+        {
+            Timeout = isPartialClone ? null : GitRunner.ReadTimeout,
+            OutputLimit = DiffRead.MaxDiffLength
+        };
+        var result = await _runner.RunAsync(command, cancellationToken);
+        return new DiffRead(result.Output, result.IsOverLimit);
     }
 
     // Before the first commit HEAD has no tree.

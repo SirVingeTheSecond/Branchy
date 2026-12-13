@@ -258,7 +258,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         var diff = await _git.GetUnstagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
 
-        diff.Split('\n').Should().Contain(["--- a/file.txt", "+++ b/file.txt"]);
+        diff.Text.Split('\n').Should().Contain(["--- a/file.txt", "+++ b/file.txt"]);
     }
 
     [Theory]
@@ -288,7 +288,7 @@ public sealed class GitCliServiceTests : IDisposable
 
         var diff = await _git.GetStagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
 
-        diff.Split('\n').Should().Contain(["+++ b/file.txt", "+content"]);
+        diff.Text.Split('\n').Should().Contain(["+++ b/file.txt", "+content"]);
     }
 
     [Fact]

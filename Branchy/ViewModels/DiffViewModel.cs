@@ -37,7 +37,7 @@ public sealed partial class DiffViewModel : ViewModelBase
 
         try
         {
-            await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), diff => DiffText = diff);
+            await _diffRead.RunAsync(token => _repository.GetDiffAsync(change.Change, token), diff => DiffText = diff.Text);
         }
         catch (Exception exception)
         {

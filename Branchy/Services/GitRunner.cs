@@ -23,6 +23,8 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
     private static readonly TimeSpan OutputWaitAfterKill = TimeSpan.FromSeconds(2);
 
+    private const int ReadBufferLength = 4096;
+
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
     internal static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
@@ -58,6 +60,7 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
     /// Throws a <see cref="GitException"/> when git exits with a code the command does not expect.
     /// Throws a <see cref="TimeoutException"/> when the command runs longer than its timeout.
     /// Throws an <see cref="OperationCanceledException"/> when the cancellation stops it.
+    /// Returns a result marked <see cref="GitResult.IsOverLimit"/> without throwing when git printed more than <see cref="GitCommand.OutputLimit"/>.
     /// </summary>
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken = default)
     {
@@ -70,6 +73,11 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         var startedAt = DateTimeOffset.Now;
         var result = await StartAsync(command, timeout.Token);
         Log(command, startedAt, result.ExitCode, result.Output + result.Error);
+        if (result.IsOverLimit)
+        {
+            return result;
+        }
+
         if (result.ExitCode is not { } exitCode)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -154,7 +162,10 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         // A process that fills a pipe nobody reads blocks forever.
         // Both pipes are therefore read from the start.
         // They are read to their end even after a cancellation so that the command log keeps what git printed before it was stopped.
-        var outputTask = ReadAllAsync(process.StandardOutput, onLine: null);
+        // Passing the output limit stops the wait for git like a cancellation.
+        using var outputLimitReached = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
+        var outputTask = ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadAllAsync(process.StandardError, command.OnErrorLine);
 
         // Standard input is closed at once when there is nothing to write.
@@ -168,16 +179,21 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
         try
         {
-            await process.WaitForExitAsync(cancellationToken);
+            await process.WaitForExitAsync(stop.Token);
         }
         catch (OperationCanceledException)
         {
             job?.Kill();
             KillIfRunning(process);
-            return new GitResult(ExitCode: null, await ReadAfterKillAsync(outputTask), await ReadAfterKillAsync(errorTask));
+            return new GitResult(ExitCode: null, await ReadAfterKillAsync(outputTask), await ReadAfterKillAsync(errorTask))
+            {
+                IsOverLimit = outputLimitReached.IsCancellationRequested
+            };
         }
 
-        return new GitResult(process.ExitCode, await outputTask, await errorTask);
+        // Git can write its last output and exit before the read passes the limit.
+        var output = await outputTask;
+        return new GitResult(process.ExitCode, output, await errorTask) { IsOverLimit = outputLimitReached.IsCancellationRequested };
     }
 
     // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
@@ -198,11 +214,31 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
         }
     }
 
+    // Reads standard output to its end or until it passes the limit.
+    // Past the limit it keeps nothing and signals the source so that git is killed.
+    private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
+    {
+        var all = new StringBuilder();
+        var buffer = new char[ReadBufferLength];
+        int count;
+        while ((count = await reader.ReadAsync(buffer)) > 0)
+        {
+            all.Append(buffer, 0, count);
+            if (all.Length > limit)
+            {
+                await limitReached.CancelAsync();
+                return string.Empty;
+            }
+        }
+
+        return all.ToString();
+    }
+
     private static async Task<string> ReadAllAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
         var line = new StringBuilder();
-        var buffer = new char[4096];
+        var buffer = new char[ReadBufferLength];
         int count;
         while ((count = await reader.ReadAsync(buffer)) > 0)
         {
@@ -258,6 +294,12 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
     public TimeSpan? Timeout { get; init; }
 
     /// <summary>
+    /// The most characters of standard output the command keeps.
+    /// Null keeps all of it.
+    /// </summary>
+    public int? OutputLimit { get; init; }
+
+    /// <summary>
     /// Whether the command appears in the command log.
     /// Branchy sets it on the commands that change a repository for the user.
     /// </summary>
@@ -276,4 +318,11 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
 }
 
 /// <param name="ExitCode">Null when Branchy stopped git before it exited.</param>
-internal sealed record GitResult(int? ExitCode, string Output, string Error);
+internal sealed record GitResult(int? ExitCode, string Output, string Error)
+{
+    /// <summary>
+    /// Whether git printed more than <see cref="GitCommand.OutputLimit"/> and was stopped.
+    /// <see cref="Output"/> is then empty.
+    /// </summary>
+    public bool IsOverLimit { get; init; }
+}
