@@ -125,6 +125,19 @@ public class GitOperation
     public static GitOperation Stash(StashRequest request) =>
         IndexWrite("Stashing", RepositoryAreas.Status | RepositoryAreas.Stashes, (git, location) => git.StashAsync(location.WorkingTree, request));
 
+    // Apply leaves the list as it is.
+    // It still reads the list so that a refusal of StashWrite shows the list as it is now.
+    public static GitOperation ApplyStash(Stash stash) =>
+        StashWrite("Applying stash", RepositoryAreas.Status | RepositoryAreas.Stashes, stash, (git, location) => git.ApplyStashAsync(location.WorkingTree, stash.Index));
+
+    // Git keeps the stash after a pop that stops on a conflict.
+    // The pop starts no operation in progress and Repository therefore throws its failure.
+    public static GitOperation PopStash(Stash stash) =>
+        StashWrite("Popping stash", RepositoryAreas.Status | RepositoryAreas.Stashes, stash, (git, location) => git.PopStashAsync(location.WorkingTree, stash.Index));
+
+    public static GitOperation DropStash(Stash stash) =>
+        StashWrite("Dropping stash", RepositoryAreas.Stashes, stash, (git, location) => git.DropStashAsync(location.WorkingTree, stash.Index));
+
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
     public static GitOperation Pull { get; } =
@@ -163,6 +176,22 @@ public class GitOperation
 
     private static GitOperation IndexWrite(string name, RepositoryAreas changedAreas, Func<IGitService, RepositoryLocation, Task> run) =>
         new(name, changedAreas, RepositoryLocks.Index, (git, location, _, _) => run(git, location));
+
+    // A stash made in a terminal after the last read moves every older stash down a row.
+    // Its stash@{N} would then name another stash and a drop would delete the wrong one.
+    // The list is read again under the index lock and the stash has to be at its row still.
+    // "rev-parse --verify --quiet stash@{N}" would exit with 128 and no message for a row past the end of the list.
+    private static GitOperation StashWrite(string name, RepositoryAreas changedAreas, Stash stash, Func<IGitService, RepositoryLocation, Task> run) =>
+        IndexWrite(name, changedAreas, async (git, location) =>
+        {
+            var stashes = await git.GetStashesAsync(location.WorkingTree, CancellationToken.None);
+            if (stashes.ElementAtOrDefault(stash.Index)?.Id != stash.Id)
+            {
+                throw new InvalidOperationException("The stash list changed. Select the stash again.");
+            }
+
+            await run(git, location);
+        });
 
     // A diff that changed after it was shown would make the selection point at other lines.
     // lazygit avoids the same problem by reading the diff again on every key.

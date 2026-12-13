@@ -148,6 +148,12 @@ public class FakeGitService : IGitService
 
     public Task StashAsync(string workingTree, StashRequest request) => RecordAsync($"stash {request.Message}");
 
+    public Task ApplyStashAsync(string workingTree, int stashIndex) => RecordAsync($"apply stash {stashIndex}");
+
+    public Task PopStashAsync(string workingTree, int stashIndex) => RecordAsync($"pop stash {stashIndex}");
+
+    public Task DropStashAsync(string workingTree, int stashIndex) => RecordAsync($"drop stash {stashIndex}");
+
     public Task RefreshIndexAsync(string workingTree) => Task.CompletedTask;
 
     public Task AddSafeDirectoryAsync(string repositoryPath) => RecordAsync($"trust {repositoryPath}");

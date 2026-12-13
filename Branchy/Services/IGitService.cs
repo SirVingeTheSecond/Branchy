@@ -93,6 +93,12 @@ public interface IGitService
 
     Task StashAsync(string workingTree, StashRequest request);
 
+    Task ApplyStashAsync(string workingTree, int stashIndex);
+
+    Task PopStashAsync(string workingTree, int stashIndex);
+
+    Task DropStashAsync(string workingTree, int stashIndex);
+
     Task RefreshIndexAsync(string workingTree);
 
     Task AddSafeDirectoryAsync(string repositoryPath);
