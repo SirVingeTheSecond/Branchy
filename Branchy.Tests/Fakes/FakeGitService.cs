@@ -71,6 +71,9 @@ public sealed class FakeGitService : IGitService
         return Task.FromResult(Branches);
     }
 
+    public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult(Stashes);

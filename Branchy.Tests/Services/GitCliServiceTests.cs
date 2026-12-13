@@ -525,6 +525,95 @@ public sealed class GitCliServiceTests : IDisposable
         head.Should().Be(new RepositoryHead(branchName, commitId, operation, mergeSourceName));
     }
 
+    // The branch remote-only exists only as the remote branch origin/remote-only.
+    // The stash is a commit too but no branch.
+    [Fact]
+    public async Task ReadLogAsync_WithRefsOfEachKind_LabelsTheirCommits()
+    {
+        _repository.CommitFile("tagged.txt", "content");
+        _repository.RunGit(["tag", "v1"]);
+        _repository.RunGit(["switch", "-c", "remote-only"]);
+        _repository.CommitFile("remote.txt", "content");
+        _repository.RunGit(["update-ref", "refs/remotes/origin/remote-only", "HEAD"]);
+        _repository.RunGit(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/remote-only"]);
+        _repository.RunGit(["switch", "main"]);
+        _repository.RunGit(["branch", "-D", "remote-only"]);
+        _repository.CommitFile("main.txt", "content");
+        _repository.WriteFile("main.txt", "changed");
+        _repository.RunGit(["stash"]);
+
+        var attached = await ReadLabelsBySubjectAsync();
+        _repository.RunGit(["switch", "--detach", "v1"]);
+        var detached = await ReadLabelsBySubjectAsync();
+
+        attached.Should().BeEquivalentTo(new Dictionary<string, CommitLabel[]>
+        {
+            ["Adding main.txt"] = [new("main", CommitLabelKind.LocalBranch, IsHead: true)],
+            ["Adding remote.txt"] = [new("origin/remote-only", CommitLabelKind.RemoteBranch, IsHead: false)],
+            ["Adding tagged.txt"] = [new("v1", CommitLabelKind.Tag, IsHead: false)]
+        });
+        detached["Adding tagged.txt"].Should().Equal(
+            new CommitLabel("HEAD", CommitLabelKind.DetachedHead, IsHead: true),
+            new CommitLabel("v1", CommitLabelKind.Tag, IsHead: false));
+    }
+
+    // The commits get their dates from raw commit objects.
+    // The branch commit is older than the base commit it forked from.
+    // Git's default order by date would list the base before the branch commit.
+    [Fact]
+    public async Task ReadLogAsync_WithAMergeOfABranchOlderThanItsBase_ListsEveryCommitAfterItsChildren()
+    {
+        var root = WriteCommit("root", time: 5);
+        var main = WriteCommit("main", time: 10, root);
+        var branch = WriteCommit("branch", time: 1, root);
+        var merge = WriteCommit("merge", time: 20, main, branch);
+        _repository.RunGit(["update-ref", "refs/heads/main", merge]);
+
+        var commits = await ReadLogAsync();
+
+        var rowOf = commits.Select((commit, row) => (commit.Id, row)).ToDictionary();
+        commits.Should().HaveCount(4).And.OnlyContain(commit => commit.ParentIds.All(parent => rowOf[parent] > rowOf[commit.Id]));
+    }
+
+    // Git accepts "--depth" only from a URL.
+    [Fact]
+    public async Task ReadLogAsync_InShallowClone_EndsAtTheBoundary()
+    {
+        _repository.CommitFile("first.txt", "content");
+        _repository.CommitFile("second.txt", "content");
+        _repository.CommitFile("third.txt", "content");
+        using var clone = new TempGitRepository();
+        clone.RunGit(["fetch", "--depth", "2", new Uri(_repository.Path).AbsoluteUri, "main:shallow"]);
+
+        var commits = new List<Commit>();
+        await _git.ReadLogAsync(clone.Path, headCommitId: null, commits.Add, TestContext.Current.CancellationToken);
+
+        commits.Select(commit => commit.Subject).Should().Equal("Adding third.txt", "Adding second.txt");
+        commits[^1].ParentIds.Should().BeEmpty();
+    }
+
+    private async Task<List<Commit>> ReadLogAsync()
+    {
+        var commits = new List<Commit>();
+        var head = _repository.RunGit(["rev-parse", "HEAD"]).Trim();
+        await _git.ReadLogAsync(_repository.Path, head, commits.Add, TestContext.Current.CancellationToken);
+        return commits;
+    }
+
+    private async Task<Dictionary<string, IReadOnlyList<CommitLabel>>> ReadLabelsBySubjectAsync() =>
+        (await ReadLogAsync()).ToDictionary(commit => commit.Subject, commit => commit.Labels);
+
+    // Writes a commit of the empty tree with the time as its author and committer date.
+    private string WriteCommit(string subject, long time, params string[] parents)
+    {
+        var emptyTree = _repository.RunGit(["write-tree"]).Trim();
+        var person = $"Branchy Test <test@branchy.local> {time} +0000";
+        var lines = parents.Select(parent => $"parent {parent}").Prepend($"tree {emptyTree}").Append($"author {person}").Append($"committer {person}");
+        var file = _repository.FullPath($"{subject}.commit");
+        File.WriteAllText(file, string.Join('\n', lines) + $"\n\n{subject}\n");
+        return _repository.RunGit(["hash-object", "-t", "commit", "-w", file]).Trim();
+    }
+
     private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
 
     // Returns the folder of the worktree to read.

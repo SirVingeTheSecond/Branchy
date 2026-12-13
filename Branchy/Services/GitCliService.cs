@@ -28,6 +28,9 @@ public sealed partial class GitCliService : IGitService
     private const int MergeConflictsExitCode = 1;
 
     private const string Head = "HEAD";
+
+    // Git Extensions stops at the same number.
+    private const int MaxLogCommits = 100_000;
     private const string ContextLines = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -164,6 +167,27 @@ public sealed partial class GitCliService : IGitService
             cancellationToken);
         return GitStashParser.Parse(output);
     }
+
+    // The graph layout needs every commit after all its children, and "--topo-order" lists them in that order.
+    // Git's default order breaks that when a commit's date is older than its parent's.
+    // The commit HEAD points at is passed by its id because git fails on HEAD before the first commit.
+    // A detached HEAD still gets its label from "--decorate-refs=HEAD".
+    // "--branches --remotes --tags" leaves out the stash and notes that "--all" would add.
+    // "--max-count" bounds the load in a very large repository.
+    public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        _runner.RunAsync(
+            new GitCommand(
+                repositoryPath,
+                [
+                    "log", "--no-color", "--no-show-signature", "--encoding=UTF-8", "--topo-order", $"--max-count={MaxLogCommits}",
+                    "--decorate=full", "--decorate-refs=HEAD", "--decorate-refs=refs/heads", "--decorate-refs=refs/remotes", "--decorate-refs=refs/tags",
+                    $"--format={LogParser.Format}", "--branches", "--remotes", "--tags", .. headCommitId is null ? Array.Empty<string>() : [headCommitId], "--"
+                ])
+            {
+                Timeout = GitRunner.ReadTimeout,
+                OnOutputLine = line => onCommit(LogParser.Parse(line))
+            },
+            cancellationToken);
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also rewrite the index when its cached file times are out of date.

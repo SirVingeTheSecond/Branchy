@@ -41,6 +41,13 @@ public interface IGitService
     Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads the commits of every branch, remote branch and tag and of HEAD, each after all its children.
+    /// Each commit goes to <paramref name="onCommit"/> as soon as git has printed it, on a thread of the thread pool.
+    /// </summary>
+    /// <param name="headCommitId">The commit HEAD points at, or null on a branch without a commit yet.</param>
+    Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the diff of the working tree file against the index.
     /// </summary>
     Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
