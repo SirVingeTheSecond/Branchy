@@ -155,6 +155,17 @@ public interface IGitService
     Task RemoveAsync(string repositoryPath, string relativePath);
 
     /// <summary>
+    /// Returns the value of merge.tool, or null when the git config does not set it.
+    /// </summary>
+    Task<string?> GetMergeToolAsync(string repositoryPath, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs the merge tool of merge.tool on the conflicted file and waits until the user closes it.
+    /// Git stages the file when the tool reports success.
+    /// </summary>
+    Task RunMergeToolAsync(string repositoryPath, string relativePath);
+
+    /// <summary>
     /// Restores the working tree file from the index.
     /// Staged changes to the file are kept.
     /// </summary>

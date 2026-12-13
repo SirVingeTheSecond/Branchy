@@ -50,6 +50,7 @@ public sealed class HunkStagingTests : IDisposable
                         return Task.FromResult(false);
                     },
                     (_, _) => Task.CompletedTask,
+                    _ => Task.CompletedTask,
                     TimeProvider.System,
                     errorBanner);
                 var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

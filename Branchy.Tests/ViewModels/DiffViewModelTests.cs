@@ -81,6 +81,7 @@ public sealed class DiffViewModelTests : IDisposable
             new FakeFileWatcherService(),
             _ => Task.FromResult(false),
             (_, _) => Task.CompletedTask,
+            _ => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
         var change = workspace.Changes.UnstagedChanges.Single();
@@ -125,6 +126,7 @@ public sealed class DiffViewModelTests : IDisposable
             new FakeFileWatcherService(),
             _ => Task.FromResult(false),
             (_, _) => Task.CompletedTask,
+            _ => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
         IEnumerable<FileChangeViewModel> changes = isStaged

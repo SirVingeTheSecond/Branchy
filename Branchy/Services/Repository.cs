@@ -240,6 +240,11 @@ public sealed class Repository : IDisposable
         ReadDiffAsync(_git, Path, change, cancellationToken);
 
     /// <summary>
+    /// Returns the merge tool that the git config names in merge.tool, or null when it names none.
+    /// </summary>
+    public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
+
+    /// <summary>
     /// Reads the diff of the staged or unstaged change.
     /// An untracked file is shown as a new file.
     /// </summary>

@@ -78,6 +78,8 @@
             <MenuItem Header="Take _ours" Command="{Binding Changes.TakeOursCommand}" ToolTip.Tip="{Binding Changes.TakeOursToolTip}" />
             <MenuItem Header="Take _theirs" Command="{Binding Changes.TakeTheirsCommand}" ToolTip.Tip="{Binding Changes.TakeTheirsToolTip}" />
             <MenuItem Header="_Mark resolved..." Command="{Binding Changes.MarkResolvedCommand}" />
+            <MenuItem Header="Open _file" Command="{Binding Changes.OpenFileCommand}" />
+            <MenuItem Header="Open in merge too_l" Command="{Binding Changes.OpenInMergeToolCommand}" />
             <Separator />
             <MenuItem Header="_Commit" Command="{Binding Commit.CommitCommand}" InputGesture="{x:Static views:Shortcuts.Commit}" />
           </MenuItem>
@@ -236,12 +238,15 @@
               <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
                 <TableView.KeyBindings>
                   <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
+                  <KeyBinding Gesture="Enter" Command="{Binding OpenFileCommand}" />
                 </TableView.KeyBindings>
                 <TableView.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
                     <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
                     <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
+                    <MenuItem Header="Open _file" Classes="default" Command="{Binding OpenFileCommand}" />
+                    <MenuItem Header="Open in merge too_l" Command="{Binding OpenInMergeToolCommand}" />
                   </ContextMenu>
                 </TableView.ContextMenu>
                 <TableView.Columns>

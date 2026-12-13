@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Branchy.Models;
@@ -38,6 +39,17 @@ public sealed partial class MainWindow : Window
     }
 
     public required ISettingsService Settings { get; init; }
+
+    /// <summary>
+    /// Opens the file at the full path with the operating system's default app.
+    /// </summary>
+    public async Task OpenFileAsync(string path)
+    {
+        if (!await Launcher.LaunchFileInfoAsync(new FileInfo(path)))
+        {
+            throw new InvalidOperationException($"No app could open {path}.");
+        }
+    }
 
     private void RememberNormalBounds()
     {

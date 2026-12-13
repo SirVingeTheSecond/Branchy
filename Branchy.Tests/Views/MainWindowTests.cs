@@ -60,6 +60,8 @@ public sealed class MainWindowTests
     [InlineData("UnstagedList", "Shift+Delete", "restore unstaged.txt")]
     [InlineData("StagedList", "Space", "unstage staged.txt")]
     [InlineData("StagedList", "Enter", "unstage staged.txt")]
+    [InlineData("ConflictList", "Space", "stage conflicted.txt")]
+    [InlineData("ConflictList", "Enter", "open conflicted.txt")]
     public Task FileList_Key_RunsItsCommandOnTheSelectedFile(string listName, string key, string expectedCommand) =>
         HeadlessTestApp.Session.Dispatch(
             () =>
@@ -69,7 +71,8 @@ public sealed class MainWindowTests
 
                 WindowInput.Press(window, KeyGesture.Parse(key));
 
-                _context.Git.Commands.Should().Equal(expectedCommand);
+                var openedFiles = _context.OpenedFiles.Select(path => $"open {Path.GetFileName(path)}");
+                _context.Git.Commands.Concat(openedFiles).Should().Equal(expectedCommand);
                 window.Close();
             },
             CancellationToken.None);
@@ -112,7 +115,11 @@ public sealed class MainWindowTests
         _context.Answer = _ => true;
         _context.Git.Status = new RepositoryStatus(
             new UpstreamCounts(0, 0),
-            [new FileChange("staged.txt", FileChangeKind.Modified, IsStaged: true), new FileChange("unstaged.txt", FileChangeKind.Modified, IsStaged: false)]);
+            [
+                new FileChange("staged.txt", FileChangeKind.Modified, IsStaged: true),
+                new FileChange("unstaged.txt", FileChangeKind.Modified, IsStaged: false),
+                new FileChange("conflicted.txt", FileChangeKind.Conflicted, IsStaged: false, Conflict: ConflictKind.BothModified)
+            ]);
         var viewModel = _context.CreateMainWindow();
         viewModel.OpenRecentCommand.Execute(AppContext.BaseDirectory);
         Dispatcher.UIThread.RunJobs();

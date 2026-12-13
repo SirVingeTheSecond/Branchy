@@ -108,7 +108,7 @@ public sealed class ChangesViewModelTests
         temp.WriteFile("other.txt", "changed");
         using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
 
-        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _context.ErrorBanner);
+        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _ => Task.CompletedTask, _context.ErrorBanner);
 
         changes.ConflictedChanges.Select(change => change.Path).Should().Equal("file.txt");
         changes.UnstagedChanges.Select(change => change.Path).Should().Equal("other.txt");
@@ -137,6 +137,7 @@ public sealed class ChangesViewModelTests
                 questions.Add(confirmation);
                 return Task.FromResult(false);
             },
+            _ => Task.CompletedTask,
             _context.ErrorBanner);
 
         await changes.MarkResolvedCommand.ExecuteAsync(null);
@@ -160,13 +161,27 @@ public sealed class ChangesViewModelTests
         temp.RunGit(["commit", "--quiet", "-m", "Renaming on main"]);
         temp.StopOnConflict(temp.Path, "merge", "other");
         using var repository = await Repository.OpenAsync(new GitCliService(), temp.Path);
-        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _context.ErrorBanner);
+        using var changes = new ChangesViewModel(repository, _ => Task.FromResult(false), _ => Task.CompletedTask, _context.ErrorBanner);
         changes.SelectedConflictedChange = changes.ConflictedChanges.Single(change => change.Change.Conflict == ConflictKind.BothDeleted);
 
         await changes.MarkResolvedCommand.ExecuteAsync(null);
 
         _context.ErrorBanner.Message.Should().BeNull();
         changes.ConflictedChanges.Select(change => change.Path).Should().Equal("ours.txt", "theirs.txt");
+    }
+
+    [Theory]
+    [InlineData(null, ConflictKind.BothModified, false)]
+    [InlineData("meld", ConflictKind.BothModified, true)]
+    [InlineData("meld", ConflictKind.DeletedByThem, false)]
+    public async Task OpenInMergeToolCommand_ForConflict_IsEnabledOnlyWithAToolAndBothSides(string? mergeTool, ConflictKind conflict, bool isEnabled)
+    {
+        _context.Git.MergeTool = mergeTool;
+        SetChanges(new FileChange("a.txt", FileChangeKind.Conflicted, IsStaged: false, Conflict: conflict));
+
+        using var workspace = await _context.OpenWorkspaceAsync();
+
+        workspace.Changes.OpenInMergeToolCommand.CanExecute(null).Should().Be(isEnabled);
     }
 
     [Theory]

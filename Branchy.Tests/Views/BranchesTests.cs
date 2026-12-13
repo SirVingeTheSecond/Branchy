@@ -57,6 +57,7 @@ public sealed class BranchesTests : IDisposable
                     new FakeSettingsService(),
                     confirmation => ConfirmWindow.AskAsync(window!, confirmation),
                     (request, submit) => BranchNameWindow.AskAsync(window!, request, submit),
+                    _ => Task.CompletedTask,
                     TimeProvider.System,
                     errorBanner);
                 window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

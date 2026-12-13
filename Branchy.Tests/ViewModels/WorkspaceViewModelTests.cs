@@ -125,6 +125,7 @@ public sealed class WorkspaceViewModelTests
             watcher,
             _ => Task.FromResult(false),
             (_, _) => Task.CompletedTask,
+            _ => Task.CompletedTask,
             TimeProvider.System,
             _context.ErrorBanner);
         var shown = new TaskCompletionSource();

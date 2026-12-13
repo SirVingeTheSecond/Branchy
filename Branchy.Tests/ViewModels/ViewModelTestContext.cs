@@ -37,16 +37,21 @@ public sealed class ViewModelTestContext
     /// </summary>
     public List<string?> BranchNameRefusals { get; } = [];
 
+    /// <summary>
+    /// The files the view models asked the operating system to open, as full paths.
+    /// </summary>
+    public List<string> OpenedFiles { get; } = [];
+
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
         var repository = await Repository.OpenAsync(git, folder);
-        return new WorkspaceViewModel(repository, FileWatcher, ConfirmAsync, AskBranchNameAsync, Time, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, ConfirmAsync, AskBranchNameAsync, OpenFileAsync, Time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindow() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmAsync, AskBranchNameAsync, Time, ErrorBanner);
+        new(Git, new FakeFileDialogService(), FileWatcher, Settings, ConfirmAsync, AskBranchNameAsync, OpenFileAsync, Time, ErrorBanner);
 
     private Task<bool> ConfirmAsync(Confirmation confirmation)
     {
@@ -65,5 +70,11 @@ public sealed class ViewModelTestContext
                 return;
             }
         }
+    }
+
+    private Task OpenFileAsync(string path)
+    {
+        OpenedFiles.Add(path);
+        return Task.CompletedTask;
     }
 }
