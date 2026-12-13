@@ -7,6 +7,14 @@
              ItemsSource="{Binding Branches}"
              SelectedItem="{Binding SelectedBranch}"
              DoubleTapped="OnBranchListDoubleTapped">
+    <TableView.KeyBindings>
+      <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
+    </TableView.KeyBindings>
+    <TableView.ContextMenu>
+      <ContextMenu>
+        <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
+      </ContextMenu>
+    </TableView.ContextMenu>
     <TableView.Columns>
       <TableViewColumn Width="20">
         <TableViewColumn.CellTemplate>
