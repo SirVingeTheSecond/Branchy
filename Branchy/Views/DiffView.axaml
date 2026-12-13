@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             x:Class="Branchy.Views.DiffView"
+             x:DataType="vm:DiffViewModel">
+  <Panel>
+    <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasFile}" />
+    <ScrollViewer IsVisible="{Binding HasFile}" HorizontalScrollBarVisibility="Auto" Padding="4,2">
+      <SelectableTextBlock Text="{Binding DiffText}"
+                           FontFamily="Consolas,Cascadia Mono,Menlo,monospace"
+                           TextWrapping="NoWrap" />
+    </ScrollViewer>
+  </Panel>
+</UserControl>

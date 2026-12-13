@@ -12,15 +12,28 @@
     <Setter Property="RenderTransform" Value="none" />
   </Style>
 
-  <Style Selector="Border.panel">
+  <Style Selector="Border.chrome">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
-  <Style Selector="TextBlock.title">
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Margin" Value="{StaticResource PanelPadding}" />
+  <Style Selector="Border.pane">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <Style Selector="Border.paneHeader">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="6,3" />
+  </Style>
+
+  <!-- Tab moves from one pane to the next and skips the splitter between them. -->
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+    <Setter Property="IsTabStop" Value="False" />
   </Style>
 
   <Style Selector="TextBlock.section">
@@ -55,6 +68,10 @@
 
   <Style Selector="Window.dialog Button">
     <Setter Property="MinWidth" Value="75" />
+  </Style>
+
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <Style Selector="Expander">

@@ -31,7 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OpenRepositoryCommand = CreateCommand(() => OpenAsync(PathInput.Trim()), () => !string.IsNullOrWhiteSpace(PathInput));
         OpenLastRepositoryCommand = CreateCommand(OpenLastRepositoryAsync);
         BrowseCommand = CreateCommand(BrowseAsync);
-        TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync);
+        TrustRepositoryCommand = CreateCommand(TrustRepositoryAsync, () => CanTrustRepository);
         ToggleThemeCommand = new RelayCommand(theme.ToggleTheme);
 
         // The generated setter notifies OpenRepositoryCommand and therefore runs after the command exists.
@@ -55,6 +55,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanTrustRepository))]
+    [NotifyCanExecuteChangedFor(nameof(TrustRepositoryCommand))]
     private partial string? UntrustedRepositoryPath { get; set; }
 
     public bool CanTrustRepository => UntrustedRepositoryPath is not null;
@@ -97,7 +98,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnRepositoryBusyChanged() => OnPropertyChanged(nameof(IsBusy));
 
-    // The Trust Repository button belongs to the message about the untrusted repository.
+    // The Trust repository button belongs to the message about the untrusted repository.
     private void OnErrorBannerPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(ErrorBannerViewModel.HasMessage) && !ErrorBanner.HasMessage)

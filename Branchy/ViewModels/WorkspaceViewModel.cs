@@ -23,11 +23,13 @@ public class WorkspaceViewModel : ViewModelBase
         RefreshCommand = CreateCommand(repository.RefreshAsync);
         PullCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Pull, cancellationToken));
         PushCommand = CreateCommand(cancellationToken => repository.RunAsync(GitOperation.Push, cancellationToken));
-        CancelRemoteCommand = new RelayCommand(() =>
-        {
-            PullCommand.Cancel();
-            PushCommand.Cancel();
-        });
+        CancelRemoteCommand = new RelayCommand(
+            () =>
+            {
+                PullCommand.Cancel();
+                PushCommand.Cancel();
+            },
+            () => IsRemoteRunning);
         NotifyWhenRunning(nameof(IsRemoteRunning), PullCommand, PushCommand);
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
