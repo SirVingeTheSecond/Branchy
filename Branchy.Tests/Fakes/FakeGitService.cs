@@ -66,6 +66,9 @@ public class FakeGitService : IGitService
     public async Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
 
+    public async Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+        new(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
+
     public Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         Task.FromResult(new DiffOutput(string.Empty, IsOverLimit: false));
 

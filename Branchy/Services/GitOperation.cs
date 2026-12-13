@@ -75,6 +75,18 @@ public class GitOperation
     private static GitOperation IndexWrite(string name, RepositoryAreas changedAreas, Func<IGitService, RepositoryLocation, Task> run) =>
         new(name, changedAreas, RepositoryLocks.Index, (git, location, _, _) => run(git, location));
 
+    public static Task<DiffOutput> GetWorkingTreeDiffAsync(IGitService git, RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
+    {
+        if (change.IsStaged)
+        {
+            return git.GetStagedDiffAsync(location, change.Path, cancellationToken);
+        }
+
+        return change.Kind == FileChangeKind.Untracked
+            ? git.GetUntrackedDiffAsync(location, change.Path, cancellationToken)
+            : git.GetUnstagedDiffAsync(location, change.Path, cancellationToken);
+    }
+
     // Saving file times only makes later reads faster.
     // When another git keeps the index locked the reads go ahead without it.
     public static async Task RefreshIndexUnlessLockedAsync(IGitService git, string workingTree)

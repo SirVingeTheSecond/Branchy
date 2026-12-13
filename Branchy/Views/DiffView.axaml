@@ -4,11 +4,24 @@
              x:Class="Branchy.Views.DiffView"
              x:DataType="vm:DiffViewModel">
   <Panel>
+    <ListBox Name="DiffList"
+             Classes="diff"
+             ItemsSource="{Binding Rows}"
+             Selection="{Binding Selection}"
+             SelectionMode="Multiple"
+             KeyDown="OnDiffListKeyDown">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:DiffRowViewModel">
+          <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+            <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsHeaderOrMarker}" />
+          </Border>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
     <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasFile}" />
-    <ScrollViewer IsVisible="{Binding HasFile}" HorizontalScrollBarVisibility="Auto" Padding="4,2">
-      <SelectableTextBlock Text="{Binding DiffText}"
-                           FontFamily="{StaticResource GitOutputFont}"
-                           TextWrapping="NoWrap" />
-    </ScrollViewer>
+    <StackPanel IsVisible="{Binding NotShownReason, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+      <TextBlock Classes="placeholder" Text="{Binding NotShownReason}" />
+      <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding CanShowLargeDiff}" />
+    </StackPanel>
   </Panel>
 </UserControl>

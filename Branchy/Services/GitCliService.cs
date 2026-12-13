@@ -17,6 +17,11 @@ public partial class GitCliService : IGitService
 
     private const string ThreeContextLinesOption = "-U3";
 
+    // "diff --no-index" exits with 1 when the files differ.
+    private const int NoIndexDifferencesExitCode = 1;
+
+    // Git reads this name as no file on every platform.
+
     private const string RebaseHeadNameFile = "head-name";
 
     // "git am" uses the folder of an apply rebase and marks it with this file.
@@ -112,6 +117,16 @@ public partial class GitCliService : IGitService
     public Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(location, ["diff-files", "-p", ThreeContextLinesOption, "--", relativePath], cancellationToken);
 
+    // "diff-files" lists only tracked files.
+    // "diff --no-index" compares the file with no file and works outside the index.
+    // It is porcelain and its options turn off the user's diff settings that change the output.
+    public Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+        ReadDiffAsync(
+            location,
+            ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ThreeContextLinesOption, "--", DiffParser.NoFile, relativePath],
+            cancellationToken,
+            NoIndexDifferencesExitCode);
+
     public async Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await ReadHeadTreeAsync(location.WorkingTree, cancellationToken);
@@ -180,12 +195,17 @@ public partial class GitCliService : IGitService
         RunWriteAsync(new GitCommand(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]), CancellationToken.None);
 
     // A diff in a partial clone may download the file and gets no timeout.
-    private async Task<DiffOutput> ReadDiffAsync(RepositoryLocation location, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    private async Task<DiffOutput> ReadDiffAsync(
+        RepositoryLocation location,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken,
+        params int[] otherSuccessExitCodes)
     {
         var command = new GitCommand(location.WorkingTree, arguments)
         {
             Timeout = location.IsPartialClone ? null : GitRunner.ReadTimeout,
-            OutputLimit = DiffOutput.MaxDiffLength
+            OutputLimit = DiffOutput.MaxDiffLength,
+            SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
         };
         var result = await _runner.RunAsync(command, cancellationToken);
         return new DiffOutput(result.StandardOutput, result.IsOverLimit);

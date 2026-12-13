@@ -7,6 +7,7 @@ namespace Branchy.Tests.Services;
 
 public class StatusParserTests
 {
+    // Every status output starts with the branch head because Branchy passes "--branch".
     private const string BranchHead = "# branch.head main\0";
 
     [Fact]

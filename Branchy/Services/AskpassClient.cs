@@ -10,6 +10,7 @@ public static class AskpassClient
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
+    // Git treats any other exit code than 0 as no answer and fails.
     public static async Task<int> RunAsync(string pipeName, string prompt, Stream output)
     {
         try

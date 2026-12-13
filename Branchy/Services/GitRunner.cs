@@ -159,8 +159,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
     // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
     // A carriage return therefore ends a line too.
-    // Reads standard output to its end or until it passes the limit.
-    // Past the limit it keeps nothing and signals the source so that git is killed.
     private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
     {
         var all = new StringBuilder();

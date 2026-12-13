@@ -21,6 +21,8 @@ public interface IGitService
 
     Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
+    Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
+
     Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task PullAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
