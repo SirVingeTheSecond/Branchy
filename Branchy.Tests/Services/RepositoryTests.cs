@@ -207,6 +207,29 @@ public sealed class RepositoryTests
         repository.Snapshot.Status.Should().Be(statusBefore);
     }
 
+    // A stage reads the status again when it ends.
+    // Creating a branch reads only the branches and the head again.
+    [Theory]
+    [InlineData("stage", false)]
+    [InlineData("create branch", true)]
+    public async Task RefreshAsync_WithAStatusThatFailsDuringAWrite_ThrowsOnlyWhenNoStatusReadFollows(string write, bool throws)
+    {
+        var repository = await OpenAsync();
+        var operation = write == "stage" ? GitOperation.Stage(UntrackedFile) : GitOperation.CreateBranch("topic", Repository.HeadRevision);
+        var heldWrite = HoldNextCommand();
+        var running = repository.RunAsync(operation, TestContext.Current.CancellationToken);
+        var failingStatus = new TaskCompletionSource<RepositoryStatus>();
+        _git.HoldNextStatus = failingStatus;
+        var refresh = repository.RefreshAsync();
+
+        failingStatus.SetException(new GitException("fatal: unable to read the index"));
+        var failure = await Record.ExceptionAsync(() => refresh);
+        heldWrite.SetResult();
+        await running;
+
+        (failure is GitException).Should().Be(throws);
+    }
+
     // The branches arrive first and their handler runs on this thread.
     // The status arrives on another thread while that handler still runs.
     [Fact]
