@@ -10,6 +10,10 @@ public record GitCommand(string WorkingDirectory, IReadOnlyList<string> Argument
 
     public bool IsLogged { get; init; }
 
+    // Runs on a thread of the thread pool.
+    // A command with this handler keeps no output and ignores OutputLimit.
+    public Action<string>? OnOutputLine { get; init; }
+
     public Action<string>? OnErrorLine { get; init; }
 
     public IReadOnlySet<int> SuccessExitCodes { get; init; } = new HashSet<int> { GitRunner.SuccessExitCode };

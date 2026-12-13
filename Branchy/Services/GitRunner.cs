@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 using Branchy.Models;
@@ -13,6 +14,11 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
     private const int ReadBufferLength = 4096;
+
+    private static readonly SearchValues<char> OutputLineEnds = SearchValues.Create("\n");
+
+    // Git ends a progress line on standard error with a carriage return.
+    private static readonly SearchValues<char> ErrorLineEnds = SearchValues.Create("\r\n");
 
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
@@ -121,7 +127,9 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         // Passing the output limit stops the wait for git like a cancellation.
         using var outputLimitReached = new CancellationTokenSource();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
-        var outputTask = ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
+        var outputTask = command.OnOutputLine is { } onOutputLine
+            ? Task.Run(() => ReadOutputLinesAsync(process.StandardOutput, onOutputLine, stop))
+            : ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadErrorAsync(process.StandardError, command.OnErrorLine);
 
         // Standard input is always closed so that git never waits for it.
@@ -156,9 +164,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return new GitResult(exitCode, output, await errorTask) { IsOverLimit = outputLimitReached.IsCancellationRequested };
     }
 
-    // Reads the pipe to its end and passes each line to onLine as soon as it is complete.
-    // Git rewrites a progress line in place by ending it with a carriage return instead of a line feed.
-    // A carriage return therefore ends a line too.
     private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
     {
         var all = new StringBuilder();
@@ -177,6 +182,32 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return all.ToString();
     }
 
+    // The thread pool runs onLine so that a caller on the UI thread does not handle every line of a long output.
+    // A line ends at a line feed only because a carriage return can be part of a commit subject.
+    // A failure of onLine stops git so that git does not block on a pipe nobody reads.
+    private static async Task<string> ReadOutputLinesAsync(StreamReader reader, Action<string> onLine, CancellationTokenSource stop)
+    {
+        var line = new StringBuilder();
+        var buffer = new char[ReadBufferLength];
+        int count;
+        try
+        {
+            while ((count = await reader.ReadAsync(buffer)) > 0)
+            {
+                SplitLines(buffer.AsSpan(0, count), OutputLineEnds, line, onLine);
+            }
+
+            PassRest(line, onLine);
+        }
+        catch
+        {
+            await stop.CancelAsync();
+            throw;
+        }
+
+        return string.Empty;
+    }
+
     private static async Task<string> ReadErrorAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
@@ -186,30 +217,41 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         while ((count = await reader.ReadAsync(buffer)) > 0)
         {
             all.Append(buffer, 0, count);
-            if (onLine is null)
+            if (onLine is not null)
             {
-                continue;
-            }
-
-            foreach (var character in buffer.AsSpan(0, count))
-            {
-                if (character is not ('\r' or '\n'))
-                {
-                    line.Append(character);
-                }
-                else if (line.Length > 0)
-                {
-                    onLine(line.ToString());
-                    line.Clear();
-                }
+                SplitLines(buffer.AsSpan(0, count), ErrorLineEnds, line, onLine);
             }
         }
 
-        if (onLine is not null && line.Length > 0)
+        if (onLine is not null)
         {
-            onLine(line.ToString());
+            PassRest(line, onLine);
         }
 
         return all.ToString();
+    }
+
+    private static void SplitLines(ReadOnlySpan<char> characters, SearchValues<char> lineEnds, StringBuilder line, Action<string> onLine)
+    {
+        foreach (var character in characters)
+        {
+            if (!lineEnds.Contains(character))
+            {
+                line.Append(character);
+            }
+            else if (line.Length > 0)
+            {
+                onLine(line.ToString());
+                line.Clear();
+            }
+        }
+    }
+
+    private static void PassRest(StringBuilder line, Action<string> onLine)
+    {
+        if (line.Length > 0)
+        {
+            onLine(line.ToString());
+        }
     }
 }

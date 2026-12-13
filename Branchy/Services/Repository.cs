@@ -21,10 +21,11 @@ public class Repository : IDisposable
     private readonly LatestRead _headRead = new();
     private readonly LatestRead _stashesRead = new();
 
+    private readonly List<RepositoryAreas> _pendingRereads = [];
+
     private bool _refreshIndexOnNextRefresh;
 
     private int _runningOperationCount;
-    private int _runningStatusWrites;
 
     private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
@@ -55,8 +56,12 @@ public class Repository : IDisposable
 
     public string? LocalOperationName { get; private set; }
 
-    // A status read that fails now is followed by a newer read.
-    public bool IsStatusReadAfterWritePending => Volatile.Read(ref _runningStatusWrites) > 0;
+    // A read of those areas that fails now is followed by a newer read.
+    public bool IsRereadPending(RepositoryAreas areas)
+    {
+        var pending = _pendingRereads.Aggregate((RepositoryAreas)0, (union, changedAreas) => union | changedAreas);
+        return (pending & areas) == areas;
+    }
 
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
@@ -79,12 +84,8 @@ public class Repository : IDisposable
         // The remote lock lets one remote operation run at a time.
         // An index command that runs beside it sets only its own name and never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
-        var readsStatus = operation.ChangedAreas.HasFlag(RepositoryAreas.Status);
         ChangeRunningOperationCount(1);
-        if (readsStatus)
-        {
-            Interlocked.Increment(ref _runningStatusWrites);
-        }
+        _pendingRereads.Add(operation.ChangedAreas);
 
         if (showsProgress)
         {
@@ -116,11 +117,7 @@ public class Repository : IDisposable
                 SetLocalOperationName(null);
             }
 
-            if (readsStatus)
-            {
-                Interlocked.Decrement(ref _runningStatusWrites);
-            }
-
+            _pendingRereads.Remove(operation.ChangedAreas);
             ChangeRunningOperationCount(-1);
             foreach (var semaphore in locks)
             {
@@ -138,7 +135,7 @@ public class Repository : IDisposable
     {
         var refreshIndex = _refreshIndexOnNextRefresh;
         _refreshIndexOnNextRefresh = false;
-        return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadAsync(RepositoryAreas.All);
+        return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadUnlessRereadFollowsAsync(RepositoryAreas.All);
     }
 
     public async Task<string?> ValidateBranchNameAsync(string typedName, string? renamedLocalName = null)
@@ -262,40 +259,42 @@ public class Repository : IDisposable
         }
     }
 
-    // The areas are read at the same time.
-    private Task ReadAsync(RepositoryAreas areas)
+    private Task ReadAsync(RepositoryAreas areas) => Task.WhenAll(AreasIn(areas).Select(ReadAreaAsync));
+
+    // A refresh reads without the locks and can run beside a write.
+    // Git status fails when a write removes a file it looks at.
+    // The write reads that area again when it ends and that read replaces the failed one.
+    private Task ReadUnlessRereadFollowsAsync(RepositoryAreas areas) =>
+        Task.WhenAll(AreasIn(areas).Select(async area =>
+        {
+            try
+            {
+                await ReadAreaAsync(area);
+            }
+            catch (GitException) when (IsRereadPending(area))
+            {
+            }
+        }));
+
+    private static IEnumerable<RepositoryAreas> AreasIn(RepositoryAreas areas) =>
+        Enum.GetValues<RepositoryAreas>().Where(area => area != RepositoryAreas.All && areas.HasFlag(area));
+
+    private Task ReadAreaAsync(RepositoryAreas area) => area switch
     {
-        var reads = new List<Task>();
-        if (areas.HasFlag(RepositoryAreas.Status))
-        {
-            reads.Add(_statusRead.RunAsync(
-                token => _git.GetStatusAsync(Location.WorkingTree, token),
-                status => UpdateSnapshot(snapshot => snapshot with { Status = status })));
-        }
-
-        if (areas.HasFlag(RepositoryAreas.Branches))
-        {
-            reads.Add(_branchesRead.RunAsync(
-                token => _git.GetBranchesAsync(Location.WorkingTree, token),
-                branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })));
-        }
-
-        if (areas.HasFlag(RepositoryAreas.Head))
-        {
-            reads.Add(_headRead.RunAsync(
-                token => _git.GetHeadAsync(Location, token),
-                head => UpdateSnapshot(snapshot => snapshot with { Head = head })));
-        }
-
-        if (areas.HasFlag(RepositoryAreas.Stashes))
-        {
-            reads.Add(_stashesRead.RunAsync(
-                token => _git.GetStashesAsync(Location.WorkingTree, token),
-                stashes => UpdateSnapshot(snapshot => snapshot with { Stashes = stashes })));
-        }
-
-        return Task.WhenAll(reads);
-    }
+        RepositoryAreas.Status => _statusRead.RunAsync(
+            token => _git.GetStatusAsync(Location.WorkingTree, token),
+            status => UpdateSnapshot(snapshot => snapshot with { Status = status })),
+        RepositoryAreas.Branches => _branchesRead.RunAsync(
+            token => _git.GetBranchesAsync(Location.WorkingTree, token),
+            branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })),
+        RepositoryAreas.Head => _headRead.RunAsync(
+            token => _git.GetHeadAsync(Location, token),
+            head => UpdateSnapshot(snapshot => snapshot with { Head = head })),
+        RepositoryAreas.Stashes => _stashesRead.RunAsync(
+            token => _git.GetStashesAsync(Location.WorkingTree, token),
+            stashes => UpdateSnapshot(snapshot => snapshot with { Stashes = stashes })),
+        _ => throw new ArgumentOutOfRangeException(nameof(area), area, "Each area is read on its own.")
+    };
 
     private void UpdateSnapshot(Func<RepositorySnapshot, RepositorySnapshot> change)
     {
