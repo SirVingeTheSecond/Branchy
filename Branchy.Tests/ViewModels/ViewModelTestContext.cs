@@ -16,7 +16,7 @@ public class ViewModelTestContext
 
     public FakeTimeProvider Time { get; } = new();
 
-    public ErrorBannerViewModel ErrorBanner { get; } = new(new FakeLogService());
+    public ErrorBannerViewModel ErrorBanner { get; } = new();
 
     /// <summary>
     /// Answers each confirmation.
@@ -51,7 +51,7 @@ public class ViewModelTestContext
     /// <summary>
     /// Records each window the view models open and answers it as the properties above say.
     /// </summary>
-    public Dialogs Dialogs => new(ConfirmAsync, AskBranchNameAsync, OpenFileAsync, AskStashAsync);
+    public Dialogs Dialogs => new(ConfirmAsync, AskBranchNameAsync, OpenFileAsync, AskStashAsync, () => Task.FromResult<string?>(null));
 
     public Task<WorkspaceViewModel> OpenWorkspaceAsync() => OpenWorkspaceAsync(Git, "repo");
 
@@ -62,7 +62,7 @@ public class ViewModelTestContext
     }
 
     public MainWindowViewModel CreateMainWindow() =>
-        new(Git, new FakeFileDialogService(), FileWatcher, Settings, Dialogs, Time, ErrorBanner);
+        new(Git, FileWatcher, Settings, Dialogs, Time, ErrorBanner);
 
     private Task<bool> ConfirmAsync(Confirmation confirmation)
     {

@@ -10,11 +10,8 @@ namespace Branchy.ViewModels;
 /// </summary>
 public partial class ErrorBannerViewModel : ObservableObject
 {
-    private readonly ILogService _log;
-
-    public ErrorBannerViewModel(ILogService log)
+    public ErrorBannerViewModel()
     {
-        _log = log;
         DismissCommand = new RelayCommand(() => Message = null);
     }
 
@@ -33,7 +30,7 @@ public partial class ErrorBannerViewModel : ObservableObject
     /// </summary>
     public void Report(Exception exception)
     {
-        _log.Error("An operation failed.", exception);
+        Log.Error("An operation failed.", exception);
 
         // Git and .NET start some messages in lower case.
         // Such a message reads as a fragment in the banner.

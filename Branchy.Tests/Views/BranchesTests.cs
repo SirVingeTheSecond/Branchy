@@ -46,18 +46,18 @@ public class BranchesTests : IDisposable
                 _repository.RunGit(["switch", "-c", "unmerged"]);
                 _repository.CommitFile("unmerged.txt", "content");
                 _repository.RunGit(["switch", "main"]);
-                var errorBanner = new ErrorBannerViewModel(new FakeLogService());
+                var errorBanner = new ErrorBannerViewModel();
                 MainWindow? window = null;
                 var viewModel = new MainWindowViewModel(
                     new GitCliService(),
-                    new FakeFileDialogService(),
                     new FakeFileWatcherService(),
                     new FakeSettingsService(),
                     new Dialogs(
                         confirmation => ConfirmWindow.AskAsync(window!, confirmation),
                         (request, submit) => BranchNameWindow.AskAsync(window!, request, submit),
                         _ => Task.CompletedTask,
-                        () => Task.FromResult<StashRequest?>(null)),
+                        () => Task.FromResult<StashRequest?>(null),
+                        () => Task.FromResult<string?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

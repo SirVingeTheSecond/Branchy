@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using Branchy.Services;
-using Branchy.Tests.Fakes;
 using FluentAssertions;
 using Xunit;
 
@@ -62,7 +61,7 @@ public class AskpassServerTests : IDisposable
     }
 
     private AskpassServer CreateServer(Func<string, string?> answer) =>
-        new(BranchyExecutable(), prompt => Task.FromResult(Record(prompt, answer)), new FakeLogService());
+        new(BranchyExecutable(), prompt => Task.FromResult(Record(prompt, answer)));
 
     private string? Record(string prompt, Func<string, string?> answer)
     {

@@ -43,17 +43,17 @@ public class HistoryTests : IDisposable
                 _repository.RunGit(["merge", "--no-ff", "-m", "Merging other", "other"]);
                 _repository.RunGit(["tag", "v1"]);
                 _repository.WriteFile("main.txt", "changed\n");
-                var errorBanner = new ErrorBannerViewModel(new FakeLogService());
+                var errorBanner = new ErrorBannerViewModel();
                 var viewModel = new MainWindowViewModel(
                     new GitCliService(),
-                    new FakeFileDialogService(),
                     new FakeFileWatcherService(),
                     new FakeSettingsService(),
                     new Dialogs(
                         _ => Task.FromResult(false),
                         (_, _) => Task.CompletedTask,
                         _ => Task.CompletedTask,
-                        () => Task.FromResult<StashRequest?>(null)),
+                        () => Task.FromResult<StashRequest?>(null),
+                        () => Task.FromResult<string?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

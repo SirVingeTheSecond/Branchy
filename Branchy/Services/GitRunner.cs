@@ -79,7 +79,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 
         var startedAt = DateTimeOffset.Now;
         var result = await StartAsync(command, timeout.Token);
-        Log(command, startedAt, result.ExitCode, result.Output + result.Error);
+        RaiseCommandLogged(command, startedAt, result.ExitCode, result.Output + result.Error);
         if (result.IsOverLimit)
         {
             return result;
@@ -116,7 +116,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return arguments[0];
     }
 
-    private void Log(GitCommand command, DateTimeOffset startedAt, int? exitCode, string output)
+    private void RaiseCommandLogged(GitCommand command, DateTimeOffset startedAt, int? exitCode, string output)
     {
         if (command.IsLogged)
         {

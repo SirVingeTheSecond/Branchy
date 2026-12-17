@@ -19,7 +19,7 @@ public class MergeAndConflictsTests : IDisposable
 
     private readonly TempGitRepository _repository = new();
     private readonly List<Confirmation> _confirmations = [];
-    private readonly ErrorBannerViewModel _errorBanner = new(new FakeLogService());
+    private readonly ErrorBannerViewModel _errorBanner = new();
 
     public void Dispose() => _repository.Dispose();
 
@@ -129,7 +129,6 @@ public class MergeAndConflictsTests : IDisposable
     {
         var viewModel = new MainWindowViewModel(
             new GitCliService(),
-            new FakeFileDialogService(),
             new FakeFileWatcherService(),
             new FakeSettingsService(),
             new Dialogs(
@@ -140,7 +139,8 @@ public class MergeAndConflictsTests : IDisposable
                 },
                 (_, _) => Task.CompletedTask,
                 _ => Task.CompletedTask,
-                () => Task.FromResult<StashRequest?>(null)),
+                () => Task.FromResult<StashRequest?>(null),
+                () => Task.FromResult<string?>(null)),
             TimeProvider.System,
             _errorBanner);
         var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

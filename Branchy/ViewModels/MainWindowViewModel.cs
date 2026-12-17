@@ -17,7 +17,6 @@ public partial class MainWindowViewModel : ViewModelBase
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private readonly IGitService _git;
-    private readonly IFileDialogService _fileDialog;
     private readonly IFileWatcherService _fileWatcher;
     private readonly ISettingsService _settings;
     private readonly Dialogs _dialogs;
@@ -28,7 +27,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel(
         IGitService git,
-        IFileDialogService fileDialog,
         IFileWatcherService fileWatcher,
         ISettingsService settings,
         Dialogs dialogs,
@@ -37,7 +35,6 @@ public partial class MainWindowViewModel : ViewModelBase
         : base(errorBanner)
     {
         _git = git;
-        _fileDialog = fileDialog;
         _fileWatcher = fileWatcher;
         _settings = settings;
         _dialogs = dialogs;
@@ -139,7 +136,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task OpenFromFolderPickerAsync()
     {
-        var path = await _fileDialog.ShowFolderPickerAsync();
+        var path = await _dialogs.PickFolder();
         if (path is not null)
         {
             await OpenAsync(path);

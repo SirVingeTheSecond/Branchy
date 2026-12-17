@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Branchy.Services;
 using Branchy.ViewModels;
@@ -26,25 +27,24 @@ public class App : Application
             throw new PlatformNotSupportedException("Branchy runs only as a desktop application.");
         }
 
-        var log = new FileLogService(AppPaths.Logs);
-        var settings = new JsonSettingsService(AppPaths.SettingsFile, log);
+        Log.Start(AppPaths.Logs);
+        var settings = new JsonSettingsService(AppPaths.SettingsFile);
         var fileWatcher = new FileWatcherService();
-        var errorBanner = new ErrorBannerViewModel(log);
+        var errorBanner = new ErrorBannerViewModel();
         var window = new MainWindow { Settings = settings };
         var askpass = new AskpassServer(
             Environment.ProcessPath ?? throw new InvalidOperationException("Branchy cannot find its own executable."),
-            prompt => Dispatcher.UIThread.InvokeAsync(() => AskpassWindow.AskAsync(window, prompt)),
-            log);
+            prompt => Dispatcher.UIThread.InvokeAsync(() => AskpassWindow.AskAsync(window, prompt)));
         var viewModel = new MainWindowViewModel(
             new GitCliService(askpass.Variables),
-            new FileDialogService(),
             fileWatcher,
             settings,
             new Dialogs(
                 confirmation => ConfirmWindow.AskAsync(window, confirmation),
                 (request, submit) => BranchNameWindow.AskAsync(window, request, submit),
                 window.OpenFileAsync,
-                () => StashWindow.AskAsync(window)),
+                () => StashWindow.AskAsync(window),
+                async () => (await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions())).FirstOrDefault()?.TryGetLocalPath()),
             TimeProvider.System,
             errorBanner);
 
@@ -56,7 +56,6 @@ public class App : Application
             viewModel.Dispose();
             askpass.Dispose();
             fileWatcher.Dispose();
-            log.Dispose();
         };
 
         base.OnFrameworkInitializationCompleted();

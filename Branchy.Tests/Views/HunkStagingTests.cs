@@ -35,11 +35,10 @@ public class HunkStagingTests : IDisposable
                 _repository.CommitFile(Path, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n");
                 const string WorkingTree = "1\ntwo\n3\n4\n5\n6\n7\n8\n9\n10\neleven\n12\n";
                 _repository.WriteFile(Path, WorkingTree);
-                var errorBanner = new ErrorBannerViewModel(new FakeLogService());
+                var errorBanner = new ErrorBannerViewModel();
                 var questions = new List<Confirmation>();
                 var viewModel = new MainWindowViewModel(
                     new GitCliService(),
-                    new FakeFileDialogService(),
                     new FakeFileWatcherService(),
                     new FakeSettingsService(),
                     new Dialogs(
@@ -50,7 +49,8 @@ public class HunkStagingTests : IDisposable
                         },
                         (_, _) => Task.CompletedTask,
                         _ => Task.CompletedTask,
-                        () => Task.FromResult<StashRequest?>(null)),
+                        () => Task.FromResult<StashRequest?>(null),
+                        () => Task.FromResult<string?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 var window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

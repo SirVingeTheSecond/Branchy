@@ -21,13 +21,11 @@ public class JsonSettingsService : ISettingsService
     public const string UnreadableSuffix = ".bad";
 
     private readonly string _settingsFile;
-    private readonly ILogService _log;
     private readonly SettingsData _data;
 
-    public JsonSettingsService(string settingsFile, ILogService log)
+    public JsonSettingsService(string settingsFile)
     {
         _settingsFile = settingsFile;
-        _log = log;
         _data = Load();
     }
 
@@ -71,7 +69,7 @@ public class JsonSettingsService : ISettingsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            _log.Warning($"Using the default settings. {_settingsFile} could not be read: {exception.Message}");
+            Log.Warning($"Using the default settings. {_settingsFile} could not be read: {exception.Message}");
             KeepUnreadableFile();
             return new SettingsData();
         }
@@ -85,7 +83,7 @@ public class JsonSettingsService : ISettingsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _log.Warning($"{_settingsFile} could not be kept as {UnreadableSuffix}: {exception.Message}");
+            Log.Warning($"{_settingsFile} could not be kept as {UnreadableSuffix}: {exception.Message}");
         }
     }
 
@@ -103,7 +101,7 @@ public class JsonSettingsService : ISettingsService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _log.Warning($"The settings could not be saved to {_settingsFile}: {exception.Message}");
+            Log.Warning($"The settings could not be saved to {_settingsFile}: {exception.Message}");
         }
     }
 

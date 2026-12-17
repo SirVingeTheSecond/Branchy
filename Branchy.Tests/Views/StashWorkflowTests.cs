@@ -34,14 +34,13 @@ public class StashWorkflowTests : IDisposable
                 _repository.CommitFile("file.txt", "base");
                 _repository.WriteFile("file.txt", "changed");
                 _repository.WriteFile("new.txt", "new");
-                var errorBanner = new ErrorBannerViewModel(new FakeLogService());
+                var errorBanner = new ErrorBannerViewModel();
                 var questions = new List<Confirmation>();
                 var answers = new Queue<bool>([false, true]);
                 using var watcher = new FileWatcherService();
                 MainWindow? window = null;
                 var viewModel = new MainWindowViewModel(
                     new GitCliService(),
-                    new FakeFileDialogService(),
                     watcher,
                     new FakeSettingsService(),
                     new Dialogs(
@@ -52,7 +51,8 @@ public class StashWorkflowTests : IDisposable
                         },
                         (_, _) => Task.CompletedTask,
                         _ => Task.CompletedTask,
-                        () => StashWindow.AskAsync(window!)),
+                        () => StashWindow.AskAsync(window!),
+                        () => Task.FromResult<string?>(null)),
                     TimeProvider.System,
                     errorBanner);
                 window = new MainWindow { Settings = new FakeSettingsService(), DataContext = viewModel };

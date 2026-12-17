@@ -21,17 +21,14 @@ public class AskpassServer : IDisposable
 
     private readonly string _pipeName = $"branchy-askpass-{Guid.NewGuid():N}";
     private readonly Func<string, Task<string?>> _ask;
-    private readonly ILogService _log;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _listening;
 
     /// <param name="askpassProgram">The Branchy executable that git and ssh start for a prompt.</param>
     /// <param name="ask">Shows the prompt and returns the answer, or null when the user cancels.</param>
-    /// <param name="log">Receives a prompt that could not be answered.</param>
-    public AskpassServer(string askpassProgram, Func<string, Task<string?>> ask, ILogService log)
+    public AskpassServer(string askpassProgram, Func<string, Task<string?>> ask)
     {
         _ask = ask;
-        _log = log;
         Variables = new Dictionary<string, string>
         {
             ["GIT_ASKPASS"] = askpassProgram,
@@ -93,7 +90,7 @@ public class AskpassServer : IDisposable
         }
         catch (Exception exception)
         {
-            _log.Error("Branchy stopped answering the credential prompts of git.", exception);
+            Log.Error("Branchy stopped answering the credential prompts of git.", exception);
         }
     }
 
@@ -117,7 +114,7 @@ public class AskpassServer : IDisposable
             }
             catch (Exception exception)
             {
-                _log.Error("Branchy could not answer a credential prompt of git.", exception);
+                Log.Error("Branchy could not answer a credential prompt of git.", exception);
             }
         }
     }
