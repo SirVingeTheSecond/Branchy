@@ -9,7 +9,7 @@ namespace Branchy.ViewModels;
 /// The commit message box and its Commit command.
 /// A merge that starts with an empty box fills it with the message git prepared.
 /// </summary>
-public sealed partial class CommitViewModel : ViewModelBase
+public partial class CommitViewModel : ViewModelBase
 {
     private const char CommentStart = '#';
 

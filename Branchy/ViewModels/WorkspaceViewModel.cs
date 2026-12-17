@@ -11,7 +11,7 @@ namespace Branchy.ViewModels;
 /// It watches the repository's folders while it exists.
 /// It owns the repository and disposes it.
 /// </summary>
-public sealed class WorkspaceViewModel : ViewModelBase
+public class WorkspaceViewModel : ViewModelBase
 {
     private readonly IFileWatcherService _fileWatcher;
     private readonly BackgroundRefresher _backgroundRefresher;

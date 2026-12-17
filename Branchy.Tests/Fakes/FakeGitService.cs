@@ -8,7 +8,7 @@ namespace Branchy.Tests.Fakes;
 /// A test can make the next command fail or hold it until the test releases it.
 /// It can hold the next diff in the same way.
 /// </summary>
-public sealed class FakeGitService : IGitService
+public class FakeGitService : IGitService
 {
     public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 

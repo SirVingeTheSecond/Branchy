@@ -15,7 +15,7 @@ namespace Branchy.Views;
 /// <remarks>
 /// The lane width, the curves and the dot follow SourceGit's commit graph.
 /// </remarks>
-public sealed class CommitGraphCell : Control
+public class CommitGraphCell : Control
 {
     public const double LaneWidth = 12;
 

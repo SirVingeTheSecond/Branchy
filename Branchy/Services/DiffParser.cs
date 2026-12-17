@@ -211,7 +211,7 @@ public static partial class DiffParser
     [GeneratedRegex(@"^@@ -(?<oldStart>\d+)(,(?<oldCount>\d+))? \+(?<newStart>\d+)(,(?<newCount>\d+))? @@ ?(?<heading>.*)$")]
     private static partial Regex HunkHeaderPattern();
 
-    private sealed class LineCursor
+    private class LineCursor
     {
         private readonly string[] _lines;
         private readonly int _count;

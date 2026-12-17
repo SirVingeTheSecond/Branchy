@@ -17,7 +17,7 @@ namespace Branchy.Views;
 /// Restores the window where it was when the app closed.
 /// It tells the view model when it gains or loses focus.
 /// </summary>
-public sealed partial class MainWindow : Window
+public partial class MainWindow : Window
 {
     private PixelPoint _normalPosition;
     private Size _normalSize;

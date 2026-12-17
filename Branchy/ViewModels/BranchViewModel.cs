@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Branchy.ViewModels;
 
-public sealed partial class BranchViewModel : ObservableObject
+public partial class BranchViewModel : ObservableObject
 {
     public BranchViewModel(Branch branch)
     {

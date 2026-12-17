@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class WorkspaceViewModelTests
+public class WorkspaceViewModelTests
 {
     private readonly ViewModelTestContext _context = new();
 

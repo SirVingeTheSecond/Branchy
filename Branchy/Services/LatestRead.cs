@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// A replaced read that already finished is dropped too.
 /// A slow old result therefore never overwrites a newer one.
 /// </summary>
-public sealed class LatestRead
+public class LatestRead
 {
     private readonly Lock _lock = new();
     private CancellationTokenSource? _current;

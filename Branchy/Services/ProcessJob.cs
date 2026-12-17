@@ -12,7 +12,7 @@ namespace Branchy.Services;
 /// Ending the job therefore ends them all.
 /// Closing the job without ending it leaves the processes running.
 /// </summary>
-internal sealed partial class ProcessJob : IDisposable
+public partial class ProcessJob : IDisposable
 {
     private const uint ExitCodeOfKilledProcesses = 1;
 

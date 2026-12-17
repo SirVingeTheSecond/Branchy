@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class ChangesViewModelTests
+public class ChangesViewModelTests
 {
     private static readonly FileChange StagedFile = new("staged.txt", FileChangeKind.Modified, IsStaged: true);
     private static readonly FileChange UnstagedFile = new("unstaged.txt", FileChangeKind.Modified, IsStaged: false);

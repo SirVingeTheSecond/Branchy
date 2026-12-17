@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// <summary>
 /// The git commands Branchy runs, each through <see cref="GitRunner"/>.
 /// </summary>
-public sealed partial class GitCliService : IGitService
+public partial class GitCliService : IGitService
 {
     // "rev-parse --verify --quiet" exits with 1 when the revision does not exist, such as HEAD before the first commit.
     private const int MissingObjectExitCode = 1;
@@ -43,7 +43,7 @@ public sealed partial class GitCliService : IGitService
 
     // Git reads this name as no file on every platform.
     private const string NoFile = "/dev/null";
-    internal const string BranchRefPrefix = "refs/heads/";
+    public const string BranchRefPrefix = "refs/heads/";
 
     // A merge writes the message it prepared into this file of the git folder.
     private const string MergeMessageFile = "MERGE_MSG";
@@ -244,7 +244,7 @@ public sealed partial class GitCliService : IGitService
     /// A promisor remote makes the repository a partial clone.
     /// Git downloads a missing file from that remote when a diff needs it.
     /// </summary>
-    internal async Task<bool> IsPartialCloneAsync(string repositoryPath)
+    public async Task<bool> IsPartialCloneAsync(string repositoryPath)
     {
         var promisors = await RunReadAsync(
             repositoryPath, ["config", "--get-regexp", @"^remote\..*\.promisor$"], CancellationToken.None, NoMatchingConfigExitCode);

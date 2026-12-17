@@ -9,7 +9,7 @@ namespace Branchy.Tests.Services;
 /// Resolves real conflicts that a merge of the branch "other" into main stopped on.
 /// Main is our side and other is their side.
 /// </summary>
-public sealed class ConflictOperationTests : IDisposable
+public class ConflictOperationTests : IDisposable
 {
     private const string Path = "f.txt";
 
@@ -123,7 +123,7 @@ public sealed class ConflictOperationTests : IDisposable
         _repository.RunGit(["commit", "-m", "Moving or deleting the base file"]);
     }
 
-    private sealed record Change(string? Content, string? NewPath)
+    private record Change(string? Content, string? NewPath)
     {
         public static Change Delete { get; } = new(null, null);
 

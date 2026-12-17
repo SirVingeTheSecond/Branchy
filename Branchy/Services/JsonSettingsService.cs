@@ -10,7 +10,7 @@ namespace Branchy.Services;
 /// Losing preferences must not stop the app from starting.
 /// An unreadable file is kept beside it with <see cref="UnreadableSuffix"/> before the next save replaces it.
 /// </summary>
-public sealed class JsonSettingsService : ISettingsService
+public class JsonSettingsService : ISettingsService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -107,7 +107,7 @@ public sealed class JsonSettingsService : ISettingsService
         }
     }
 
-    private sealed class SettingsData : IJsonOnDeserialized
+    private class SettingsData : IJsonOnDeserialized
     {
         public IReadOnlyList<string> RecentRepositories { get; set; } = [];
 

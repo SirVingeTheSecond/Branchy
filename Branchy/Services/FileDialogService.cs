@@ -4,7 +4,7 @@ using Avalonia.Platform.Storage;
 
 namespace Branchy.Services;
 
-public sealed class FileDialogService : IFileDialogService
+public class FileDialogService : IFileDialogService
 {
     public async Task<string?> ShowFolderPickerAsync()
     {

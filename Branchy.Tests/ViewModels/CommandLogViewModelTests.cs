@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class CommandLogViewModelTests
+public class CommandLogViewModelTests
 {
     private readonly ViewModelTestContext _context = new();
 

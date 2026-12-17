@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class StashesViewModelTests : IDisposable
+public class StashesViewModelTests : IDisposable
 {
     private readonly ViewModelTestContext _context = new();
     private readonly TempGitRepository _repository = new();

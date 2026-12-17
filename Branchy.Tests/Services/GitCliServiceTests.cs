@@ -10,7 +10,7 @@ namespace Branchy.Tests.Services;
 /// Runs the real git executable against temporary repositories.
 /// These tests check that each command passes the options its behavior depends on.
 /// </summary>
-public sealed class GitCliServiceTests : IDisposable
+public class GitCliServiceTests : IDisposable
 {
     private readonly GitCliService _git = new();
     private readonly TempGitRepository _repository = new();

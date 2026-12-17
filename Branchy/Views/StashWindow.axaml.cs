@@ -7,7 +7,7 @@ namespace Branchy.Views;
 /// <summary>
 /// Asks for the message of a stash and whether it takes the untracked files.
 /// </summary>
-public sealed partial class StashWindow : Window
+public partial class StashWindow : Window
 {
     // Avalonia's XAML loader needs a constructor without parameters.
     public StashWindow()

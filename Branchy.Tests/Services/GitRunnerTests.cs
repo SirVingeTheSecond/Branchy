@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class GitRunnerTests : IDisposable
+public class GitRunnerTests : IDisposable
 {
     private readonly GitRunner _runner = new(new Dictionary<string, string>());
     private readonly TempGitRepository _repository = new();

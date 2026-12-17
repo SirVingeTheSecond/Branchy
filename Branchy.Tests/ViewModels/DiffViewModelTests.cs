@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class DiffViewModelTests : IDisposable
+public class DiffViewModelTests : IDisposable
 {
     // Git fails this way when a write removed the file after the status listed it.
     private const string DiffFailure = "Unable to stat 'first.txt'";

@@ -6,4 +6,4 @@ namespace Branchy.Models;
 /// <param name="ExitCode">Null when Branchy stopped the command before git exited.</param>
 /// <param name="Output">Standard output followed by standard error, with each progress line in its last state.
 /// A stopped command has what git printed before it was stopped.</param>
-public sealed record GitCommandRecord(string WorkingDirectory, string CommandLine, DateTimeOffset StartedAt, int? ExitCode, string Output);
+public record GitCommandRecord(string WorkingDirectory, string CommandLine, DateTimeOffset StartedAt, int? ExitCode, string Output);

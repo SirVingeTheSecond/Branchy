@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// A background task writes the lines from a channel.
 /// A caller on the UI thread therefore never waits for the disk.
 /// </summary>
-public sealed class FileLogService : ILogService, IDisposable
+public class FileLogService : ILogService, IDisposable
 {
     private const string FileNamePrefix = "branchy";
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(2);

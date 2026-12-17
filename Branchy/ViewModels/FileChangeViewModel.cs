@@ -2,7 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-public sealed class FileChangeViewModel(FileChange change) : FileRowViewModel(change.Path, change.Kind)
+public class FileChangeViewModel(FileChange change) : FileRowViewModel(change.Path, change.Kind)
 {
     public FileChange Change { get; } = change;
 

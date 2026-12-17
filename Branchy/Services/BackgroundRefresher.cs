@@ -11,7 +11,7 @@ namespace Branchy.Services;
 /// Every member runs on the UI thread.
 /// The flags therefore need no lock.
 /// </remarks>
-public sealed class BackgroundRefresher(Func<Task> refresh, TimeProvider time) : IDisposable
+public class BackgroundRefresher(Func<Task> refresh, TimeProvider time) : IDisposable
 {
     private const int BackoffFactor = 5;
 

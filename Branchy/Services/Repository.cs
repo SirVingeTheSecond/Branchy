@@ -9,7 +9,7 @@ namespace Branchy.Services;
 /// Reads such as a diff never wait for a write.
 /// Each area keeps only its newest read.
 /// </summary>
-public sealed class Repository : IDisposable
+public class Repository : IDisposable
 {
     /// <summary>
     /// The oldest git Branchy supports.
@@ -285,7 +285,7 @@ public sealed class Repository : IDisposable
     /// Reads the diff of the staged or unstaged change.
     /// An untracked file is shown as a new file.
     /// </summary>
-    internal static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
+    public static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
     {
         if (change.IsStaged)
         {

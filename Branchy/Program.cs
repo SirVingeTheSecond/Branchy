@@ -3,7 +3,7 @@ using Branchy.Services;
 
 namespace Branchy;
 
-internal sealed class Program
+public class Program
 {
     [STAThread]
     public static int Main(string[] args)

@@ -3,7 +3,7 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-public sealed class StashViewModel(StashEntry entry)
+public class StashViewModel(StashEntry entry)
 {
     public StashEntry Entry { get; } = entry;
 

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class ViewModelTestContext
+public class ViewModelTestContext
 {
     public FakeGitService Git { get; } = new();
 

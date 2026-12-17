@@ -8,7 +8,7 @@ namespace Branchy.ViewModels;
 /// <summary>
 /// Opens one repository at a time and shows its <see cref="Workspace"/>.
 /// </summary>
-public sealed partial class MainWindowViewModel : ViewModelBase
+public partial class MainWindowViewModel : ViewModelBase
 {
     private const string UntrustedRepositoryMessage =
         "Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.";

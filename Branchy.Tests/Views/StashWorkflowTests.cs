@@ -14,7 +14,7 @@ namespace Branchy.Tests.Views;
 /// <summary>
 /// Drives the real window with the keyboard on a real repository with the real file watcher.
 /// </summary>
-public sealed class StashWorkflowTests : IDisposable
+public class StashWorkflowTests : IDisposable
 {
     private readonly TempGitRepository _repository = new();
 

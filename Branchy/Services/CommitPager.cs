@@ -13,7 +13,7 @@ namespace Branchy.Services;
 /// The time is checked when a commit arrives.
 /// A git that stops writing for a while therefore sends its page with its next commit.
 /// </remarks>
-public sealed class CommitPager(TimeProvider time, Action<IReadOnlyList<Commit>> onPage)
+public class CommitPager(TimeProvider time, Action<IReadOnlyList<Commit>> onPage)
 {
     public const int FirstPageSize = 100;
 

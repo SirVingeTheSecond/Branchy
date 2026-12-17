@@ -10,7 +10,7 @@ namespace Branchy.ViewModels;
 /// Showing the same commit again keeps its files and the selected file.
 /// A reload of the history selects the same commit again.
 /// </summary>
-public sealed partial class CommitFilesViewModel(Repository repository, ErrorBannerViewModel errorBanner) : ViewModelBase(errorBanner)
+public partial class CommitFilesViewModel(Repository repository, ErrorBannerViewModel errorBanner) : ViewModelBase(errorBanner)
 {
     private readonly LatestRead _filesRead = new();
     private string? _commitId;
@@ -24,7 +24,7 @@ public sealed partial class CommitFilesViewModel(Repository repository, ErrorBan
     /// <summary>
     /// The newest load, for a caller that waits for the files to be shown.
     /// </summary>
-    internal Task LatestLoad { get; private set; } = Task.CompletedTask;
+    public Task LatestLoad { get; private set; } = Task.CompletedTask;
 
     /// <summary>
     /// Lists the files of the commit, or none for no commit.

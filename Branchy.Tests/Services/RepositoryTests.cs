@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class RepositoryTests
+public class RepositoryTests
 {
     private static readonly FileChange UntrackedFile = new("file.txt", FileChangeKind.Untracked, IsStaged: false);
 

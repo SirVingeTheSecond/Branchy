@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class CommitPagerTests
+public class CommitPagerTests
 {
     private static readonly Commit AnyCommit = new("id", "id", [], "Author", DateTimeOffset.UnixEpoch, "Subject", []);
 

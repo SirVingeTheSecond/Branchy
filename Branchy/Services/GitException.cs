@@ -26,7 +26,7 @@ public enum GitErrorKind
 /// One switch turns the kind into the message the user reads.
 /// Git's output is English because <see cref="GitRunner"/> turns translation off.
 /// </summary>
-public sealed partial class GitException : Exception
+public partial class GitException : Exception
 {
     private const string UnknownError = "Git failed without an error message.";
     private const string ConflictPrefix = "CONFLICT";

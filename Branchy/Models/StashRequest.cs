@@ -5,4 +5,4 @@ namespace Branchy.Models;
 /// </summary>
 /// <param name="Message">The message of the stash, or empty for git's "WIP on branch: commit" message.</param>
 /// <param name="IncludeUntracked">Whether the stash takes the untracked files too.</param>
-public sealed record StashRequest(string Message, bool IncludeUntracked);
+public record StashRequest(string Message, bool IncludeUntracked);

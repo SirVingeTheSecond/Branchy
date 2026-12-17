@@ -18,7 +18,7 @@ namespace Branchy.ViewModels;
 /// Every member runs on the UI thread.
 /// Git's output is parsed and laid out on the thread pool and only finished rows are posted to the UI thread.
 /// </remarks>
-public sealed partial class HistoryViewModel : ViewModelBase
+public partial class HistoryViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly TimeProvider _time;
@@ -78,7 +78,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     /// <summary>
     /// The newest load, for a caller that waits for the history to be shown.
     /// </summary>
-    internal Task LatestLoad { get; private set; } = Task.CompletedTask;
+    public Task LatestLoad { get; private set; } = Task.CompletedTask;
 
     // A page that git's reader posted before the cancellation still arrives and is dropped.
     public override void Dispose()
@@ -250,7 +250,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     /// The graph is used by one thread at a time: the UI thread that creates the load, then the thread pool that lays out its pages.
     /// The rows and the lane count belong to the UI thread.
     /// </remarks>
-    private sealed class HistoryLoad
+    private class HistoryLoad
     {
         private readonly CommitGraph _graph;
 

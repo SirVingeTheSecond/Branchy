@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class BackgroundRefresherTests
+public class BackgroundRefresherTests
 {
     private readonly FakeTimeProvider _time = new();
     private readonly BackgroundRefresher _refresher;

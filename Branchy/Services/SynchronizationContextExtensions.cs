@@ -1,6 +1,6 @@
 namespace Branchy.Services;
 
-internal static class SynchronizationContextExtensions
+public static class SynchronizationContextExtensions
 {
     /// <summary>
     /// Posts the action to the context, also when this thread runs the context.

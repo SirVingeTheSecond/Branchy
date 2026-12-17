@@ -8,13 +8,13 @@ namespace Branchy.Services;
 /// That second Branchy passes the prompt over a named pipe to this server and prints the answer for git.
 /// The pipe accepts only processes of the same user.
 /// </summary>
-public sealed class AskpassServer : IDisposable
+public class AskpassServer : IDisposable
 {
     /// <summary>
     /// Names the pipe for the askpass process.
     /// Branchy runs as the askpass program when it finds this variable.
     /// </summary>
-    internal const string PipeVariable = "BRANCHY_ASKPASS_PIPE";
+    public const string PipeVariable = "BRANCHY_ASKPASS_PIPE";
 
     // The askpass process sends its prompt as soon as it connects.
     private static readonly TimeSpan PromptReadTimeout = TimeSpan.FromSeconds(5);

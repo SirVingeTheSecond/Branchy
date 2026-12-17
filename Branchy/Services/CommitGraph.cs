@@ -16,7 +16,7 @@ namespace Branchy.Services;
 /// Branchy returns one <see cref="GraphRow"/> per commit instead.
 /// Each row of the virtualized list then draws its own graph cell.
 /// </remarks>
-public sealed class CommitGraph(string? headCommitId)
+public class CommitGraph(string? headCommitId)
 {
     private readonly List<Lane> _lanes = [];
 
@@ -241,7 +241,7 @@ public sealed class CommitGraph(string? headCommitId)
         }
     }
 
-    private sealed class Lane(int color)
+    private class Lane(int color)
     {
         public int Color { get; } = color;
 

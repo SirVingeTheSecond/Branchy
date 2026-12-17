@@ -5,7 +5,7 @@ namespace Branchy.Models;
 /// </summary>
 /// <param name="IsOverLimit">Whether git printed more than <see cref="MaxDiffLength"/> characters and the read stopped.
 /// <paramref name="Text"/> is then empty.</param>
-public sealed record DiffRead(string Text, bool IsOverLimit)
+public record DiffRead(string Text, bool IsOverLimit)
 {
     /// <summary>
     /// The size of <see cref="MaxDiffLength"/> in mebibytes of characters.

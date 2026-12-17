@@ -6,7 +6,7 @@ namespace Branchy.Services;
 /// CHERRY_PICK_HEAD and REVERT_HEAD are files only when the repository keeps its refs in files.
 /// With reftable they are refs in the ref store.
 /// </summary>
-internal static class OperationInProgressEntries
+public static class OperationInProgressEntries
 {
     public const string MergeHead = "MERGE_HEAD";
     public const string CherryPickHead = "CHERRY_PICK_HEAD";

@@ -8,7 +8,7 @@ namespace Branchy.Services;
 /// This is the one place that states what each command changes and what it waits for.
 /// <see cref="Repository.RunAsync"/> runs it and reads those areas again afterwards.
 /// </summary>
-public sealed class GitOperation
+public class GitOperation
 {
     private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
 
@@ -28,19 +28,19 @@ public sealed class GitOperation
     /// <summary>
     /// The areas that are read again after the command.
     /// </summary>
-    internal RepositoryArea Changes { get; }
+    public RepositoryArea Changes { get; }
 
     /// <summary>
     /// The locks the command waits for and keeps until it and its reads have finished.
     /// </summary>
-    internal RepositoryLocks Locks { get; }
+    public RepositoryLocks Locks { get; }
 
     /// <summary>
     /// Runs the command in the repository at the given path and passes each step git reports on.
     /// Only a remote command stops on the cancellation.
     /// A local write runs to its end so that it never leaves the index half written.
     /// </summary>
-    internal Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> Run { get; }
+    public Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> Run { get; }
 
     public static GitOperation Stage(FileChange change) =>
         IndexWrite("Staging", RepositoryArea.Status, (git, path) => git.StageAsync(path, change.Path));
@@ -199,7 +199,7 @@ public sealed class GitOperation
             (git, path, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(path, remoteName, localBranchName, onProgress, cancellationToken));
 
     // A refresh saves file times first and then reads every area.
-    internal static GitOperation RefreshIndex { get; } =
+    public static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);
 
     // A local write waits only for the index lock and runs to its end without a cancellation.
@@ -248,7 +248,7 @@ public sealed class GitOperation
 
     // Saving file times only makes later reads faster.
     // When another git keeps the index locked the reads go ahead without it.
-    internal static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
+    public static async Task RefreshIndexUnlessLockedAsync(IGitService git, string path)
     {
         try
         {
@@ -260,12 +260,12 @@ public sealed class GitOperation
     }
 
     /// <param name="ShownDiff">The diff text the user selected the lines on.</param>
-    private sealed record LineChange(FileChange Change, string ShownDiff, LineSelection Selection);
+    private record LineChange(FileChange Change, string ShownDiff, LineSelection Selection);
 
     /// <param name="Build">Builds the patch from the path, the diff and the selection.</param>
     /// <param name="Apply">Applies the patch in the repository at the path.</param>
     /// <param name="WholeFile">The operation on the whole file that a selection of every changed line runs.</param>
-    private sealed record LinePatch(
+    private record LinePatch(
         Func<string, FileDiff, LineSelection, string> Build,
         Func<IGitService, string, string, Task> Apply,
         GitOperation WholeFile);

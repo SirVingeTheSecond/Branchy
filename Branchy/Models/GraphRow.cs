@@ -40,7 +40,7 @@ public enum GraphDotKind
 /// The row therefore stores no edge for a lane that passes it.
 /// Lanes from <see cref="MaxLanes"/> on are not stored, as Git Extensions draws at most 40 lanes.
 /// </summary>
-public sealed class GraphRow
+public class GraphRow
 {
     /// <summary>
     /// How many lane colors the graph cycles through.

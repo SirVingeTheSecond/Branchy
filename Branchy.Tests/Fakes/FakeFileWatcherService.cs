@@ -3,7 +3,7 @@ using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
 
-public sealed class FakeFileWatcherService : IFileWatcherService
+public class FakeFileWatcherService : IFileWatcherService
 {
     public event Action? Changed;
 

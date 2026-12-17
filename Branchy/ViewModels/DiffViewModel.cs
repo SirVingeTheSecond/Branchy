@@ -14,7 +14,7 @@ namespace Branchy.ViewModels;
 /// A diff that is too large to read shows a message.
 /// A diff with many lines shows a message and its lines only on request.
 /// </summary>
-public sealed partial class DiffViewModel : ViewModelBase
+public partial class DiffViewModel : ViewModelBase
 {
     /// <summary>
     /// A diff with more added and removed lines than this waits for <see cref="ShowLargeDiffCommand"/>.
@@ -274,7 +274,7 @@ public sealed partial class DiffViewModel : ViewModelBase
 
     /// <param name="Files">The parsed files of the diff, none for a read over the limit and for a file without a diff.</param>
     /// <param name="IsLargeDiffShown">Whether the user asked to see a large diff.</param>
-    private sealed record ShownDiff(DiffSource Source, DiffRead Read, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
+    private record ShownDiff(DiffSource Source, DiffRead Read, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
     {
         /// <summary>
         /// The one text file that line operations change, or null when the diff is not one text file.

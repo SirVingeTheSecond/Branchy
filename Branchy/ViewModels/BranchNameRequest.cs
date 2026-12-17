@@ -8,4 +8,4 @@ namespace Branchy.ViewModels;
 /// <param name="InitialName">The name in the box when the window opens.</param>
 /// <param name="StartPoint">The branch or commit a new branch starts from, shown as "From: origin/feature", and null for a rename.</param>
 /// <param name="OffersSwitch">Whether the window shows the check box "Switch to the new branch".</param>
-public sealed record BranchNameRequest(string Title, string Action, string InitialName, string? StartPoint, bool OffersSwitch);
+public record BranchNameRequest(string Title, string Action, string InitialName, string? StartPoint, bool OffersSwitch);

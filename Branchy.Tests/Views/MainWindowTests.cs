@@ -14,7 +14,7 @@ using Xunit;
 
 namespace Branchy.Tests.Views;
 
-public sealed class MainWindowTests
+public class MainWindowTests
 {
     private readonly ViewModelTestContext _context = new();
 

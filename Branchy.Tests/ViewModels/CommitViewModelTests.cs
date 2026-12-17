@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class CommitViewModelTests
+public class CommitViewModelTests
 {
     private readonly ViewModelTestContext _context = new();
 

@@ -17,7 +17,7 @@ namespace Branchy.Tests.Views;
 /// <summary>
 /// Drives the real window with the keyboard on a real repository with a merge, a tag and a dirty tree.
 /// </summary>
-public sealed class HistoryTests : IDisposable
+public class HistoryTests : IDisposable
 {
     private readonly TempGitRepository _repository = new();
 

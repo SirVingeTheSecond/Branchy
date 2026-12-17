@@ -8,7 +8,7 @@ namespace Branchy.ViewModels;
 /// Shows one message at a time until the user dismisses it.
 /// A new message replaces the one on screen.
 /// </summary>
-public sealed partial class ErrorBannerViewModel : ObservableObject
+public partial class ErrorBannerViewModel : ObservableObject
 {
     private readonly ILogService _log;
 

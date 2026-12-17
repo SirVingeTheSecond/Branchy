@@ -33,15 +33,15 @@ public enum ConflictKind
 /// It is null for any other change.</param>
 /// <param name="Conflict">What each side did to a file whose <paramref name="Kind"/> is <see cref="FileChangeKind.Conflicted"/>.
 /// It is null for any other change.</param>
-public sealed record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null, ConflictKind? Conflict = null);
+public record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null, ConflictKind? Conflict = null);
 
 /// <summary>
 /// How many commits the current branch is ahead of and behind its upstream.
 /// Both are 0 for a branch without an upstream and for a detached HEAD.
 /// </summary>
-public sealed record UpstreamCounts(int AheadBy, int BehindBy);
+public record UpstreamCounts(int AheadBy, int BehindBy);
 
-public sealed record RepositoryStatus(UpstreamCounts Upstream, IReadOnlyList<FileChange> Changes)
+public record RepositoryStatus(UpstreamCounts Upstream, IReadOnlyList<FileChange> Changes)
 {
     public int ConflictCount => Changes.Count(change => change.Conflict is not null);
 }

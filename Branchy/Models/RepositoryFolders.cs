@@ -8,4 +8,4 @@ namespace Branchy.Models;
 /// <param name="WorkingTree">The root folder of the checked-out files.</param>
 /// <param name="GitFolder">The folder with HEAD and the index of this working tree.</param>
 /// <param name="CommonGitFolder">The folder with the refs that every worktree of the repository shares.</param>
-public sealed record RepositoryFolders(string WorkingTree, string GitFolder, string CommonGitFolder);
+public record RepositoryFolders(string WorkingTree, string GitFolder, string CommonGitFolder);

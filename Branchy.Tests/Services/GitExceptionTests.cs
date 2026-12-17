@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class GitExceptionTests
+public class GitExceptionTests
 {
     [Fact]
     public void Constructor_WithAnUnknownErrorAndAHint_UsesTheErrorWithoutItsPrefix()

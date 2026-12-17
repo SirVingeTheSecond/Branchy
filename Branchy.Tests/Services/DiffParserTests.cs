@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class DiffParserTests
+public class DiffParserTests
 {
     // Each sample is what "git diff-files -p -U3" of git 2.56.1 printed for one file.
     private static readonly Dictionary<string, string> RecordedDiffs = new()

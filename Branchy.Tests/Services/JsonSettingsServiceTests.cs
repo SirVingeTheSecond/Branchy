@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class JsonSettingsServiceTests : IDisposable
+public class JsonSettingsServiceTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("branchy-settings-");
 

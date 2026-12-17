@@ -8,7 +8,7 @@ namespace Branchy.ViewModels;
 /// The band that shows the operation git stopped halfway and how many conflicts are left, with Abort and Continue.
 /// SourceGit shows one such banner for every operation.
 /// </summary>
-public sealed class OperationBannerViewModel : ViewModelBase
+public class OperationBannerViewModel : ViewModelBase
 {
     private const string AbortAction = "Abort";
     private const string ResolveConflictsFirst = "Resolve the conflicts first.";

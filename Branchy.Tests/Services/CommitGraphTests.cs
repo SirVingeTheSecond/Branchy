@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class CommitGraphTests
+public class CommitGraphTests
 {
     // A history lists commits top down as "id:parent,parent".
     // The working tree has the empty id.

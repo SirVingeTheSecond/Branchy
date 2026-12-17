@@ -9,7 +9,7 @@ namespace Branchy.Tests.Views;
 /// Gives the views the theme, the resources and the styles of Branchy's App.
 /// Branchy's App is not used because it needs a desktop lifetime and creates the real services.
 /// </summary>
-public sealed class HeadlessTestApp : Application
+public class HeadlessTestApp : Application
 {
     private static readonly Uri BaseUri = new("avares://Branchy.Tests/");
 

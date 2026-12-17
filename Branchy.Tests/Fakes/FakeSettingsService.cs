@@ -3,7 +3,7 @@ using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
 
-public sealed class FakeSettingsService : ISettingsService
+public class FakeSettingsService : ISettingsService
 {
     private SavedWindowState? _windowState;
 

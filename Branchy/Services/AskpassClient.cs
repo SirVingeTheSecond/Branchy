@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// Branchy as the askpass program that git or ssh starts for one prompt.
 /// It asks the running Branchy through the pipe of <see cref="AskpassServer"/>.
 /// </summary>
-internal static class AskpassClient
+public static class AskpassClient
 {
     private const int AnsweredExitCode = 0;
     private const int NotAnsweredExitCode = 1;

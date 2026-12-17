@@ -7,7 +7,7 @@ namespace Branchy.Services;
 /// Sends a prompt or an answer over the askpass pipe as a length and UTF-8 text.
 /// A length of -1 is an answer the user cancelled.
 /// </summary>
-internal static class AskpassMessage
+public static class AskpassMessage
 {
     // A prompt or an answer is one line of text.
     // A longer message comes from no prompt of git or ssh and is refused before it is read.

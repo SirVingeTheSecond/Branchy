@@ -42,7 +42,7 @@ public static class DiffLinePrefix
 /// <param name="Text">The line without its first character and without the line feed.
 /// A carriage return at its end is part of the text.</param>
 /// <param name="EndsWithoutNewline">Whether git printed "\ No newline at end of file" right after the line.</param>
-public sealed record DiffLine(DiffLineKind Kind, string Text, bool EndsWithoutNewline = false)
+public record DiffLine(DiffLineKind Kind, string Text, bool EndsWithoutNewline = false)
 {
     /// <summary>
     /// The line git prints after a line that ends without a newline.
@@ -53,7 +53,7 @@ public sealed record DiffLine(DiffLineKind Kind, string Text, bool EndsWithoutNe
 /// <summary>
 /// One block that starts with a line such as "@@ -12,7 +12,8 @@ Heading".
 /// </summary>
-public sealed record DiffHunk(int OldStart, int OldCount, int NewStart, int NewCount, string Heading, IReadOnlyList<DiffLine> Lines)
+public record DiffHunk(int OldStart, int OldCount, int NewStart, int NewCount, string Heading, IReadOnlyList<DiffLine> Lines)
 {
     /// <summary>
     /// The line that starts the hunk in a diff.
@@ -92,4 +92,4 @@ public enum FileDiffKind
 /// Only a <see cref="FileDiffKind.Text"/> diff offers line operations.
 /// </summary>
 /// <param name="HeaderLines">The lines from "diff --git" up to the first hunk, kept for display.</param>
-public sealed record FileDiff(string Path, IReadOnlyList<string> HeaderLines, FileDiffKind Kind, IReadOnlyList<DiffHunk> Hunks);
+public record FileDiff(string Path, IReadOnlyList<string> HeaderLines, FileDiffKind Kind, IReadOnlyList<DiffHunk> Hunks);

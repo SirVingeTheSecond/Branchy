@@ -12,10 +12,10 @@ public abstract record DiffSource
     /// <summary>
     /// A staged or unstaged change, whose lines can be staged, unstaged and discarded.
     /// </summary>
-    public sealed record WorkingTreeFile(FileChange Change) : DiffSource;
+    public record WorkingTreeFile(FileChange Change) : DiffSource;
 
     /// <summary>
     /// A file of a commit, shown read only.
     /// </summary>
-    public sealed record CommitFile(Commit Commit, CommitFileChange File) : DiffSource;
+    public record CommitFile(Commit Commit, CommitFileChange File) : DiffSource;
 }

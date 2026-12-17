@@ -8,7 +8,7 @@ namespace Branchy.ViewModels;
 /// <remarks>
 /// Every member runs on the UI thread.
 /// </remarks>
-public sealed class DelayedStatus(TimeProvider time) : IDisposable
+public class DelayedStatus(TimeProvider time) : IDisposable
 {
     public static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
 

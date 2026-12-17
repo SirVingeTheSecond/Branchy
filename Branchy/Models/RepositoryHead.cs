@@ -24,7 +24,7 @@ public enum OperationInProgress
 /// <param name="MergeSourceName">The short name of the branch at the commit that MERGE_HEAD names, such as "feature" or "origin/main".
 /// It is the commit id of <see cref="ShortCommitIdLength"/> characters when no branch is at that commit.
 /// It is null unless <paramref name="OperationInProgress"/> is <see cref="OperationInProgress.Merge"/>.</param>
-public sealed record RepositoryHead(string? BranchName, string? CommitId, OperationInProgress OperationInProgress, string? MergeSourceName = null)
+public record RepositoryHead(string? BranchName, string? CommitId, OperationInProgress OperationInProgress, string? MergeSourceName = null)
 {
     /// <summary>
     /// The length of a commit id Branchy shows.

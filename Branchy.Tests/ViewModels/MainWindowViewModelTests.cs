@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class MainWindowViewModelTests : IDisposable
+public class MainWindowViewModelTests : IDisposable
 {
     private readonly ViewModelTestContext _context = new();
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("branchy-folder-");

@@ -5,4 +5,4 @@ namespace Branchy.Models;
 /// Each is read again after a command that changes it and after a change made outside Branchy.
 /// </summary>
 /// <param name="Stashes">The stashes, newest first.</param>
-public sealed record RepositorySnapshot(RepositoryStatus Status, IReadOnlyList<Branch> Branches, RepositoryHead Head, IReadOnlyList<StashEntry> Stashes);
+public record RepositorySnapshot(RepositoryStatus Status, IReadOnlyList<Branch> Branches, RepositoryHead Head, IReadOnlyList<StashEntry> Stashes);

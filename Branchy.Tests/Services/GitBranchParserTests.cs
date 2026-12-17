@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class GitBranchParserTests
+public class GitBranchParserTests
 {
     [Fact]
     public void Parse_WithLocalAndRemoteBranches_MarksCurrentAndRemote()

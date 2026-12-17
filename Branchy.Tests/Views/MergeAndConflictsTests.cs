@@ -14,7 +14,7 @@ namespace Branchy.Tests.Views;
 /// <summary>
 /// Drives the real window with the keyboard on a real repository where main and feature change the same files differently.
 /// </summary>
-public sealed class MergeAndConflictsTests : IDisposable
+public class MergeAndConflictsTests : IDisposable
 {
 
     private readonly TempGitRepository _repository = new();

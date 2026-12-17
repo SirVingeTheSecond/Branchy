@@ -4,7 +4,7 @@ namespace Branchy.Models;
 /// The selected added and removed lines of one <see cref="FileDiff"/>, each as the index of its hunk and its index in that hunk.
 /// Context lines never enter the selection.
 /// </summary>
-public sealed class LineSelection
+public class LineSelection
 {
     private readonly HashSet<(int HunkIndex, int LineIndex)> _lines;
 

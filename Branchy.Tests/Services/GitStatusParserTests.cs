@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class GitStatusParserTests
+public class GitStatusParserTests
 {
     [Fact]
     public void Parse_WithBranchHeaders_ReadsTheCounts()

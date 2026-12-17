@@ -11,7 +11,7 @@ namespace Branchy.Services;
 /// The environment of each process keeps git from waiting for input nobody can give.
 /// </summary>
 /// <param name="askpassVariables">The variables that make git ask for credentials through Branchy, or none.</param>
-internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
+public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {
     public const int SuccessExitCode = 0;
 
@@ -34,7 +34,7 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
-    internal static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+    public static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
     private static readonly IReadOnlyDictionary<string, string> GitVariables = new Dictionary<string, string>
     {
@@ -130,7 +130,7 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 
     // Git rewrites a progress line in place by ending it with a carriage return.
     // A terminal shows only the text after the last carriage return of each line.
-    internal static string LastStateOfEachLine(string output) =>
+    public static string LastStateOfEachLine(string output) =>
         string.Join('\n', output.Split('\n').Select(line => line.TrimEnd('\r')).Select(line => line[(line.LastIndexOf('\r') + 1)..]));
 
     private async Task<GitResult> StartAsync(GitCommand command, CancellationToken cancellationToken)
@@ -335,7 +335,7 @@ internal sealed class GitRunner(IReadOnlyDictionary<string, string> askpassVaria
 /// One git call.
 /// A command without a <see cref="Timeout"/> runs until git exits.
 /// </summary>
-internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string> Arguments)
+public record GitCommand(string WorkingDirectory, IReadOnlyList<string> Arguments)
 {
     public string? StandardInput { get; init; }
 
@@ -372,7 +372,7 @@ internal sealed record GitCommand(string WorkingDirectory, IReadOnlyList<string>
 }
 
 /// <param name="ExitCode">Null when Branchy stopped git before it exited.</param>
-internal sealed record GitResult(int? ExitCode, string Output, string Error)
+public record GitResult(int? ExitCode, string Output, string Error)
 {
     /// <summary>
     /// Whether git printed more than <see cref="GitCommand.OutputLimit"/> and was stopped.

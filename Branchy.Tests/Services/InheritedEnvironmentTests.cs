@@ -5,14 +5,14 @@ using Xunit;
 namespace Branchy.Tests.Services;
 
 [CollectionDefinition(nameof(InheritedEnvironmentTests), DisableParallelization = true)]
-public sealed class InheritedEnvironmentCollection;
+public class InheritedEnvironmentCollection;
 
 /// <summary>
 /// Sets git variables on the test process itself.
 /// No other test runs meanwhile because every git process would inherit them.
 /// </summary>
 [Collection(nameof(InheritedEnvironmentTests))]
-public sealed class InheritedEnvironmentTests : IDisposable
+public class InheritedEnvironmentTests : IDisposable
 {
     private readonly GitCliService _git = new();
     private readonly TempGitRepository _repository = new();

@@ -12,7 +12,7 @@ namespace Branchy;
 /// Creates every service once and disposes them when the app shuts down.
 /// The object graph is small enough to build by hand which also keeps every dependency visible in one place.
 /// </summary>
-public sealed class App : Application
+public class App : Application
 {
     public override void Initialize()
     {

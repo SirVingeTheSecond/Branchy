@@ -9,7 +9,7 @@ namespace Branchy.Views;
 /// Asks for the name of a new or renamed branch.
 /// It stays open with the typed name and shows why a name was refused until a name is used or the user cancels.
 /// </summary>
-public sealed partial class BranchNameWindow : Window
+public partial class BranchNameWindow : Window
 {
     private Func<BranchNameAnswer, Task<string?>> _submit = _ => Task.FromResult<string?>(null);
     private ExceptionDispatchInfo? _failure;

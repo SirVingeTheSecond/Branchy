@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class AskpassPromptTests
+public class AskpassPromptTests
 {
     [Theory]
     [InlineData("Username for 'https://example.com': ", AskpassPromptKind.Text)]

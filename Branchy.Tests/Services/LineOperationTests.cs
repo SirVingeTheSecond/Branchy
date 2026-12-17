@@ -8,7 +8,7 @@ namespace Branchy.Tests.Services;
 /// <summary>
 /// Stages, unstages and discards selected lines with the real git in temporary repositories.
 /// </summary>
-public sealed class LineOperationTests : IDisposable
+public class LineOperationTests : IDisposable
 {
     private const string DefaultPath = "file.txt";
     private const string HunkHeaderSelector = "@@";
@@ -30,7 +30,7 @@ public sealed class LineOperationTests : IDisposable
     /// <param name="Selected">Each selected line as its first character and its text without a carriage return.
     /// A hunk header is "@@" and the index of its hunk.</param>
     /// <param name="Settings">Git settings of the repository such as "core.autocrlf=true".</param>
-    public sealed record Case(
+    public record Case(
         string? Head,
         string Index,
         string WorkingTree,

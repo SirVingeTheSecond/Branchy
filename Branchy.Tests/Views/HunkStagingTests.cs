@@ -14,7 +14,7 @@ namespace Branchy.Tests.Views;
 /// <summary>
 /// Drives the real window with the keyboard on a real repository.
 /// </summary>
-public sealed class HunkStagingTests : IDisposable
+public class HunkStagingTests : IDisposable
 {
     private const string Path = "file.txt";
 

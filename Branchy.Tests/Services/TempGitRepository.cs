@@ -9,7 +9,7 @@ namespace Branchy.Tests.Services;
 /// The folder and every linked worktree are deleted when the test ends.
 /// It sets its own user name and email so a commit never depends on the machine's global git config.
 /// </summary>
-public sealed class TempGitRepository : IDisposable
+public class TempGitRepository : IDisposable
 {
     public TempGitRepository(bool isBare = false)
     {

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class FileWatcherServiceTests : IDisposable
+public class FileWatcherServiceTests : IDisposable
 {
     private static readonly TimeSpan QuietTime = FileWatcherService.DebounceDelay * 3;
 

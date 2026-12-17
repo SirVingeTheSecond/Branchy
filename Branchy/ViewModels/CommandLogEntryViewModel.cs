@@ -3,7 +3,7 @@ using Branchy.Services;
 
 namespace Branchy.ViewModels;
 
-public sealed class CommandLogEntryViewModel(GitCommandRecord record)
+public class CommandLogEntryViewModel(GitCommandRecord record)
 {
     private const string TimeFormat = "HH:mm:ss";
 

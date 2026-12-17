@@ -7,7 +7,7 @@ namespace Branchy.Models;
 /// <param name="ShortId">The id as git abbreviates it.</param>
 /// <param name="ParentIds">None for a root commit and for a commit at the boundary of a shallow clone.</param>
 /// <param name="Labels">The branches, tags and the detached HEAD that point at the commit.</param>
-public sealed record Commit(
+public record Commit(
     string Id,
     string ShortId,
     IReadOnlyList<string> ParentIds,
@@ -38,7 +38,7 @@ public enum CommitLabelKind
 
 /// <param name="Name">The short name such as "main", "origin/main" or "v1.0", or "HEAD" for a detached HEAD.</param>
 /// <param name="IsHead">Whether HEAD is on this local branch or the label is the detached HEAD itself.</param>
-public sealed record CommitLabel(string Name, CommitLabelKind Kind, bool IsHead)
+public record CommitLabel(string Name, CommitLabelKind Kind, bool IsHead)
 {
     public bool IsTag => Kind == CommitLabelKind.Tag;
 }

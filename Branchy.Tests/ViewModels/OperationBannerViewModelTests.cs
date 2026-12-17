@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class OperationBannerViewModelTests : IDisposable
+public class OperationBannerViewModelTests : IDisposable
 {
     private readonly ViewModelTestContext _context = new();
     private readonly TempGitRepository _repository = new();

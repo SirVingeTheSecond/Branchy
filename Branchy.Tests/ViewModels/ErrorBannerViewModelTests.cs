@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Branchy.Tests.ViewModels;
 
-public sealed class ErrorBannerViewModelTests
+public class ErrorBannerViewModelTests
 {
     private readonly ViewModelTestContext _context = new();
 

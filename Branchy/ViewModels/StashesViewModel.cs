@@ -9,7 +9,7 @@ namespace Branchy.ViewModels;
 /// <summary>
 /// Lists the stashes newest first.
 /// </summary>
-public sealed partial class StashesViewModel : ViewModelBase
+public partial class StashesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly Func<Task<StashRequest?>> _askStash;

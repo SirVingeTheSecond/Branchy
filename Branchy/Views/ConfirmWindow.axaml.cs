@@ -8,7 +8,7 @@ namespace Branchy.Views;
 /// Asks the user to confirm an action that cannot be undone.
 /// Cancel is the default button because the action loses work.
 /// </summary>
-public sealed partial class ConfirmWindow : Window
+public partial class ConfirmWindow : Window
 {
     // Avalonia's XAML loader needs a constructor without parameters.
     public ConfirmWindow()

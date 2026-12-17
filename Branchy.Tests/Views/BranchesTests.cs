@@ -15,7 +15,7 @@ namespace Branchy.Tests.Views;
 /// <summary>
 /// Drives the real window and its real dialogs with the keyboard on a real repository with a bare remote.
 /// </summary>
-public sealed class BranchesTests : IDisposable
+public class BranchesTests : IDisposable
 {
     private static readonly KeyGesture Enter = new(Key.Enter);
     private static readonly KeyGesture ShiftTab = new(Key.Tab, KeyModifiers.Shift);

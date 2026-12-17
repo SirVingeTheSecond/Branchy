@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-public sealed class GitProgressParserTests
+public class GitProgressParserTests
 {
     // A real push covers a step of the local side.
     [Fact]

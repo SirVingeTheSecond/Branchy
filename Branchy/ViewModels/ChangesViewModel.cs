@@ -11,7 +11,7 @@ namespace Branchy.ViewModels;
 /// A conflicted file is only in the conflicts.
 /// At most one file is selected across the sections.
 /// </summary>
-public sealed class ChangesViewModel : ViewModelBase
+public class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;

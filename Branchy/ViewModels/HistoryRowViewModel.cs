@@ -6,7 +6,7 @@ namespace Branchy.ViewModels;
 /// <summary>
 /// One row of the history list: a commit and its graph cell.
 /// </summary>
-public sealed class HistoryRowViewModel(Commit commit, GraphRow graph)
+public class HistoryRowViewModel(Commit commit, GraphRow graph)
 {
     public Commit Commit { get; } = commit;
 

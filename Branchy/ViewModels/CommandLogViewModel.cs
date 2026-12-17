@@ -8,7 +8,7 @@ namespace Branchy.ViewModels;
 /// <summary>
 /// The commands that changed the open repository since it was opened, newest first.
 /// </summary>
-public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
+public partial class CommandLogViewModel : ObservableObject, IDisposable
 {
     /// <summary>
     /// The most commands the log keeps.

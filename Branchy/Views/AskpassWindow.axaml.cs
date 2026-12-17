@@ -7,7 +7,7 @@ namespace Branchy.Views;
 /// <summary>
 /// Asks the user for the answer to one prompt of git or ssh.
 /// </summary>
-public sealed partial class AskpassWindow : Window
+public partial class AskpassWindow : Window
 {
     private const char HiddenCharacter = '\u2022';
 

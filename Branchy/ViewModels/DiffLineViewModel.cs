@@ -11,7 +11,7 @@ namespace Branchy.ViewModels;
 /// <param name="line">The hunk line, otherwise null.</param>
 /// <param name="lineIndex">The index of the hunk line in its hunk, otherwise null.</param>
 // A class instead of a record because the list finds a row by equality and two rows can have the same text.
-public sealed class DiffLineViewModel(string text, int? hunkIndex = null, DiffLine? line = null, int? lineIndex = null)
+public class DiffLineViewModel(string text, int? hunkIndex = null, DiffLine? line = null, int? lineIndex = null)
 {
     public string Text { get; } = text;
 

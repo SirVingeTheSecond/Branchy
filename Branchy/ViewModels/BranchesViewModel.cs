@@ -10,7 +10,7 @@ namespace Branchy.ViewModels;
 /// Lists the branches in the order git gives them.
 /// Git sorts them by their full name and so lists the local branches before the remote branches.
 /// </summary>
-public sealed partial class BranchesViewModel : ViewModelBase
+public partial class BranchesViewModel : ViewModelBase
 {
     // The question before a merge names this many conflicted files and counts the rest.
     private const int MaxListedConflicts = 5;

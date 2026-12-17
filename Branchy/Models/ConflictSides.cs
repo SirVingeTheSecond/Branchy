@@ -14,7 +14,7 @@ public enum ConflictSide
 /// Git keeps our version as stage 2 and theirs as stage 3.
 /// A side without a version deleted the path or never had it.
 /// </summary>
-public sealed record ConflictSides(bool HasOurs, bool HasTheirs)
+public record ConflictSides(bool HasOurs, bool HasTheirs)
 {
     public static ConflictSides Of(ConflictKind kind) => kind switch
     {

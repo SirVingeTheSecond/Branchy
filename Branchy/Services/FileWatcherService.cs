@@ -8,9 +8,9 @@ namespace Branchy.Services;
 /// It raises the event on the synchronization context that created it.
 /// In the app that is the UI thread.
 /// </summary>
-public sealed class FileWatcherService : IFileWatcherService
+public class FileWatcherService : IFileWatcherService
 {
-    internal static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
+    public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
 
     // A git command keeps the index lock for seconds at most.
     // A lock older than this was left behind by a git that crashed.

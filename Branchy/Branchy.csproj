@@ -7,10 +7,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Branchy.Tests" />
-    </ItemGroup>
-
-    <ItemGroup>
         <AvaloniaResource Include="Themes\**\*.axaml" />
     </ItemGroup>
 
