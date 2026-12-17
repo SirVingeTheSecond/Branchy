@@ -21,11 +21,7 @@ public static class LogParser
     private const string DecorationSeparator = ", ";
 
     private const string AttachedHeadPrefix = "HEAD -> ";
-    private const string DetachedHead = "HEAD";
     private const string TagPrefix = "tag: refs/tags/";
-    private const string LocalBranchPrefix = "refs/heads/";
-    private const string RemoteBranchPrefix = "refs/remotes/";
-    private const string RemoteHeadSuffix = "/HEAD";
 
     // Git decorates a commit at the boundary of a shallow clone with this word.
     private const string ShallowBoundary = "grafted";
@@ -49,8 +45,7 @@ public static class LogParser
     }
 
     // "HEAD -> refs/heads/main" marks the branch HEAD is on and a lone "HEAD" a detached HEAD.
-    // refs/remotes/origin/HEAD points at the remote's default branch and is not a branch itself.
-    // The Branches pane leaves it out for the same reason.
+    // refs/remotes/origin/HEAD is left out as in the Branches pane.
     // The shallow boundary is no ref and gets no label either.
     private static CommitLabel? LabelOf(string decoration)
     {
@@ -59,16 +54,16 @@ public static class LogParser
             return null;
         }
 
-        if (decoration == DetachedHead)
+        if (decoration == Repository.HeadRevision)
         {
-            return new CommitLabel(DetachedHead, CommitLabelKind.DetachedHead, IsHead: true);
+            return new CommitLabel(Repository.HeadRevision, CommitLabelKind.DetachedHead, IsHead: true);
         }
 
         if (decoration.StartsWith(AttachedHeadPrefix, StringComparison.Ordinal))
         {
             var branch = decoration[AttachedHeadPrefix.Length..];
-            return branch.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
-                ? new CommitLabel(branch[LocalBranchPrefix.Length..], CommitLabelKind.LocalBranch, IsHead: true)
+            return branch.StartsWith(GitBranchParser.LocalRefPrefix, StringComparison.Ordinal)
+                ? new CommitLabel(branch[GitBranchParser.LocalRefPrefix.Length..], CommitLabelKind.LocalBranch, IsHead: true)
                 : throw UnexpectedDecoration(decoration);
         }
 
@@ -77,16 +72,16 @@ public static class LogParser
             return new CommitLabel(decoration[TagPrefix.Length..], CommitLabelKind.Tag, IsHead: false);
         }
 
-        if (decoration.StartsWith(LocalBranchPrefix, StringComparison.Ordinal))
+        if (decoration.StartsWith(GitBranchParser.LocalRefPrefix, StringComparison.Ordinal))
         {
-            return new CommitLabel(decoration[LocalBranchPrefix.Length..], CommitLabelKind.LocalBranch, IsHead: false);
+            return new CommitLabel(decoration[GitBranchParser.LocalRefPrefix.Length..], CommitLabelKind.LocalBranch, IsHead: false);
         }
 
-        if (decoration.StartsWith(RemoteBranchPrefix, StringComparison.Ordinal))
+        if (decoration.StartsWith(GitBranchParser.RemoteRefPrefix, StringComparison.Ordinal))
         {
-            return decoration.EndsWith(RemoteHeadSuffix, StringComparison.Ordinal)
+            return decoration.EndsWith(GitBranchParser.RemoteHeadSuffix, StringComparison.Ordinal)
                 ? null
-                : new CommitLabel(decoration[RemoteBranchPrefix.Length..], CommitLabelKind.RemoteBranch, IsHead: false);
+                : new CommitLabel(decoration[GitBranchParser.RemoteRefPrefix.Length..], CommitLabelKind.RemoteBranch, IsHead: false);
         }
 
         throw UnexpectedDecoration(decoration);

@@ -55,9 +55,6 @@ public record DiffLine(DiffLineKind Kind, string Text, bool EndsWithoutNewline =
 /// </summary>
 public record DiffHunk(int OldStart, int OldCount, int NewStart, int NewCount, string Heading, IReadOnlyList<DiffLine> Lines)
 {
-    /// <summary>
-    /// The line that starts the hunk in a diff.
-    /// </summary>
     public string HeaderLine => Heading.Length == 0
         ? $"@@ -{OldStart},{OldCount} +{NewStart},{NewCount} @@"
         : $"@@ -{OldStart},{OldCount} +{NewStart},{NewCount} @@ {Heading}";

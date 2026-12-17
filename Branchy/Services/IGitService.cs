@@ -5,6 +5,8 @@ namespace Branchy.Services;
 /// <summary>
 /// The git commands Branchy runs.
 /// Every method throws a <see cref="GitException"/> when git fails.
+/// A method that takes onProgress passes it each step git reports.
+/// A cancellation of such a method kills git and every process git started.
 /// </summary>
 public interface IGitService
 {
@@ -25,9 +27,6 @@ public interface IGitService
 
     Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Returns the local and the remote branches.
-    /// </summary>
     Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken);
 
     /// <summary>
@@ -35,9 +34,6 @@ public interface IGitService
     /// </summary>
     Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Returns the stashes, newest first.
-    /// </summary>
     Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken);
 
     /// <summary>
@@ -73,33 +69,24 @@ public interface IGitService
     Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Pulls into the current branch.
     /// A diverged branch is merged unless the user's git config asks for a rebase.
-    /// Each step git reports goes to <paramref name="onProgress"/>.
-    /// A cancellation kills git and every process it started.
     /// </summary>
     Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Pushes the current branch and sets its upstream on the default remote when it has none.
-    /// Each step git reports goes to <paramref name="onProgress"/>.
-    /// A cancellation kills git and every process it started.
     /// </summary>
     Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes the branch on the remote and the remote branch that stands for it.
     /// A branch the remote no longer has is removed from the remote branches as well.
-    /// Each step git reports goes to <paramref name="onProgress"/>.
-    /// A cancellation kills git and every process it started.
     /// </summary>
     Task DeleteRemoteBranchAsync(
         string repositoryPath, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
     /// <summary>
     /// Fetches from every remote and removes the remote branches that their remote no longer has.
-    /// Each step git reports goes to <paramref name="onProgress"/>.
-    /// A cancellation kills git and every process it started.
     /// </summary>
     Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
@@ -126,7 +113,6 @@ public interface IGitService
     Task RenameBranchAsync(string repositoryPath, string localBranchName, string newLocalBranchName);
 
     /// <summary>
-    /// Deletes the local branch.
     /// Git refuses a branch whose commits are not merged into HEAD or into its upstream.
     /// </summary>
     Task DeleteBranchAsync(string repositoryPath, string localBranchName);
@@ -199,7 +185,7 @@ public interface IGitService
     Task MergeAsync(string repositoryPath, string branchName);
 
     /// <summary>
-    /// Returns the message git prepared for the merge in progress, or null when there is none.
+    /// Returns null when no merge is in progress.
     /// </summary>
     Task<string?> GetMergeMessageAsync(RepositoryFolders folders);
 

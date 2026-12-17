@@ -66,10 +66,11 @@ public class GitOperation
     // The side's version is checked out and staged.
     // A side without a version of the file deleted it and "git rm" records that deletion.
     // SourceGit resolves a conflict the same way.
-    public static GitOperation TakeSide(FileChange change, ConflictSide side) =>
-        IndexWrite(side == ConflictSide.Ours ? "Taking ours" : "Taking theirs", RepositoryArea.Status, async (git, path) =>
+    public static GitOperation TakeSide(FileChange change, ConflictSide side)
+    {
+        var conflict = change.Conflict ?? throw new ArgumentException($"{change.Path} has no conflict.", nameof(change));
+        return IndexWrite(side == ConflictSide.Ours ? "Taking ours" : "Taking theirs", RepositoryArea.Status, async (git, path) =>
         {
-            var conflict = change.Conflict ?? throw new ArgumentException($"{change.Path} has no conflict.", nameof(change));
             if (ConflictSides.Of(conflict).Has(side))
             {
                 await git.CheckoutSideAsync(path, change.Path, side);
@@ -80,6 +81,7 @@ public class GitOperation
                 await git.RemoveAsync(path, change.Path);
             }
         });
+    }
 
     // Git stages the file after the tool exits.
     // The index lock therefore stays taken for as long as the tool is open.
@@ -129,6 +131,7 @@ public class GitOperation
 
     public static GitOperation ForceDeleteBranch(string localBranchName) =>
         IndexWrite("Deleting branch", RepositoryArea.Branches, (git, path) => git.ForceDeleteBranchAsync(path, localBranchName));
+
     public static GitOperation Merge(string branchName) =>
         IndexWrite("Merging", RepositoryArea.All, (git, path) => git.MergeAsync(path, branchName));
 
@@ -230,7 +233,7 @@ public class GitOperation
     private static GitOperation LineWrite(string name, LineChange lines, LinePatch patch) =>
         IndexWrite(name, RepositoryArea.Status, async (git, path) =>
         {
-            var current = await Repository.ReadDiffAsync(git, path, lines.Change, CancellationToken.None);
+            var current = await ReadDiffAsync(git, path, lines.Change, CancellationToken.None);
             if (current.Text != lines.ShownDiff)
             {
                 throw new InvalidOperationException($"The diff of {lines.Change.Path} changed after it was shown. Select the lines again.");
@@ -245,6 +248,19 @@ public class GitOperation
 
             await patch.Apply(git, path, patch.Build(lines.Change.Path, diff, lines.Selection));
         });
+
+    // An untracked file is shown as a new file.
+    public static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
+    {
+        if (change.IsStaged)
+        {
+            return git.GetStagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+        }
+
+        return change.Kind == FileChangeKind.Untracked
+            ? git.GetUntrackedDiffAsync(repositoryPath, change.Path, cancellationToken)
+            : git.GetUnstagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+    }
 
     // Saving file times only makes later reads faster.
     // When another git keeps the index locked the reads go ahead without it.

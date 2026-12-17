@@ -15,7 +15,10 @@ public static partial class DiffParser
     private const string HunkStart = "@@ ";
     private const string OldNamePrefix = "--- ";
     private const string NewNamePrefix = "+++ ";
-    private const string NoFile = "/dev/null";
+
+    // Git reads this name as no file on every platform.
+    public const string NoFile = "/dev/null";
+
     private const string BinaryStart = "Binary files ";
     private const string BinaryEnd = " differ";
     private const string SubmoduleMode = " 160000";

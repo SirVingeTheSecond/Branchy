@@ -1,12 +1,10 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// The git commands Branchy runs, each through <see cref="GitRunner"/>.
-/// </summary>
 public partial class GitCliService : IGitService
 {
     // "rev-parse --verify --quiet" exits with 1 when the revision does not exist, such as HEAD before the first commit.
@@ -27,8 +25,6 @@ public partial class GitCliService : IGitService
     // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
     private const int MergeConflictsExitCode = 1;
 
-    private const string Head = "HEAD";
-
     // Git Extensions stops at the same number.
     private const int MaxLogCommits = 100_000;
     private const string ContextLines = "-U3";
@@ -40,10 +36,6 @@ public partial class GitCliService : IGitService
 
     // Git reads the patch from standard input for this file name.
     private const string StandardInputFile = "-";
-
-    // Git reads this name as no file on every platform.
-    private const string NoFile = "/dev/null";
-    public const string BranchRefPrefix = "refs/heads/";
 
     // A merge writes the message it prepared into this file of the git folder.
     private const string MergeMessageFile = "MERGE_MSG";
@@ -69,19 +61,10 @@ public partial class GitCliService : IGitService
     private readonly GitRunner _runner;
     private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
-    /// <summary>
-    /// Runs git without an askpass program.
-    /// Git then asks only through a credential manager with its own window.
-    /// </summary>
-    public GitCliService()
-        : this(new Dictionary<string, string>())
+    // Without the variables of AskpassServer git asks only through a credential manager with its own window.
+    public GitCliService(IReadOnlyDictionary<string, string>? askpassVariables = null)
     {
-    }
-
-    /// <param name="askpassVariables">The variables of <see cref="AskpassServer.Variables"/>.</param>
-    public GitCliService(IReadOnlyDictionary<string, string> askpassVariables)
-    {
-        _runner = new GitRunner(askpassVariables);
+        _runner = new GitRunner(askpassVariables ?? ReadOnlyDictionary<string, string>.Empty);
     }
 
     public event Action<GitCommandRecord>? CommandLogged
@@ -131,7 +114,7 @@ public partial class GitCliService : IGitService
     {
         var output = await ReadAsync(
             repositoryPath,
-            ["for-each-ref", $"--format={GitBranchParser.Format}", "refs/heads", "refs/remotes"],
+            ["for-each-ref", .. GitBranchParser.Arguments],
             cancellationToken);
         return GitBranchParser.Parse(output);
     }
@@ -143,7 +126,7 @@ public partial class GitCliService : IGitService
     public async Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken)
     {
         var path = folders.WorkingTree;
-        var commitId = ReadRevisionAsync(path, Head, cancellationToken);
+        var commitId = ReadRevisionAsync(path, Repository.HeadRevision, cancellationToken);
         var branchName = ReadBranchNameAsync(path, cancellationToken);
         var operation = await GetOperationInProgressAsync(folders.GitFolder, path, cancellationToken);
         var currentBranchName = await branchName;
@@ -203,7 +186,7 @@ public partial class GitCliService : IGitService
     public Task<DiffRead> GetUntrackedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(
             repositoryPath,
-            ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ContextLines, "--", NoFile, relativePath],
+            ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ContextLines, "--", DiffParser.NoFile, relativePath],
             cancellationToken,
             NoIndexDifferencesExitCode);
 
@@ -269,7 +252,7 @@ public partial class GitCliService : IGitService
     public Task DeleteRemoteBranchAsync(
         string repositoryPath, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         WriteRemoteAsync(
-            repositoryPath, ["push", "--progress", remoteName, "--delete", BranchRefPrefix + localBranchName], onProgress, cancellationToken);
+            repositoryPath, ["push", "--progress", remoteName, "--delete", GitBranchParser.LocalRefPrefix + localBranchName], onProgress, cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
@@ -359,7 +342,7 @@ public partial class GitCliService : IGitService
     {
         var result = await RunReadAsync(
             repositoryPath,
-            ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", Head, branchName],
+            ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", Repository.HeadRevision, branchName],
             cancellationToken,
             MergeConflictsExitCode);
         return result.ExitCode == GitRunner.SuccessExitCode
@@ -439,13 +422,13 @@ public partial class GitCliService : IGitService
     // "--unmerged" keeps it from failing on a file with a conflict during a merge.
     // Branchy saves the times on its own and leaves the command out of the command log.
     public Task RefreshIndexAsync(string repositoryPath) =>
-        WriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
+        RunWriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
 
     // Git does not trust the repository yet and refuses to run inside it.
     // It therefore runs in the temporary folder.
     // It changes the global settings and no repository's command log shows it.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
-        WriteAsync(new GitCommand(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]), CancellationToken.None);
+        RunWriteAsync(new GitCommand(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]), CancellationToken.None);
 
     // A diff in a partial clone may download the file and gets no timeout.
     // Whether the repository is one is asked once per repository.
@@ -460,7 +443,7 @@ public partial class GitCliService : IGitService
         {
             Timeout = isPartialClone ? null : GitRunner.ReadTimeout,
             OutputLimit = DiffRead.MaxDiffLength,
-            SuccessExitCodes = new HashSet<int>([GitRunner.SuccessExitCode, .. otherSuccessExitCodes])
+            SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
         };
         var result = await _runner.RunAsync(command, cancellationToken);
         return new DiffRead(result.Output, result.IsOverLimit);
@@ -471,7 +454,7 @@ public partial class GitCliService : IGitService
     private async Task<string> GetHeadTreeAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         var head = await RunReadAsync(
-            repositoryPath, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], cancellationToken, MissingObjectExitCode);
+            repositoryPath, ["rev-parse", "--verify", "--quiet", $"{Repository.HeadRevision}^{{tree}}"], cancellationToken, MissingObjectExitCode);
         if (head.ExitCode == GitRunner.SuccessExitCode)
         {
             return head.Output.Trim();
@@ -494,7 +477,7 @@ public partial class GitCliService : IGitService
 
         var branches = await ReadAsync(
             path,
-            ["for-each-ref", $"--points-at={mergeHead}", $"--format={GitBranchParser.Format}", "refs/heads", "refs/remotes"],
+            ["for-each-ref", $"--points-at={mergeHead}", .. GitBranchParser.Arguments],
             cancellationToken);
         return GitBranchParser.Parse(branches).FirstOrDefault()?.Name ?? mergeHead[..RepositoryHead.ShortCommitIdLength];
     }
@@ -581,16 +564,15 @@ public partial class GitCliService : IGitService
     // "--short" is not used because it shortens main to "heads/main" when a tag is also called main.
     private async Task<string?> ReadBranchNameAsync(string path, CancellationToken cancellationToken)
     {
-        var branch = await RunReadAsync(path, ["symbolic-ref", "--quiet", Head], cancellationToken, NotSymbolicRefExitCode);
+        var branch = await RunReadAsync(path, ["symbolic-ref", "--quiet", Repository.HeadRevision], cancellationToken, NotSymbolicRefExitCode);
         return branch.ExitCode == GitRunner.SuccessExitCode ? BranchNameOf(branch.Output.Trim()) : null;
     }
 
     // A full ref such as "refs/heads/main" becomes "main".
     // Anything else, such as "detached HEAD" in a rebase, names no branch.
     private static string? BranchNameOf(string? refName) =>
-        refName is not null && refName.StartsWith(BranchRefPrefix, StringComparison.Ordinal) ? refName[BranchRefPrefix.Length..] : null;
+        refName is not null && refName.StartsWith(GitBranchParser.LocalRefPrefix, StringComparison.Ordinal) ? refName[GitBranchParser.LocalRefPrefix.Length..] : null;
 
-    // Each operation that git can stop halfway is continued and aborted through its own command.
     private static string CommandOf(OperationInProgress operation) => operation switch
     {
         OperationInProgress.Merge => "merge",
@@ -628,12 +610,14 @@ public partial class GitCliService : IGitService
             new GitCommand(workingDirectory, arguments)
             {
                 Timeout = GitRunner.ReadTimeout,
-                SuccessExitCodes = new HashSet<int>([GitRunner.SuccessExitCode, .. otherSuccessExitCodes])
+                SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
             },
             cancellationToken);
 
+    private static HashSet<int> SuccessExitCodesWith(int[] otherSuccessExitCodes) => [GitRunner.SuccessExitCode, .. otherSuccessExitCodes];
+
     private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
-        WriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput, IsLogged = true }, CancellationToken.None);
+        RunWriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput, IsLogged = true }, CancellationToken.None);
 
     // A cancelled pull can leave the index locked when it is killed while it merges.
     // The next write then names the lock file in its error.
@@ -642,7 +626,7 @@ public partial class GitCliService : IGitService
         IReadOnlyList<string> arguments,
         Action<GitProgress> onProgress,
         CancellationToken cancellationToken) =>
-        WriteAsync(
+        RunWriteAsync(
             new GitCommand(workingDirectory, arguments)
             {
                 IsLogged = true,
@@ -660,7 +644,7 @@ public partial class GitCliService : IGitService
     // Git tries the lock once and fails.
     // Branchy tries again after each delay in LockRetryDelays.
     // Each try is a command of its own in the command log.
-    private async Task WriteAsync(GitCommand command, CancellationToken cancellationToken)
+    private async Task RunWriteAsync(GitCommand command, CancellationToken cancellationToken)
     {
         foreach (var delay in LockRetryDelays)
         {

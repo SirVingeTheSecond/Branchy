@@ -18,9 +18,9 @@ public class GitBranchParserTests
         var branches = GitBranchParser.Parse(output);
 
         branches.Should().Equal(
-            new Branch("main", "main", IsCurrent: true, IsRemote: false, "refs/heads/main", RemoteName: null, CommitId: "1"),
-            new Branch("feature/login", "feature/login", IsCurrent: false, IsRemote: false, "refs/heads/feature/login", RemoteName: null, CommitId: "2"),
-            new Branch("origin/feature/login", "feature/login", IsCurrent: false, IsRemote: true, "refs/remotes/origin/feature/login", "origin", CommitId: "3"));
+            new Branch("main", "main", IsCurrent: true, "refs/heads/main", RemoteName: null, CommitId: "1"),
+            new Branch("feature/login", "feature/login", IsCurrent: false, "refs/heads/feature/login", RemoteName: null, CommitId: "2"),
+            new Branch("origin/feature/login", "feature/login", IsCurrent: false, "refs/remotes/origin/feature/login", "origin", CommitId: "3"));
     }
 
     [Theory]

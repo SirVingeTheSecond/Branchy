@@ -191,7 +191,7 @@ public class RepositoryTests
     [Fact]
     public async Task RunAsync_WithAStashDrop_ReadsOnlyStashes()
     {
-        var stash = new StashEntry(0, "1a2b3c4", ["5d6e7f8", "9a0b1c2"], DateTimeOffset.UnixEpoch, "On main: half done");
+        var stash = new StashEntry(0, "1a2b3c4", DateTimeOffset.UnixEpoch, "On main: half done");
         _git.Stashes = [stash];
         var repository = await OpenAsync();
         var statusBefore = repository.Snapshot.Status;

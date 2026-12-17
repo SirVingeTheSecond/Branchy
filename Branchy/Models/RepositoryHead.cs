@@ -26,12 +26,8 @@ public enum OperationInProgress
 /// It is null unless <paramref name="OperationInProgress"/> is <see cref="OperationInProgress.Merge"/>.</param>
 public record RepositoryHead(string? BranchName, string? CommitId, OperationInProgress OperationInProgress, string? MergeSourceName = null)
 {
-    /// <summary>
-    /// The length of a commit id Branchy shows.
-    /// Git abbreviates a commit id to at least 7 characters.
-    /// A large repository can need more characters to be unique.
-    /// Branchy shows 7 without asking git.
-    /// </summary>
+    // Branchy shows 7 characters of a commit id and does not ask git for a unique length.
+    // A large repository can need more characters to be unique.
     public const int ShortCommitIdLength = 7;
 
     /// <summary>

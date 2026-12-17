@@ -381,7 +381,7 @@ public class GitCliServiceTests : IDisposable
         var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
 
         var commitId = _repository.RunGit(["rev-parse", "HEAD"]).Trim();
-        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, IsRemote: false, "refs/heads/main", RemoteName: null, commitId));
+        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, "refs/heads/main", RemoteName: null, commitId));
     }
 
     [Fact]
@@ -395,7 +395,6 @@ public class GitCliServiceTests : IDisposable
         branches.Should().ContainSingle().Which.LocalName.Should().Be("main");
     }
 
-    // A stash with untracked files has a third parent.
     [Fact]
     public async Task GetStashesAsync_WithStashes_ListsThemNewestFirst()
     {
@@ -407,9 +406,9 @@ public class GitCliServiceTests : IDisposable
 
         var stashes = await _git.GetStashesAsync(_repository.Path, TestContext.Current.CancellationToken);
 
-        stashes.Select(stash => (stash.Index, stash.Message, stash.ParentIds.Count)).Should().Equal(
-            (0, "WIP on main: " + _repository.RunGit(["log", "-1", "--format=%h %s"]).Trim(), 2),
-            (1, "On main: first | with a bar", 3));
+        stashes.Select(stash => (stash.Index, stash.Message)).Should().Equal(
+            (0, "WIP on main: " + _repository.RunGit(["log", "-1", "--format=%h %s"]).Trim()),
+            (1, "On main: first | with a bar"));
         stashes[0].Id.Should().Be(_repository.RunGit(["rev-parse", "stash@{0}"]).Trim());
     }
 

@@ -245,9 +245,6 @@ public class CommitGraph(string? headCommitId)
     {
         public int Color { get; } = color;
 
-        /// <summary>
-        /// The position of the lane from 0 at the left.
-        /// </summary>
         public int Index { get; set; }
 
         public Lane? NextWaitingForTheSameCommit { get; set; }

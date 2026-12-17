@@ -12,8 +12,8 @@ public class FileWatcherService : IFileWatcherService
 {
     public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
 
-    // A git command keeps the index lock for seconds at most.
-    // A lock older than this was left behind by a git that crashed.
+    // A git command keeps index.lock for seconds at most.
+    // An index.lock older than this was left behind by a git that crashed.
     private static readonly TimeSpan MaxIndexLockWait = TimeSpan.FromSeconds(10);
 
     // Inside a git folder only these change when a commit, checkout, fetch, stage or a stopped operation happens in a terminal.
@@ -39,10 +39,7 @@ public class FileWatcherService : IFileWatcherService
 
     public event Action? Changed;
 
-    /// <summary>
-    /// Watches the folders of the repository.
-    /// Throws when a folder does not exist.
-    /// </summary>
+    // The FileSystemWatcher constructor throws an ArgumentException that names a missing folder.
     public void Watch(RepositoryFolders folders)
     {
         lock (_lock)
@@ -105,7 +102,6 @@ public class FileWatcherService : IFileWatcherService
         }
     }
 
-    // The FileSystemWatcher constructor throws an ArgumentException that names a missing folder.
     private FileSystemWatcher CreateWatcher(string folder, Func<string, bool> isRelevant)
     {
         var watcher = new FileSystemWatcher(folder)
@@ -146,8 +142,6 @@ public class FileWatcherService : IFileWatcherService
     }
 
     // A change seen before a pause waits until the pause ends.
-    // Another git process takes the index lock while it writes.
-    // A refresh in that moment would read half of its work and waits until the lock is gone.
     private void OnQuiet()
     {
         lock (_lock)
@@ -162,8 +156,8 @@ public class FileWatcherService : IFileWatcherService
         _creatorContext.PostOrRun(() => Changed?.Invoke());
     }
 
-    // Reads do not need the lock.
-    // A lock older than MaxIndexLockWait therefore no longer delays the refresh.
+    // Another git creates index.lock while it writes and a refresh in that moment would read half of its work.
+    // An index.lock older than MaxIndexLockWait stops delaying the refresh because git status reads without it.
     private bool IsIndexLockedByAnotherGit()
     {
         if (_indexLockPath is null || !File.Exists(_indexLockPath))

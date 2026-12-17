@@ -109,25 +109,9 @@ public class JsonSettingsService : ISettingsService
     {
         public IReadOnlyList<string> RecentRepositories { get; set; } = [];
 
-        /// <summary>
-        /// The one repository that settings files before <see cref="RecentRepositories"/> remember.
-        /// It is read once and never written.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? LastRepositoryPath { get; set; }
-
         public SavedWindowState? WindowState { get; set; }
 
         // An explicit null in the file replaces the empty default.
-        public void OnDeserialized()
-        {
-            RecentRepositories ??= [];
-            if (LastRepositoryPath is not null && RecentRepositories.Count == 0)
-            {
-                RecentRepositories = [LastRepositoryPath];
-            }
-
-            LastRepositoryPath = null;
-        }
+        public void OnDeserialized() => RecentRepositories ??= [];
     }
 }

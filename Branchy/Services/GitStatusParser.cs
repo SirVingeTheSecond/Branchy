@@ -10,7 +10,6 @@ namespace Branchy.Services;
 /// </summary>
 public static class GitStatusParser
 {
-    // "-z" ends every entry with a NUL character.
     private const char EntrySeparator = '\0';
 
     private const string BranchHeadPrefix = "# branch.head ";

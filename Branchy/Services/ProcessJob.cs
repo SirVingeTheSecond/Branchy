@@ -53,9 +53,6 @@ public partial class ProcessJob : IDisposable
         }
     }
 
-    /// <summary>
-    /// Ends every process in the job.
-    /// </summary>
     public void Kill()
     {
         // A job whose processes have all exited is ended already.

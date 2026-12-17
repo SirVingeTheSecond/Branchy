@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Branchy.Models;
 using Branchy.Services;
 using FluentAssertions;
@@ -26,19 +25,5 @@ public class JsonSettingsServiceTests : IDisposable
 
         File.ReadAllText(SettingsFile + JsonSettingsService.UnreadableSuffix).Should().Be("{ not json");
         new JsonSettingsService(SettingsFile).GetWindowState().Should().Be(state);
-    }
-
-    [Fact]
-    public void GetRecentRepositories_WithTheLastRepositoryPathOfAnOlderFile_ReturnsItAndSavesItOnlyInTheList()
-    {
-        var repository = Path.Combine(_folder.FullName, "repo");
-        File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new { lastRepositoryPath = repository }));
-        var settings = new JsonSettingsService(SettingsFile);
-
-        settings.SetWindowState(new SavedWindowState(10, 20, 800, 600, IsMaximized: false));
-
-        settings.GetRecentRepositories().Should().Equal(repository);
-        File.ReadAllText(SettingsFile).Should().NotContain("lastRepositoryPath");
-        new JsonSettingsService(SettingsFile).GetRecentRepositories().Should().Equal(repository);
     }
 }

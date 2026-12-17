@@ -20,10 +20,6 @@ public class Repository : IDisposable
     /// </summary>
     public static readonly Version MinimumGitVersion = new(2, 41);
 
-    /// <summary>
-    /// The revision of the commit HEAD points at.
-    /// SourceGit refuses it as a branch name before git runs because git versions differ in what they do with it.
-    /// </summary>
     public const string HeadRevision = "HEAD";
 
     private readonly IGitService _git;
@@ -55,9 +51,6 @@ public class Repository : IDisposable
 
     public RepositoryFolders Folders { get; }
 
-    /// <summary>
-    /// The root folder of the working tree.
-    /// </summary>
     public string Path => Folders.WorkingTree;
 
     /// <summary>
@@ -77,14 +70,8 @@ public class Repository : IDisposable
     /// </summary>
     public event Action<GitCommandRecord>? CommandLogged;
 
-    /// <summary>
-    /// The newest status, branches, head and stashes.
-    /// </summary>
     public RepositorySnapshot Snapshot { get; private set; }
 
-    /// <summary>
-    /// Whether at least one git command that writes runs.
-    /// </summary>
     public bool IsBusy { get; private set; }
 
     /// <summary>
@@ -199,9 +186,6 @@ public class Repository : IDisposable
     /// </summary>
     public void RefreshIndexOnNextRefresh() => _refreshIndexOnNextRefresh = true;
 
-    /// <summary>
-    /// Reads every area again after a change made outside Branchy.
-    /// </summary>
     public Task RefreshAsync()
     {
         var refreshIndex = _refreshIndexOnNextRefresh;
@@ -235,6 +219,7 @@ public class Repository : IDisposable
             return $"A branch named {typedName} already exists.";
         }
 
+        // SourceGit refuses HEAD before git runs because git versions differ in what they do with it.
         var invalidName = $"{typedName} is not a valid branch name.";
         if (typedName == HeadRevision)
         {
@@ -248,7 +233,7 @@ public class Repository : IDisposable
     // A slow push therefore never delays it.
     public Task<DiffRead> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
     {
-        DiffSource.WorkingTreeFile file => ReadDiffAsync(_git, Path, file.Change, cancellationToken),
+        DiffSource.WorkingTreeFile file => GitOperation.ReadDiffAsync(_git, Path, file.Change, cancellationToken),
         DiffSource.CommitFile file => _git.GetCommitDiffAsync(Path, file.Commit, file.File, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown diff source.")
     };
@@ -256,46 +241,17 @@ public class Repository : IDisposable
     public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(Commit commit, CancellationToken cancellationToken) =>
         _git.GetCommitFilesAsync(Path, commit, cancellationToken);
 
-    /// <summary>
-    /// Returns the merge tool that the git config names in merge.tool, or null when it names none.
-    /// </summary>
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
 
-    /// <summary>
-    /// Returns the files a merge of the branch would stop on.
-    /// The read takes no lock.
-    /// </summary>
+    // The read takes no lock.
     public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
         _git.GetMergeConflictsAsync(Path, branchName, cancellationToken);
 
-    /// <summary>
-    /// Returns the message git prepared for the merge in progress, or null when there is none.
-    /// </summary>
     public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Folders);
 
-    /// <summary>
-    /// Reads the commits of the history from git's log.
-    /// Each commit goes to <paramref name="onCommit"/> on a thread of the thread pool.
-    /// </summary>
-    /// <param name="headCommitId">The commit HEAD points at, or null on a branch without a commit yet.</param>
+    // IGitService.ReadLogAsync passes each commit to onCommit on a thread of the thread pool.
     public Task ReadLogAsync(string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         _git.ReadLogAsync(Path, headCommitId, onCommit, cancellationToken);
-
-    /// <summary>
-    /// Reads the diff of the staged or unstaged change.
-    /// An untracked file is shown as a new file.
-    /// </summary>
-    public static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
-    {
-        if (change.IsStaged)
-        {
-            return git.GetStagedDiffAsync(repositoryPath, change.Path, cancellationToken);
-        }
-
-        return change.Kind == FileChangeKind.Untracked
-            ? git.GetUntrackedDiffAsync(repositoryPath, change.Path, cancellationToken)
-            : git.GetUnstagedDiffAsync(repositoryPath, change.Path, cancellationToken);
-    }
 
     private async Task RunThenReadAsync(GitOperation operation, Action<GitProgress> onProgress, CancellationToken cancellationToken)
     {
@@ -415,7 +371,7 @@ public class Repository : IDisposable
         }));
 
     private static IEnumerable<RepositoryArea> AreasIn(RepositoryArea areas) =>
-        new[] { RepositoryArea.Status, RepositoryArea.Branches, RepositoryArea.Head, RepositoryArea.Stashes }.Where(area => areas.HasFlag(area));
+        Enum.GetValues<RepositoryArea>().Where(area => area != RepositoryArea.All && areas.HasFlag(area));
 
     private Task ReadAreaAsync(RepositoryArea area) => area switch
     {
