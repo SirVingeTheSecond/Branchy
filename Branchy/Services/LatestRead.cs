@@ -21,8 +21,11 @@ public class LatestRead
         var run = new CancellationTokenSource();
         lock (_lock)
         {
-            _current?.Cancel();
+            // A cancellation can run the replaced read's continuation at once on this thread.
+            // That read then has to find itself replaced already.
+            var previous = _current;
             _current = run;
+            previous?.Cancel();
         }
 
         try
@@ -67,8 +70,9 @@ public class LatestRead
     {
         lock (_lock)
         {
-            _current?.Cancel();
+            var previous = _current;
             _current = null;
+            previous?.Cancel();
         }
     }
 
