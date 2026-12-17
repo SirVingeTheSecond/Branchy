@@ -8,10 +8,6 @@ public class FileChangeViewModel(FileChange change) : FileRowViewModel(change.Pa
 
     public DiffSource Source { get; } = new DiffSource.WorkingTreeFile(change);
 
-    /// <summary>
-    /// What each side did to a conflicted file, such as "Deleted by them".
-    /// Null for any other change.
-    /// </summary>
     public string? ConflictText { get; } = change.Conflict switch
     {
         null => null,

@@ -11,11 +11,10 @@ namespace Branchy.Views;
 /// </summary>
 public partial class BranchNameWindow : Window
 {
-    private Func<BranchNameAnswer, Task<string?>> _submit = _ => Task.FromResult<string?>(null);
+    private Func<BranchNameAnswer, Task<string?>> _submit = null!;
     private ExceptionDispatchInfo? _failure;
     private bool _isSubmitting;
 
-    // Avalonia's XAML loader needs a constructor without parameters.
     public BranchNameWindow()
     {
         InitializeComponent();

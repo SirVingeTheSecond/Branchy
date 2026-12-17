@@ -9,7 +9,6 @@ namespace Branchy.Views;
 /// </summary>
 public partial class StashWindow : Window
 {
-    // Avalonia's XAML loader needs a constructor without parameters.
     public StashWindow()
     {
         InitializeComponent();

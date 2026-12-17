@@ -10,7 +10,6 @@ namespace Branchy.Views;
 /// </summary>
 public partial class ConfirmWindow : Window
 {
-    // Avalonia's XAML loader needs a constructor without parameters.
     public ConfirmWindow()
     {
         InitializeComponent();

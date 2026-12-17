@@ -7,7 +7,6 @@ namespace Branchy.ViewModels;
 
 /// <summary>
 /// The panels of one open repository.
-/// It exists only while the repository is open.
 /// It watches the repository's folders while it exists.
 /// It owns the repository and disposes it.
 /// </summary>
@@ -33,7 +32,7 @@ public class WorkspaceViewModel : ViewModelBase
         Changes = new ChangesViewModel(repository, dialogs.Confirm, dialogs.OpenFile, errorBanner);
         Branches = new BranchesViewModel(repository, dialogs.Confirm, dialogs.AskBranchName, errorBanner);
         History = new HistoryViewModel(repository, time, errorBanner);
-        Stashes = new StashesViewModel(repository, dialogs.AskStash, dialogs.Confirm, errorBanner);
+        Stashes = new StashesViewModel(repository, dialogs.Confirm, dialogs.AskStash, errorBanner);
         CommitFiles = new CommitFilesViewModel(repository, errorBanner);
         Diff = new DiffViewModel(repository, dialogs.Confirm, errorBanner);
         Commit = new CommitViewModel(repository, errorBanner);
@@ -54,7 +53,10 @@ public class WorkspaceViewModel : ViewModelBase
                 }
             },
             () => IsRemoteRunning);
-        NotifyWhenRunning(nameof(IsRemoteRunning), _remoteCommands);
+        foreach (var command in _remoteCommands)
+        {
+            command.PropertyChanged += OnRemoteCommandPropertyChanged;
+        }
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         History.PropertyChanged += OnHistoryPropertyChanged;
@@ -81,9 +83,6 @@ public class WorkspaceViewModel : ViewModelBase
 
     public HistoryViewModel History { get; }
 
-    /// <summary>
-    /// The files of the commit selected in the history.
-    /// </summary>
     public CommitFilesViewModel CommitFiles { get; }
 
     /// <summary>
@@ -110,18 +109,12 @@ public class WorkspaceViewModel : ViewModelBase
         {
             var head = Repository.Snapshot.Head;
             var counts = Repository.Snapshot.Status.Upstream;
-
-            // A detached HEAD always points at a commit.
-            var name = head.BranchName ?? $"Detached at {head.CommitId![..RepositoryHead.ShortCommitIdLength]}";
+            var name = head.BranchName ?? $"Detached at {head.CurrentName}";
             return $"{name} +{counts.AheadBy}/-{counts.BehindBy}";
         }
     }
 
-    /// <summary>
-    /// The operation git stopped halfway, such as "Merging".
-    /// Empty when none is in progress.
-    /// </summary>
-    public string OperationInProgressText => OperationInProgressNames.Of(Repository.Snapshot.Head.OperationInProgress);
+    public string OperationInProgressText => OperationInProgressNames.GerundOf(Repository.Snapshot.Head.OperationInProgress);
 
     /// <summary>
     /// The running remote operation and its newest step, such as "Pushing: Writing objects 45%".
@@ -137,14 +130,11 @@ public class WorkspaceViewModel : ViewModelBase
     };
 
     /// <summary>
-    /// Whether a remote operation runs.
+    /// Only a remote operation shows the progress bar.
     /// A local operation shows only its text.
     /// </summary>
     public bool IsProgressVisible => Repository.Progress is not null;
 
-    /// <summary>
-    /// Whether git has not yet reported a step with a percentage.
-    /// </summary>
     public bool IsProgressIndeterminate => Repository.Progress?.Step is null;
 
     public double ProgressPercent => Repository.Progress?.Step?.Percent ?? 0;
@@ -157,9 +147,6 @@ public class WorkspaceViewModel : ViewModelBase
 
     public IAsyncRelayCommand PushCommand { get; }
 
-    /// <summary>
-    /// Stops a running remote command such as a pull.
-    /// </summary>
     public IRelayCommand CancelRemoteCommand { get; }
 
     public bool IsRemoteRunning => _remoteCommands.Any(command => command.IsRunning);
@@ -240,11 +227,11 @@ public class WorkspaceViewModel : ViewModelBase
 
     private void OnStatusChanged() => OnPropertyChanged(nameof(StatusText));
 
-    protected override void OnPropertyChanged(PropertyChangedEventArgs args)
+    private void OnRemoteCommandPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        base.OnPropertyChanged(args);
-        if (args.PropertyName == nameof(IsRemoteRunning))
+        if (args.PropertyName == nameof(IAsyncRelayCommand.IsRunning))
         {
+            OnPropertyChanged(nameof(IsRemoteRunning));
             CancelRemoteCommand.NotifyCanExecuteChanged();
         }
     }

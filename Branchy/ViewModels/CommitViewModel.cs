@@ -43,7 +43,6 @@ public partial class CommitViewModel : ViewModelBase
     public partial string Message { get; set; }
 
     /// <summary>
-    /// Commits the staged changes with the message.
     /// It is disabled while a conflict is left because git refuses to commit then.
     /// </summary>
     public IAsyncRelayCommand CommitCommand { get; }

@@ -19,12 +19,6 @@ public partial class BranchesViewModel : ViewModelBase
     private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly Func<BranchNameRequest, Func<BranchNameAnswer, Task<string?>>, Task> _askBranchName;
 
-    /// <param name="confirm">Shows a question and returns whether the user confirms the action.</param>
-    /// <param name="askBranchName">
-    /// Shows the request and passes each name the user enters to the submit function.
-    /// The submit function returns why it refused the name.
-    /// It returns null when it used the name and the window closes.
-    /// </param>
     public BranchesViewModel(
         Repository repository,
         Func<Confirmation, Task<bool>> confirm,
@@ -36,17 +30,17 @@ public partial class BranchesViewModel : ViewModelBase
         _confirm = confirm;
         _askBranchName = askBranchName;
         SwitchCommand = CreateCommand(
-            () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.LocalName)),
+            () => repository.RunAsync(GitOperation.Switch(SelectedBranch!.Branch.LocalName)),
             CanSwitch);
         NewBranchCommand = CreateCommand(
             () => CreateBranchAsync(Repository.HeadRevision, repository.Snapshot.Head.BranchName ?? Repository.HeadRevision),
             () => repository.Snapshot.Head.CommitId is not null);
         NewBranchFromSelectedCommand = CreateCommand(
-            () => CreateBranchAsync(SelectedBranch!.FullName, SelectedBranch.Name),
+            () => CreateBranchAsync(SelectedBranch!.Branch.FullName, SelectedBranch.Branch.Name),
             () => SelectedBranch is not null);
-        RenameCommand = CreateCommand(RenameAsync, () => SelectedBranch is { IsRemote: false });
-        DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { IsCurrent: false });
-        DeleteRemoteBranchCommand = CreateCommand<BranchViewModel>((branch, cancellationToken) =>
+        RenameCommand = CreateCommand(RenameAsync, () => SelectedBranch is { Branch.IsRemote: false });
+        DeleteCommand = CreateCommand(DeleteAsync, () => SelectedBranch is { Branch.IsCurrent: false });
+        DeleteRemoteBranchCommand = CreateCommand<Branch>((branch, cancellationToken) =>
             repository.RunAsync(GitOperation.DeleteRemoteBranch(branch.RemoteName!, branch.LocalName), cancellationToken));
         MergeCommand = CreateCommand(MergeAsync, CanMerge);
 
@@ -57,8 +51,8 @@ public partial class BranchesViewModel : ViewModelBase
     public ObservableCollection<BranchViewModel> Branches { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand), nameof(DeleteCommand))]
-    [NotifyCanExecuteChangedFor(nameof(MergeCommand))]
+    [NotifyCanExecuteChangedFor(
+        nameof(SwitchCommand), nameof(NewBranchFromSelectedCommand), nameof(RenameCommand), nameof(DeleteCommand), nameof(MergeCommand))]
     public partial BranchViewModel? SelectedBranch { get; set; }
 
     public IAsyncRelayCommand SwitchCommand { get; }
@@ -68,18 +62,11 @@ public partial class BranchesViewModel : ViewModelBase
     /// </summary>
     public IAsyncRelayCommand NewBranchCommand { get; }
 
-    /// <summary>
-    /// Creates a branch at the selected branch.
-    /// </summary>
     public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
 
-    /// <summary>
-    /// Renames the selected local branch.
-    /// </summary>
     public IAsyncRelayCommand RenameCommand { get; }
 
     /// <summary>
-    /// Deletes the selected branch after a question.
     /// Git refuses to delete the current branch and the command is disabled on it.
     /// </summary>
     public IAsyncRelayCommand DeleteCommand { get; }
@@ -88,7 +75,7 @@ public partial class BranchesViewModel : ViewModelBase
     /// Deletes the remote branch of the parameter on its remote.
     /// <see cref="DeleteCommand"/> runs it after its question so that Cancel stops only the network part.
     /// </summary>
-    public IAsyncRelayCommand<BranchViewModel> DeleteRemoteBranchCommand { get; }
+    public IAsyncRelayCommand<Branch> DeleteRemoteBranchCommand { get; }
 
     /// <summary>
     /// Merges the selected branch into HEAD.
@@ -105,7 +92,7 @@ public partial class BranchesViewModel : ViewModelBase
 
     // The remote branch of the current branch switches to the current branch and would do nothing.
     private bool CanSwitch() =>
-        SelectedBranch is { } selected && selected.LocalName != Branches.FirstOrDefault(branch => branch.IsCurrent)?.LocalName;
+        SelectedBranch is { } selected && selected.Branch.LocalName != Branches.FirstOrDefault(row => row.Branch.IsCurrent)?.Branch.LocalName;
 
     private Task CreateBranchAsync(string startPoint, string shownStartPoint) =>
         _askBranchName(
@@ -113,12 +100,7 @@ public partial class BranchesViewModel : ViewModelBase
             async answer =>
             {
                 var refusal = await _repository.ValidateBranchNameAsync(answer.Name);
-                if (refusal is not null)
-                {
-                    return refusal;
-                }
-
-                return await RunOrRefuseAsync(answer.SwitchToBranch
+                return refusal ?? await RunOrRefuseAsync(answer.SwitchToBranch
                     ? GitOperation.SwitchToNewBranch(answer.Name, startPoint)
                     : GitOperation.CreateBranch(answer.Name, startPoint));
             });
@@ -126,7 +108,7 @@ public partial class BranchesViewModel : ViewModelBase
     // The branch is read before the window opens because a refresh can change the selection while the user types.
     private Task RenameAsync()
     {
-        var localName = SelectedBranch!.LocalName;
+        var localName = SelectedBranch!.Branch.LocalName;
         return _askBranchName(
             new BranchNameRequest("Rename branch", "Rename", localName, StartPoint: null, OffersSwitch: false),
             async answer =>
@@ -140,7 +122,7 @@ public partial class BranchesViewModel : ViewModelBase
     // lazygit asks the same second question before it forces the delete.
     private async Task DeleteAsync()
     {
-        var branch = SelectedBranch!;
+        var branch = SelectedBranch!.Branch;
         if (branch.IsRemote)
         {
             await DeleteRemoteAsync(branch);
@@ -168,7 +150,7 @@ public partial class BranchesViewModel : ViewModelBase
         }
     }
 
-    private async Task DeleteRemoteAsync(BranchViewModel branch)
+    private async Task DeleteRemoteAsync(Branch branch)
     {
         var question = new Confirmation(
             $"Delete the branch {branch.LocalName} on {branch.RemoteName}? Everyone who uses {branch.RemoteName} loses it.", "Delete");
@@ -200,13 +182,13 @@ public partial class BranchesViewModel : ViewModelBase
         var head = _repository.Snapshot.Head;
         var hasCommit = head.CommitId is not null;
         var isIdle = head.OperationInProgress == OperationInProgress.None;
-        return SelectedBranch is { IsCurrent: false } && hasCommit && isIdle;
+        return SelectedBranch is { Branch.IsCurrent: false } && hasCommit && isIdle;
     }
 
     // The branch is read before the question because a refresh can change the selection while the user decides.
     private async Task MergeAsync()
     {
-        var branchName = SelectedBranch!.Name;
+        var branchName = SelectedBranch!.Branch.Name;
         var conflicts = await _repository.GetMergeConflictsAsync(branchName, CancellationToken.None);
         if (conflicts.Count == 0 || await _confirm(new Confirmation(MergeQuestion(branchName, conflicts), "Merge")))
         {
@@ -228,23 +210,23 @@ public partial class BranchesViewModel : ViewModelBase
     private void Update()
     {
         var branches = _repository.Snapshot.Branches;
-        if (Branches.Select(branch => branch.FullName).SequenceEqual(branches.Select(branch => branch.FullName)))
+        if (Branches.Select(row => row.Branch.FullName).SequenceEqual(branches.Select(branch => branch.FullName)))
         {
             foreach (var (shownBranch, branch) in Branches.Zip(branches))
             {
-                shownBranch.IsCurrent = branch.IsCurrent;
+                shownBranch.Branch = branch;
             }
         }
         else
         {
-            var selectedFullName = SelectedBranch?.FullName;
+            var selectedFullName = SelectedBranch?.Branch.FullName;
             Branches.Clear();
             foreach (var branch in branches)
             {
                 Branches.Add(new BranchViewModel(branch));
             }
 
-            SelectedBranch = Branches.FirstOrDefault(branch => branch.FullName == selectedFullName);
+            SelectedBranch = Branches.FirstOrDefault(row => row.Branch.FullName == selectedFullName);
         }
 
         SwitchCommand.NotifyCanExecuteChanged();

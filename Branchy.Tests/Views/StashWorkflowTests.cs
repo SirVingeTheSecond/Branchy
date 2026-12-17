@@ -66,8 +66,8 @@ public class StashWorkflowTests : IDisposable
                 var stashWindow = window.OwnedWindows.OfType<StashWindow>().Single();
                 stashWindow.KeyTextInput("half done");
                 WindowInput.Press(stashWindow, new KeyGesture(Key.Enter));
-                WindowInput.WaitUntil(() => stashes.Count == 1 && workspace.Changes.IsClean);
-                stashes.Stashes[0].Message.Should().Be("On main: half done");
+                WindowInput.WaitUntil(() => stashes.Stashes.Count == 1 && workspace.Changes.IsClean);
+                stashes.Stashes[0].Entry.Message.Should().Be("On main: half done");
 
                 WindowInput.FocusRow(window, "StashList", 0);
                 WindowInput.Press(window, new KeyGesture(Key.Apps));
@@ -76,36 +76,36 @@ public class StashWorkflowTests : IDisposable
                 // The watcher ignores changes while a command of Branchy runs.
                 // The terminal therefore waits until the apply has finished.
                 WindowInput.WaitUntil(() => !stashes.ApplyCommand.IsRunning);
-                workspace.Changes.UnstagedCount.Should().Be(2);
-                stashes.Count.Should().Be(1);
+                workspace.Changes.UnstagedChanges.Count.Should().Be(2);
+                stashes.Stashes.Count.Should().Be(1);
 
                 _repository.RunGit(["stash", "push", "--include-untracked", "-m", "terminal"]);
-                WindowInput.WaitUntil(() => stashes.Count == 2 && workspace.Changes.IsClean);
+                WindowInput.WaitUntil(() => stashes.Stashes.Count == 2 && workspace.Changes.IsClean);
 
                 WindowInput.FocusRow(window, "StashList", 1);
                 WindowInput.Press(window, new KeyGesture(Key.Enter));
-                WindowInput.WaitUntil(() => stashes.Count == 1 && workspace.Changes.UnstagedCount == 2);
-                stashes.Stashes[0].Message.Should().Be("On main: terminal");
+                WindowInput.WaitUntil(() => stashes.Stashes.Count == 1 && workspace.Changes.UnstagedChanges.Count == 2);
+                stashes.Stashes[0].Entry.Message.Should().Be("On main: terminal");
 
                 WindowInput.FocusRow(window, "StashList", 0);
                 WindowInput.Press(window, new KeyGesture(Key.Delete, KeyModifiers.Shift));
                 WindowInput.WaitUntil(() => !stashes.DropCommand.IsRunning);
                 WindowInput.Press(window, new KeyGesture(Key.Delete, KeyModifiers.Shift));
                 WindowInput.WaitUntil(() => !stashes.DropCommand.IsRunning);
-                stashes.Count.Should().Be(0);
+                stashes.Stashes.Count.Should().Be(0);
                 questions.Should().Equal(
                     new Confirmation("Drop the stash \"On main: terminal\"? Branchy cannot restore it.", "Drop"),
                     new Confirmation("Drop the stash \"On main: terminal\"? Branchy cannot restore it.", "Drop"));
 
                 _repository.RunGit(["stash", "push", "-m", "conflicting"]);
                 _repository.CommitFile("file.txt", "committed");
-                WindowInput.WaitUntil(() => stashes.Count == 1 && workspace.Changes.UnstagedCount == 1);
+                WindowInput.WaitUntil(() => stashes.Stashes.Count == 1 && workspace.Changes.UnstagedChanges.Count == 1);
                 WindowInput.FocusRow(window, "StashList", 0);
                 WindowInput.Press(window, new KeyGesture(Key.Enter));
                 WindowInput.WaitUntil(() => errorBanner.HasMessage);
 
                 errorBanner.Message.Should().Contain("The stash is kept");
-                stashes.Count.Should().Be(1);
+                stashes.Stashes.Count.Should().Be(1);
                 workspace.Changes.ConflictedChanges.Should().ContainSingle(change => change.Path == "file.txt");
                 window.Close();
             },

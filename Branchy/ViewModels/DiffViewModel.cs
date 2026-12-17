@@ -35,7 +35,6 @@ public partial class DiffViewModel : ViewModelBase
     private ShownDiff? _shown;
     private Task _latestShow = Task.CompletedTask;
 
-    /// <param name="confirm">Shows a question and returns whether the user confirms the action.</param>
     public DiffViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
@@ -54,13 +53,12 @@ public partial class DiffViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    public partial bool HasSelection { get; private set; }
+    public partial bool HasFile { get; private set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<DiffLineViewModel> Lines { get; private set; }
 
     /// <summary>
-    /// The selected rows.
     /// The diff pane's list shares it.
     /// </summary>
     public SelectionModel<DiffLineViewModel> Selection { get; } = new() { SingleSelect = false };
@@ -88,9 +86,6 @@ public partial class DiffViewModel : ViewModelBase
 
     public IAsyncRelayCommand DiscardLinesCommand { get; }
 
-    /// <summary>
-    /// The selected rows as one text in the order of the diff.
-    /// </summary>
     public string SelectedText =>
         string.Join('\n', Selection.SelectedIndexes.Order().Select(index => Lines[index].Text));
 
@@ -103,9 +98,8 @@ public partial class DiffViewModel : ViewModelBase
     // A type change, such as a file replaced by a symbolic link, is the deletion of one file and the addition of another.
     // A staged rename would leave the deletion of its old path staged.
     // An invalid UTF-8 byte would be written back as U+FFFD.
-    // Returns the change whose selected lines can be staged, unstaged or discarded, or null.
     private FileChange? ChangeOfSelectedLines =>
-        HasSelection
+        HasFile
         && _shown is { TextFile: not null, IsUtf8: true, Source: DiffSource.WorkingTreeFile { Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added } change } }
         && !SelectedLines().IsEmpty
             ? change
@@ -128,7 +122,7 @@ public partial class DiffViewModel : ViewModelBase
 
     private async Task ReadAndShowAsync(DiffSource? source)
     {
-        HasSelection = source is not null;
+        HasFile = source is not null;
         NotifyLineCommands();
         if (source is null)
         {
@@ -148,6 +142,7 @@ public partial class DiffViewModel : ViewModelBase
             // A failure that comes after the write ended is from a read that the new read replaced.
             // The latest read drops it.
         }
+        // A failed read also clears the diff of the file before.
         catch (Exception exception)
         {
             ErrorBanner.Report(exception);

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Branchy.Models;
 using Branchy.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
@@ -11,16 +12,13 @@ namespace Branchy.ViewModels;
 /// A conflicted file is only in the conflicts.
 /// At most one file is selected across the sections.
 /// </summary>
-public class ChangesViewModel : ViewModelBase
+public partial class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly LatestRead _mergeToolRead = new();
-    private FileChangeViewModel? _selectedChange;
     private bool _hasMergeTool;
 
-    /// <param name="confirm">Shows a question and returns whether the user confirms the action.</param>
-    /// <param name="openFile">Opens the file at the full path with the operating system's default app.</param>
     public ChangesViewModel(Repository repository, Func<Confirmation, Task<bool>> confirm, Func<string, Task> openFile, ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
@@ -69,17 +67,22 @@ public class ChangesViewModel : ViewModelBase
         set => Select(ChangeSection.Unstaged, value);
     }
 
-    public FileChangeViewModel? SelectedChange => _selectedChange;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedConflictedChange), nameof(SelectedStagedChange), nameof(SelectedUnstagedChange))]
+    [NotifyCanExecuteChangedFor(
+        nameof(StageCommand),
+        nameof(UnstageCommand),
+        nameof(DiscardCommand),
+        nameof(TakeOursCommand),
+        nameof(TakeTheirsCommand),
+        nameof(MarkResolvedCommand),
+        nameof(OpenFileCommand),
+        nameof(OpenInMergeToolCommand))]
+    public partial FileChangeViewModel? SelectedChange { get; private set; }
 
-    public int ConflictedCount => ConflictedChanges.Count;
+    public bool HasConflicts => ConflictedChanges.Count > 0;
 
-    public bool HasConflicts => ConflictedCount > 0;
-
-    public int StagedCount => StagedChanges.Count;
-
-    public int UnstagedCount => UnstagedChanges.Count;
-
-    public bool IsClean => ConflictedCount == 0 && StagedCount == 0 && UnstagedCount == 0;
+    public bool IsClean => ConflictedChanges.Count == 0 && StagedChanges.Count == 0 && UnstagedChanges.Count == 0;
 
     public IAsyncRelayCommand StageCommand { get; }
 
@@ -101,9 +104,6 @@ public class ChangesViewModel : ViewModelBase
     /// </summary>
     public IAsyncRelayCommand MarkResolvedCommand { get; }
 
-    /// <summary>
-    /// Opens the selected conflicted file with the operating system's default app.
-    /// </summary>
     public IAsyncRelayCommand OpenFileCommand { get; }
 
     /// <summary>
@@ -112,14 +112,8 @@ public class ChangesViewModel : ViewModelBase
     /// </summary>
     public IAsyncRelayCommand OpenInMergeToolCommand { get; }
 
-    /// <summary>
-    /// Whose version Take ours keeps, such as "Keep the version of main".
-    /// </summary>
     public string TakeOursToolTip => KeepVersionText(ConflictSide.Ours);
 
-    /// <summary>
-    /// Whose version Take theirs keeps, such as "Keep the version of feature" during a merge of feature.
-    /// </summary>
     public string TakeTheirsToolTip => KeepVersionText(ConflictSide.Theirs);
 
     public override void Dispose()
@@ -204,18 +198,16 @@ public class ChangesViewModel : ViewModelBase
         ? $"Delete the untracked file {change.Path}? Git has no copy of it and it cannot be restored."
         : $"Discard the unstaged changes to {change.Path}? They cannot be restored.";
 
-    /// <summary>
-    /// Replaces the lists and keeps the selection in its list.
-    /// The selected file stays selected while it is still in that list.
-    /// A file that left the list passes the selection to the file now at its row.
-    /// Without a selection the first conflicted file is selected.
-    /// </summary>
+    // Replaces the lists and keeps the selection in its list.
+    // The selected file stays selected while it is still in that list.
+    // A file that left the list passes the selection to the file now at its row.
+    // Without a selection the first conflicted file is selected.
     private void Update()
     {
         var status = _repository.Snapshot.Status;
-        var selectedPath = _selectedChange?.Path;
-        var selectedSection = _selectedChange is { } selected ? SectionOf(selected.Change) : (ChangeSection?)null;
-        var selectedRow = selectedSection is { } section ? ListOf(section).IndexOf(_selectedChange!) : -1;
+        var selectedPath = SelectedChange?.Path;
+        var selectedSection = SelectedChange is { } selected ? SectionOf(selected.Change) : (ChangeSection?)null;
+        var selectedRow = selectedSection is { } section ? ListOf(section).IndexOf(SelectedChange!) : -1;
 
         ConflictedChanges.Clear();
         StagedChanges.Clear();
@@ -228,12 +220,9 @@ public class ChangesViewModel : ViewModelBase
         var selection = selectedSection is { } kept
             ? ListOf(kept).FirstOrDefault(change => change.Path == selectedPath) ?? ChangeAtRow(ListOf(kept), selectedRow)
             : null;
-        SetSelection(selection ?? ConflictedChanges.FirstOrDefault());
+        SelectedChange = selection ?? ConflictedChanges.FirstOrDefault();
 
-        OnPropertyChanged(nameof(ConflictedCount));
         OnPropertyChanged(nameof(HasConflicts));
-        OnPropertyChanged(nameof(StagedCount));
-        OnPropertyChanged(nameof(UnstagedCount));
         OnPropertyChanged(nameof(IsClean));
         OnPropertyChanged(nameof(TakeOursToolTip));
         OnPropertyChanged(nameof(TakeTheirsToolTip));
@@ -267,7 +256,7 @@ public class ChangesViewModel : ViewModelBase
         row < 0 ? null : changes.ElementAtOrDefault(Math.Min(row, changes.Count - 1));
 
     private FileChangeViewModel? SelectedIn(ChangeSection section) =>
-        _selectedChange is { } selected && SectionOf(selected.Change) == section ? selected : null;
+        SelectedChange is { } selected && SectionOf(selected.Change) == section ? selected : null;
 
     // Selecting a file in one section clears the selection in the others.
     // A list that clears its own selection leaves a selection in another list alone.
@@ -275,30 +264,8 @@ public class ChangesViewModel : ViewModelBase
     {
         if (value is not null || SelectedIn(section) is not null)
         {
-            SetSelection(value);
+            SelectedChange = value;
         }
-    }
-
-    private void SetSelection(FileChangeViewModel? value)
-    {
-        if (_selectedChange == value)
-        {
-            return;
-        }
-
-        _selectedChange = value;
-        OnPropertyChanged(nameof(SelectedConflictedChange));
-        OnPropertyChanged(nameof(SelectedStagedChange));
-        OnPropertyChanged(nameof(SelectedUnstagedChange));
-        OnPropertyChanged(nameof(SelectedChange));
-        StageCommand.NotifyCanExecuteChanged();
-        UnstageCommand.NotifyCanExecuteChanged();
-        DiscardCommand.NotifyCanExecuteChanged();
-        TakeOursCommand.NotifyCanExecuteChanged();
-        TakeTheirsCommand.NotifyCanExecuteChanged();
-        MarkResolvedCommand.NotifyCanExecuteChanged();
-        OpenFileCommand.NotifyCanExecuteChanged();
-        OpenInMergeToolCommand.NotifyCanExecuteChanged();
     }
 
     private enum ChangeSection

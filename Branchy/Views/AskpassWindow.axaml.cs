@@ -11,7 +11,6 @@ public partial class AskpassWindow : Window
 {
     private const char HiddenCharacter = '\u2022';
 
-    // Avalonia's XAML loader needs a constructor without parameters.
     public AskpassWindow()
     {
         InitializeComponent();

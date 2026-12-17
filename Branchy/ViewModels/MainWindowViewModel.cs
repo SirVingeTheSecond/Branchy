@@ -10,14 +10,6 @@ namespace Branchy.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private const string UntrustedRepositoryMessage =
-        "Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.";
-
-    private const string OpeningOperationName = "Opening";
-
-    /// <summary>
-    /// The most repositories that <see cref="RecentRepositories"/> keeps.
-    /// </summary>
     public const int MaxRecentRepositories = 10;
 
     // Windows and macOS compare file names without case by default.
@@ -62,10 +54,6 @@ public partial class MainWindowViewModel : ViewModelBase
         _openingStatus.TextChanged += OnOpeningTextChanged;
     }
 
-    /// <summary>
-    /// The open repository.
-    /// It is null while none is open.
-    /// </summary>
     [ObservableProperty]
     public partial WorkspaceViewModel? Workspace { get; private set; }
 
@@ -78,15 +66,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HasRecentRepositories => RecentRepositories.Count > 0;
 
-    /// <summary>
-    /// "Opening..." while git reads a repository that takes longer than <see cref="DelayedStatus.Delay"/> to open.
-    /// Empty otherwise.
-    /// </summary>
     public string OpeningText => _openingStatus.Text;
 
     /// <summary>
     /// The repository that git refused because it does not trust its owner.
-    /// It is null when no repository waits to be trusted.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanTrustRepository))]
@@ -117,9 +100,6 @@ public partial class MainWindowViewModel : ViewModelBase
         Workspace?.Dispose();
     }
 
-    /// <summary>
-    /// The window calls this when it gains or loses focus.
-    /// </summary>
     public void SetWindowActive(bool isActive)
     {
         _isWindowActive = isActive;
@@ -187,7 +167,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var request = ++_openRequests;
         Repository repository;
-        _openingStatus.Start(OpeningOperationName);
+        _openingStatus.Start("Opening");
         try
         {
             repository = await Repository.OpenAsync(_git, folder);
@@ -195,7 +175,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (GitException exception) when (exception.UntrustedRepositoryPath is not null)
         {
             UntrustedPath = exception.UntrustedRepositoryPath;
-            ErrorBanner.Show(UntrustedRepositoryMessage);
+            ErrorBanner.Show("Git does not trust the owner of this repository. Click \"Trust repository\" to add it to safe.directory.");
             return;
         }
         finally

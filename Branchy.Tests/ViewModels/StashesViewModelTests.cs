@@ -52,7 +52,7 @@ public class StashesViewModelTests : IDisposable
         await stashes.DropCommand.ExecuteAsync(null);
 
         _context.ErrorBanner.Message.Should().BeNull();
-        stashes.Stashes.Select(stash => stash.Message).Should().Equal("On main: third", "On main: first");
+        stashes.Stashes.Select(stash => stash.Entry.Message).Should().Equal("On main: third", "On main: first");
     }
 
     // A stash made in a terminal moves the selected stash from stash@{0} to stash@{1}.
@@ -68,7 +68,7 @@ public class StashesViewModelTests : IDisposable
         await stashes.DropCommand.ExecuteAsync(null);
 
         _context.ErrorBanner.Message.Should().Be("The stash list changed. Select the stash again.");
-        stashes.Stashes.Select(stash => stash.Message).Should().Equal("On main: terminal", "On main: selected");
+        stashes.Stashes.Select(stash => stash.Entry.Message).Should().Equal("On main: terminal", "On main: selected");
     }
 
     // Git keeps the stash each time it refuses or stops.
@@ -89,7 +89,7 @@ public class StashesViewModelTests : IDisposable
         await stashes.PopCommand.ExecuteAsync(null);
 
         _context.ErrorBanner.Message.Should().Contain(expectedMessage);
-        stashes.Count.Should().Be(1);
+        stashes.Stashes.Count.Should().Be(1);
     }
 
     private void ArrangeObstacle(string obstacle)

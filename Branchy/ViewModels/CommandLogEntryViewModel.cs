@@ -1,3 +1,4 @@
+using System.Globalization;
 using Branchy.Models;
 using Branchy.Services;
 
@@ -5,9 +6,7 @@ namespace Branchy.ViewModels;
 
 public class CommandLogEntryViewModel(GitCommandRecord record)
 {
-    private const string TimeFormat = "HH:mm:ss";
-
-    public string Time { get; } = record.StartedAt.ToLocalTime().ToString(TimeFormat);
+    public string Time { get; } = record.StartedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
 
     public string CommandLine => record.CommandLine;
 

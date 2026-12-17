@@ -13,10 +13,6 @@ using Branchy.ViewModels;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// Restores the window where it was when the app closed.
-/// It tells the view model when it gains or loses focus.
-/// </summary>
 public partial class MainWindow : Window
 {
     private PixelPoint _normalPosition;

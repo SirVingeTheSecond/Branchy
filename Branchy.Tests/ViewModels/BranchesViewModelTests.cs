@@ -25,7 +25,7 @@ public class BranchesViewModelTests
         await branches.SwitchCommand.ExecuteAsync(null);
 
         branches.Branches.Should().Equal(shownBefore);
-        branches.Branches.Select(branch => branch.IsCurrent).Should().Equal(false, true);
+        branches.Branches.Select(row => row.Branch.IsCurrent).Should().Equal(false, true);
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public class BranchesViewModelTests
         _context.Git.Head = new RepositoryHead("main", commitId, operation);
         using var workspace = await _context.OpenWorkspaceAsync();
 
-        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == selected);
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.Name == selected);
 
         workspace.Branches.MergeCommand.CanExecute(null).Should().Be(isEnabled);
     }
@@ -110,7 +110,7 @@ public class BranchesViewModelTests
             },
             (_, _) => Task.CompletedTask,
             _context.ErrorBanner);
-        branches.SelectedBranch = branches.Branches.Single(branch => branch.Name == "other");
+        branches.SelectedBranch = branches.Branches.Single(row => row.Branch.Name == "other");
 
         await branches.MergeCommand.ExecuteAsync(null);
 
@@ -136,7 +136,7 @@ public class BranchesViewModelTests
 
         await workspace.RefreshCommand.ExecuteAsync(null);
 
-        workspace.Branches.SelectedBranch.Should().BeSameAs(workspace.Branches.Branches.Single(branch => branch.Name == "feature"));
+        workspace.Branches.SelectedBranch.Should().BeSameAs(workspace.Branches.Branches.Single(row => row.Branch.Name == "feature"));
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class BranchesViewModelTests
     {
         using var workspace = await _context.OpenWorkspaceAsync();
 
-        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.IsCurrent);
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.IsCurrent);
 
         workspace.Branches.DeleteCommand.CanExecute(null).Should().BeFalse();
     }
@@ -199,12 +199,12 @@ public class BranchesViewModelTests
         repository.RunGit(["switch", "main"]);
         using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
         _context.Answer = confirmation => confirmation.Action == "Delete" || forces;
-        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == "topic");
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.Name == "topic");
 
         await workspace.Branches.DeleteCommand.ExecuteAsync(null);
 
         _context.Confirmations.Select(confirmation => confirmation.Action).Should().Equal("Delete", "Delete anyway");
-        workspace.Branches.Branches.Any(branch => branch.Name == "topic").Should().Be(!forces);
+        workspace.Branches.Branches.Any(row => row.Branch.Name == "topic").Should().Be(!forces);
         _context.ErrorBanner.HasMessage.Should().BeFalse();
     }
 
@@ -217,7 +217,7 @@ public class BranchesViewModelTests
         var linked = repository.AddLinkedWorktree();
         using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
         _context.Answer = _ => true;
-        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.Name == Path.GetFileName(linked));
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.Name == Path.GetFileName(linked));
 
         await workspace.Branches.DeleteCommand.ExecuteAsync(null);
 
@@ -240,13 +240,13 @@ public class BranchesViewModelTests
         repository.RunGit(["branch", "feature"]);
         repository.RunGit(["branch", "origin/feature"]);
         using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
-        var fullNamesBefore = workspace.Branches.Branches.Select(branch => branch.FullName).ToList();
+        var fullNamesBefore = workspace.Branches.Branches.Select(row => row.Branch.FullName).ToList();
         _context.Answer = _ => true;
-        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(branch => branch.FullName == deletedFullName);
+        workspace.Branches.SelectedBranch = workspace.Branches.Branches.Single(row => row.Branch.FullName == deletedFullName);
 
         await workspace.Branches.DeleteCommand.ExecuteAsync(null);
 
         _context.ErrorBanner.Message.Should().BeNull();
-        workspace.Branches.Branches.Select(branch => branch.FullName).Should().Equal(fullNamesBefore.Where(fullName => fullName != deletedFullName));
+        workspace.Branches.Branches.Select(row => row.Branch.FullName).Should().Equal(fullNamesBefore.Where(fullName => fullName != deletedFullName));
     }
 }

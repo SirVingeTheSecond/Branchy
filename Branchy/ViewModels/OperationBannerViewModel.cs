@@ -10,15 +10,10 @@ namespace Branchy.ViewModels;
 /// </summary>
 public class OperationBannerViewModel : ViewModelBase
 {
-    private const string AbortAction = "Abort";
-    private const string ResolveConflictsFirst = "Resolve the conflicts first.";
-
     private readonly Repository _repository;
     private readonly CommitViewModel _commit;
     private readonly Func<Confirmation, Task<bool>> _confirm;
 
-    /// <param name="commit">The commit message box whose Commit concludes a merge.</param>
-    /// <param name="confirm">Shows a question and returns whether the user confirms its action.</param>
     public OperationBannerViewModel(
         Repository repository,
         CommitViewModel commit,
@@ -29,44 +24,40 @@ public class OperationBannerViewModel : ViewModelBase
         _repository = repository;
         _commit = commit;
         _confirm = confirm;
-        AbortCommand = CreateCommand(AbortAsync, () => IsVisible);
+        AbortCommand = CreateCommand(AbortAsync, () => HasOperation);
         ContinueCommand = CreateCommand(ContinueAsync, CanContinue);
 
         repository.SnapshotChanged += OnSnapshotChanged;
         commit.CommitCommand.CanExecuteChanged += OnCommitCanExecuteChanged;
     }
 
-    public bool IsVisible => Operation != OperationInProgress.None;
+    public bool HasOperation => Operation != OperationInProgress.None;
 
     /// <summary>
     /// The operation and the conflicts left, such as "Merging feature into main: 2 conflicts" or "Cherry-picking: no conflicts".
-    /// Empty when no operation is in progress.
     /// </summary>
     public string Text
     {
         get
         {
+            if (!HasOperation)
+            {
+                return string.Empty;
+            }
+
             var head = _repository.Snapshot.Head;
-            var name = OperationInProgressNames.Of(head.OperationInProgress);
             var subject = head.OperationInProgress switch
             {
-                OperationInProgress.None => string.Empty,
                 OperationInProgress.Merge => $" {head.MergeSourceName} into {head.CurrentName}",
                 OperationInProgress.Rebase when head.BranchName is { } rebased => $" {rebased}",
                 _ => string.Empty
             };
-            return IsVisible ? $"{name}{subject}: {ConflictCountText}" : string.Empty;
+            return $"{OperationInProgressNames.GerundOf(head.OperationInProgress)}{subject}: {ConflictCountText}";
         }
     }
 
-    /// <summary>
-    /// Why Continue is disabled, or null when it is not disabled for conflicts.
-    /// </summary>
-    public string? ContinueToolTip => HasConflicts ? ResolveConflictsFirst : null;
+    public string? ContinueToolTip => HasConflicts ? "Resolve the conflicts first." : null;
 
-    /// <summary>
-    /// Asks and then ends the operation and returns to the state before it.
-    /// </summary>
     public IAsyncRelayCommand AbortCommand { get; }
 
     /// <summary>
@@ -97,8 +88,8 @@ public class OperationBannerViewModel : ViewModelBase
     private async Task AbortAsync()
     {
         var operation = Operation;
-        var question = $"Abort the {OperationNoun(operation)}? The conflicts resolved so far are lost.";
-        if (await _confirm(new Confirmation(question, AbortAction)))
+        var question = $"Abort the {OperationInProgressNames.NounOf(operation)}? The conflicts resolved so far are lost.";
+        if (await _confirm(new Confirmation(question, "Abort")))
         {
             await _repository.RunAsync(GitOperation.Abort(operation));
         }
@@ -116,18 +107,9 @@ public class OperationBannerViewModel : ViewModelBase
         _ => !HasConflicts
     };
 
-    private static string OperationNoun(OperationInProgress operation) => operation switch
-    {
-        OperationInProgress.Merge => "merge",
-        OperationInProgress.Rebase => "rebase",
-        OperationInProgress.CherryPick => "cherry-pick",
-        OperationInProgress.Revert => "revert",
-        _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "No operation is in progress.")
-    };
-
     private void OnSnapshotChanged()
     {
-        OnPropertyChanged(nameof(IsVisible));
+        OnPropertyChanged(nameof(HasOperation));
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(ContinueToolTip));
         AbortCommand.NotifyCanExecuteChanged();

@@ -278,9 +278,6 @@ public partial class HistoryViewModel : ViewModelBase
 
         public AvaloniaList<HistoryRowViewModel> Rows { get; }
 
-        /// <summary>
-        /// The lanes of the widest row.
-        /// </summary>
         public int LaneCount { get; private set; }
 
         /// <summary>
@@ -295,9 +292,6 @@ public partial class HistoryViewModel : ViewModelBase
             Rows.AddRange(rows);
         }
 
-        /// <summary>
-        /// The commits laid out so far without the working tree.
-        /// </summary>
         public List<Commit> Commits() => [.. Rows.Select(row => row.Commit).Where(commit => !commit.IsWorkingTree)];
     }
 }

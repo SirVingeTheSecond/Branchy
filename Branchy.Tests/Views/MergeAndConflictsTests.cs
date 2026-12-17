@@ -37,17 +37,17 @@ public class MergeAndConflictsTests : IDisposable
 
                 WindowInput.ChooseMenuItem(window, Key.R, Key.M);
                 // The conflicts make the tree dirty and its row in the history then shows the conflict list.
-                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 2 && workspace.Commit.Message.Length > 0 && workspace.IsWorkingTreeShown);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedChanges.Count == 2 && workspace.Commit.Message.Length > 0 && workspace.IsWorkingTreeShown);
                 var bannerWithConflicts = workspace.OperationBanner.Text;
                 WindowInput.FocusRow(window, "ConflictList", 0);
                 WindowInput.ChooseMenuItem(window, Key.C, Key.O);
-                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 1);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedChanges.Count == 1);
                 WindowInput.ChooseMenuItem(window, Key.C, Key.T);
-                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 0);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedChanges.Count == 0);
                 var bannerWithoutConflicts = workspace.OperationBanner.Text;
                 var canContinue = workspace.OperationBanner.ContinueCommand.CanExecute(null);
                 WindowInput.ChooseMenuItem(window, Key.R, Key.O);
-                WindowInput.WaitUntil(() => !workspace.OperationBanner.IsVisible);
+                WindowInput.WaitUntil(() => !workspace.OperationBanner.HasOperation);
 
                 _errorBanner.Message.Should().BeNull();
                 _confirmations.Select(confirmation => confirmation.Action).Should().Equal("Merge");
@@ -73,7 +73,7 @@ public class MergeAndConflictsTests : IDisposable
                 WindowInput.WaitUntil(() => workspace.Commit.Message.Length > 0);
 
                 WindowInput.ChooseMenuItem(window, Key.R, Key.A);
-                WindowInput.WaitUntil(() => !workspace.OperationBanner.IsVisible);
+                WindowInput.WaitUntil(() => !workspace.OperationBanner.HasOperation);
 
                 _confirmations.Select(confirmation => confirmation.Action).Should().Equal("Abort");
                 workspace.Changes.IsClean.Should().BeTrue();
@@ -101,7 +101,7 @@ public class MergeAndConflictsTests : IDisposable
                 WindowInput.FocusRow(window, "ConflictList", 0);
 
                 WindowInput.ChooseMenuItem(window, Key.C, Key.T);
-                WindowInput.WaitUntil(() => workspace.Changes.ConflictedCount == 0);
+                WindowInput.WaitUntil(() => workspace.Changes.ConflictedChanges.Count == 0);
 
                 diffText.Should().Be("* Unmerged path d.txt");
                 conflictText.Should().Be("Deleted by them");

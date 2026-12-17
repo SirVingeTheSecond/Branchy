@@ -12,21 +12,19 @@ namespace Branchy.ViewModels;
 public partial class StashesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
-    private readonly Func<Task<StashRequest?>> _askStash;
     private readonly Func<Confirmation, Task<bool>> _confirm;
+    private readonly Func<Task<StashRequest?>> _askStash;
 
-    /// <param name="askStash">Asks for the message of a new stash and returns null when the user cancels.</param>
-    /// <param name="confirm">Shows a question and returns whether the user confirms its action.</param>
     public StashesViewModel(
         Repository repository,
-        Func<Task<StashRequest?>> askStash,
         Func<Confirmation, Task<bool>> confirm,
+        Func<Task<StashRequest?>> askStash,
         ErrorBannerViewModel errorBanner)
         : base(errorBanner)
     {
         _repository = repository;
-        _askStash = askStash;
         _confirm = confirm;
+        _askStash = askStash;
         StashCommand = CreateCommand(StashAsync, () => repository.Snapshot.Status.Changes.Count > 0);
         ApplyCommand = CreateCommand(() => repository.RunAsync(GitOperation.ApplyStash(SelectedStash!.Entry)), () => SelectedStash is not null);
         PopCommand = CreateCommand(() => repository.RunAsync(GitOperation.PopStash(SelectedStash!.Entry)), () => SelectedStash is not null);
@@ -41,10 +39,7 @@ public partial class StashesViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(PopCommand), nameof(DropCommand))]
     public partial StashViewModel? SelectedStash { get; set; }
 
-    public int Count => Stashes.Count;
-
     /// <summary>
-    /// Stashes the changes of the working tree.
     /// Git would do nothing in a clean working tree and the command is disabled then.
     /// </summary>
     public IAsyncRelayCommand StashCommand { get; }
@@ -53,9 +48,6 @@ public partial class StashesViewModel : ViewModelBase
 
     public IAsyncRelayCommand PopCommand { get; }
 
-    /// <summary>
-    /// Asks first and then drops the selected stash.
-    /// </summary>
     public IAsyncRelayCommand DropCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;
@@ -109,6 +101,5 @@ public partial class StashesViewModel : ViewModelBase
         }
 
         SelectedStash = Stashes.FirstOrDefault(stash => stash.Entry.Id == selectedId);
-        OnPropertyChanged(nameof(Count));
     }
 }

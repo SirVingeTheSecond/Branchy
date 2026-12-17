@@ -83,13 +83,13 @@ public class HistoryTests : IDisposable
                 WindowInput.WaitUntil(() => workspace.IsWorkingTreeShown);
                 WindowInput.FocusRow(window, "UnstagedList", 0);
                 WindowInput.Press(window, new KeyGesture(Key.Space));
-                WindowInput.WaitUntil(() => workspace.Changes.StagedCount == 1);
+                WindowInput.WaitUntil(() => workspace.Changes.StagedChanges.Count == 1);
                 workspace.Commit.Message = "Changing main";
                 WindowInput.Press(window, Shortcuts.Commit);
                 WindowInput.WaitUntil(() => history.Rows[0].Commit.Subject == "Changing main");
 
                 history.Rows.Should().NotContain(row => row.Commit.IsWorkingTree);
-                WindowInput.WaitUntil(() => workspace.CommitFiles.SelectedFile?.Path == "main.txt" && workspace.Diff.HasSelection);
+                WindowInput.WaitUntil(() => workspace.CommitFiles.SelectedFile?.Path == "main.txt" && workspace.Diff.HasFile);
 
                 // The tree turns dirty again and its row takes the selection back from HEAD.
                 _repository.WriteFile("main.txt", "changed again\n");

@@ -27,7 +27,6 @@ public partial class CommitFilesViewModel(Repository repository, ErrorBannerView
     public Task LatestLoad { get; private set; } = Task.CompletedTask;
 
     /// <summary>
-    /// Lists the files of the commit, or none for no commit.
     /// The files of the commit before disappear at once.
     /// </summary>
     public Task ShowAsync(Commit? commit)

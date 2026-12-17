@@ -21,9 +21,6 @@ public class CommitGraphCell : Control
 
     public static readonly StyledProperty<GraphRow?> RowProperty = AvaloniaProperty.Register<CommitGraphCell, GraphRow?>(nameof(Row));
 
-    /// <summary>
-    /// The width of the graph column for a number of lanes.
-    /// </summary>
     public static FuncValueConverter<int, GridLength> ColumnWidthOfLanes { get; } = new(lanes => new GridLength(Math.Max(DrawnColumns(lanes), 1) * LaneWidth));
 
     private const double DotRadius = 3;

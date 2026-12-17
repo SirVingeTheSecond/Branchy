@@ -119,12 +119,12 @@ public class BranchesTests : IDisposable
         WindowInput.WaitUntil(() => !HasBranch(branches, name));
     }
 
-    private static bool HasBranch(BranchesViewModel branches, string name) => branches.Branches.Any(branch => branch.Name == name);
+    private static bool HasBranch(BranchesViewModel branches, string name) => branches.Branches.Any(row => row.Branch.Name == name);
 
     private static int RowOf(BranchesViewModel branches, string name) =>
-        branches.Branches.ToList().FindIndex(branch => branch.Name == name);
+        branches.Branches.ToList().FindIndex(row => row.Branch.Name == name);
 
-    private static string? CurrentBranch(BranchesViewModel branches) => branches.Branches.FirstOrDefault(branch => branch.IsCurrent)?.Name;
+    private static string? CurrentBranch(BranchesViewModel branches) => branches.Branches.FirstOrDefault(row => row.Branch.IsCurrent)?.Branch.Name;
 
     private static TDialog WaitForDialog<TDialog>(Window owner)
         where TDialog : Window

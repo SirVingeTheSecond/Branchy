@@ -8,8 +8,6 @@ namespace Branchy.ViewModels;
 /// </summary>
 /// <param name="text">The line as git printed it, with its first character and without a carriage return at its end.</param>
 /// <param name="hunkIndex">The hunk of a hunk header or a hunk line, otherwise null.</param>
-/// <param name="line">The hunk line, otherwise null.</param>
-/// <param name="lineIndex">The index of the hunk line in its hunk, otherwise null.</param>
 // A class instead of a record because the list finds a row by equality and two rows can have the same text.
 public class DiffLineViewModel(string text, int? hunkIndex = null, DiffLine? line = null, int? lineIndex = null)
 {
@@ -25,10 +23,6 @@ public class DiffLineViewModel(string text, int? hunkIndex = null, DiffLine? lin
 
     public bool IsRemoved => Line?.Kind == DiffLineKind.Removed;
 
-    /// <summary>
-    /// Whether the row is drawn dimmed.
-    /// Every row but a hunk line is.
-    /// </summary>
     public bool IsDimmed => Line is null;
 
     public static IReadOnlyList<DiffLineViewModel> LinesOf(FileDiff diff)

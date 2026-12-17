@@ -39,7 +39,7 @@ public class WorkspaceViewModelTests
         {
             "push" => workspace.PushCommand.ExecuteAsync(null),
             "fetch" => workspace.FetchCommand.ExecuteAsync(null),
-            _ => workspace.Branches.DeleteRemoteBranchCommand.ExecuteAsync(workspace.Branches.Branches[1])
+            _ => workspace.Branches.DeleteRemoteBranchCommand.ExecuteAsync(workspace.Branches.Branches[1].Branch)
         };
 
         workspace.CancelRemoteCommand.Execute(null);

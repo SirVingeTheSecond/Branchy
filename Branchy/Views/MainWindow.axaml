@@ -148,7 +148,7 @@
     <Border DockPanel.Dock="Top"
             DataContext="{Binding Workspace.OperationBanner}"
             x:DataType="vm:OperationBannerViewModel"
-            IsVisible="{Binding IsVisible, FallbackValue=False}"
+            IsVisible="{Binding HasOperation, FallbackValue=False}"
             Classes="chrome"
             BorderBrush="{DynamicResource SystemControlHighlightAccentBrush}"
             BorderThickness="0,0,0,1">
@@ -218,7 +218,7 @@
                        DataContext="{Binding $parent[Grid].((vm:WorkspaceViewModel)DataContext).Stashes}"
                        x:DataType="vm:StashesViewModel">
               <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="8,2,4,2">
-                <TextBlock Classes="section" Text="{Binding Count, StringFormat='Stashes ({0})'}" />
+                <TextBlock Classes="section" Text="{Binding Stashes.Count, StringFormat='Stashes ({0})'}" />
               </Border>
               <Panel>
                 <TableView Name="StashList"
@@ -238,11 +238,11 @@
                     </ContextMenu>
                   </TableView.ContextMenu>
                   <TableView.Columns>
-                    <TableViewColumn Header="Message" Width="*" Binding="{Binding Message}" />
+                    <TableViewColumn Header="Message" Width="*" Binding="{Binding Entry.Message}" />
                     <TableViewColumn Header="Date" Width="Auto" Binding="{Binding DateText}" />
                   </TableView.Columns>
                 </TableView>
-                <TextBlock Classes="placeholder" Text="No stashes" IsVisible="{Binding !Count}" />
+                <TextBlock Classes="placeholder" Text="No stashes" IsVisible="{Binding !Stashes.Count}" />
               </Panel>
             </DockPanel>
             <TableView Name="BranchList"
@@ -269,14 +269,14 @@
                 <TableViewColumn Width="20">
                   <TableViewColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:BranchViewModel">
-                      <TextBlock Text="&#x2713;" HorizontalAlignment="Center" IsVisible="{Binding IsCurrent}" ToolTip.Tip="Current branch" />
+                      <TextBlock Text="&#x2713;" HorizontalAlignment="Center" IsVisible="{Binding Branch.IsCurrent}" ToolTip.Tip="Current branch" />
                     </DataTemplate>
                   </TableViewColumn.CellTemplate>
                 </TableViewColumn>
                 <TableViewColumn Header="Name" Width="*">
                   <TableViewColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:BranchViewModel">
-                      <TextBlock Text="{Binding Name}" Classes.remote="{Binding IsRemote}" />
+                      <TextBlock Text="{Binding Branch.Name}" Classes.remote="{Binding Branch.IsRemote}" />
                     </DataTemplate>
                   </TableViewColumn.CellTemplate>
                 </TableViewColumn>
@@ -374,7 +374,7 @@
                 </Border>
                 <!-- The conflicts have a list of their own because Stage and Discard of the unstaged list mean something else for them. -->
                 <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
-                  <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedCount, StringFormat='Conflicts ({0})'}" />
+                  <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedChanges.Count, StringFormat='Conflicts ({0})'}" />
                   <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
                     <TableView.KeyBindings>
                       <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
@@ -400,7 +400,7 @@
                 <Grid RowDefinitions="Auto,*,Auto,Auto,*">
                   <DockPanel Margin="8,2,4,2">
                     <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
-                    <TextBlock Classes="section" Text="{Binding StagedCount, StringFormat='Staged ({0})'}" />
+                    <TextBlock Classes="section" Text="{Binding StagedChanges.Count, StringFormat='Staged ({0})'}" />
                   </DockPanel>
                   <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
                     <TableView.KeyBindings>
@@ -421,7 +421,7 @@
                   <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
                   <DockPanel Grid.Row="3" Margin="8,2,4,2">
                     <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
-                    <TextBlock Classes="section" Text="{Binding UnstagedCount, StringFormat='Unstaged ({0})'}" />
+                    <TextBlock Classes="section" Text="{Binding UnstagedChanges.Count, StringFormat='Unstaged ({0})'}" />
                   </DockPanel>
                   <Panel Grid.Row="4">
                     <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}" SelectionChanged="OnListSelectionChanged" GotFocus="OnListGotFocus">
@@ -482,8 +482,8 @@
                     <TextBlock Text="Diff" />
                   </Border>
                   <Panel>
-                    <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasSelection}" />
-                    <DockPanel IsVisible="{Binding HasSelection}">
+                    <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasFile}" />
+                    <DockPanel IsVisible="{Binding HasFile}">
                       <TextBlock DockPanel.Dock="Top"
                                  Classes="section"
                                  Margin="6,2"

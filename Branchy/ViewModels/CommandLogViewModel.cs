@@ -10,9 +10,6 @@ namespace Branchy.ViewModels;
 /// </summary>
 public partial class CommandLogViewModel : ObservableObject, IDisposable
 {
-    /// <summary>
-    /// The most commands the log keeps.
-    /// </summary>
     public const int MaxEntries = 200;
 
     private readonly Repository _repository;

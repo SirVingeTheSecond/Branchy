@@ -43,7 +43,7 @@ public class OperationBannerViewModelTests : IDisposable
     {
         StopOnConflict(operation);
         using var workspace = await OpenWorkspaceAsync();
-        workspace.OperationBanner.IsVisible.Should().BeTrue();
+        workspace.OperationBanner.HasOperation.Should().BeTrue();
 
         await workspace.OperationBanner.AbortCommand.ExecuteAsync(null);
 
