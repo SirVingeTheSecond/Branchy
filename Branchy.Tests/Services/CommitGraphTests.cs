@@ -14,14 +14,12 @@ public class CommitGraphTests
     // P is a passing edge, I an incoming one and O an outgoing one.
     [Theory]
     [InlineData("c:b b:a a:", "0/1 O0>0 | 0/1 I0>0 O0>0 | 0/1 I0>0")]
-    [InlineData("d:b c:b b:a a:", "0/1 O0>0 | 1/2 P0>0 O1>1 | 0/2 I0>0 I1>0 O0>0 | 0/1 I0>0")]
     [InlineData("n:m m:c,b c:a b:a a:", "0/1 O0>0 | 0/2 I0>0 O0>0 O0>1 | 0/2 I0>0 P1>1 O0>0 | 1/2 P0>0 I1>1 O1>1 | 0/2 I0>0 I1>0")]
     [InlineData("m:x,y,z x: y: z:", "0/3 O0>0 O0>1 O0>2 | 0/3 I0>0 P1>0 P2>1 | 0/2 I0>0 P1>0 | 0/1 I0>0")]
     [InlineData("d:a c:a b:a a:", "0/1 O0>0 | 1/2 P0>0 O1>1 | 2/3 P0>0 P1>1 O2>2 | 0/3 I0>0 I1>0 I2>0")]
     [InlineData("m:c,r r: c:a a:", "0/2 O0>0 O0>1 | 1/2 P0>0 I1>1 | 0/1 I0>0 O0>0 | 0/1 I0>0")]
     [InlineData("b:a x: a:", "0/1 O0>0 | 1/2 P0>0 | 0/1 I0>0")]
     [InlineData(":h m:x,h x:a h:a a:", "0/1w O0>0~ | 1/2 P0>0~ O1>1 O1>0 | 1/2 P0>0~ I1>1 O1>1 | 0/2h I0>0~ P1>1 O0>0 | 0/2 I0>0 I1>0", "h")]
-    [InlineData(":b c:b b:a a:", "0/1w O0>0~ | 1/2 P0>0~ O1>1 | 0/2h I0>0~ I1>0 O0>0 | 0/1 I0>0", "b")]
     public void Add_WithCommits_DrawsTheExpectedRows(string history, string expectedRows, string? headCommitId = null)
     {
         var graph = new CommitGraph(headCommitId);

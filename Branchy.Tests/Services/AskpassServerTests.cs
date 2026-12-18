@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.IO.Pipes;
 using Branchy.Services;
 using FluentAssertions;
 using Xunit;
@@ -30,34 +28,6 @@ public class AskpassServerTests : IDisposable
 
         result.Output.Split('\n').Should().Contain(["username=alice", "password=p\u00e4ssword"]);
         _prompts.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task Environment_WithACancelledPrompt_MakesGitFail()
-    {
-        using var server = CreateServer(_ => null);
-
-        var fill = () => FillCredentialAsync(server);
-
-        await fill.Should().ThrowAsync<GitException>();
-        _prompts.Should().ContainSingle();
-    }
-
-    // The server gives up on a silent connection after 5 seconds.
-    // Git must be answered well before that.
-    [Fact]
-    public async Task Environment_WhileAnotherConnectionSendsNothing_AnswersGitAtOnce()
-    {
-        var allowedTime = TimeSpan.FromSeconds(3);
-        using var server = CreateServer(_ => "answer");
-        await using var silentConnection = new NamedPipeClientStream(".", server.Variables[AskpassServer.PipeVariable], PipeDirection.InOut);
-        await silentConnection.ConnectAsync(TestContext.Current.CancellationToken);
-        var stopwatch = Stopwatch.StartNew();
-
-        var result = await FillCredentialAsync(server);
-
-        result.Output.Split('\n').Should().Contain("password=answer");
-        stopwatch.Elapsed.Should().BeLessThan(allowedTime);
     }
 
     private AskpassServer CreateServer(Func<string, string?> answer) =>

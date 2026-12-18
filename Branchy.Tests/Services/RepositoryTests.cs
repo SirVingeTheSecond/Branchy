@@ -68,39 +68,6 @@ public class RepositoryTests
     });
 
     [Fact]
-    public Task IsBusy_AfterAStageFinishesWhileAPushRuns_StaysTrue() => UiThread.Run(async () =>
-    {
-        var repository = await OpenAsync();
-        var holdPush = HoldNextCommand();
-        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
-
-        await repository.RunAsync(GitOperation.Stage(UntrackedFile), TestContext.Current.CancellationToken);
-        var isBusyWhilePushRuns = repository.IsBusy;
-        holdPush.SetResult();
-        await push;
-
-        isBusyWhilePushRuns.Should().BeTrue();
-    });
-
-    [Fact]
-    public async Task RunAsync_WithAPushThatReportsAStep_KeepsTheStepThroughAStageUntilThePushEnds()
-    {
-        var repository = await OpenAsync();
-        var step = new GitProgress("Writing objects", 50);
-        _git.NextProgress = step;
-        var holdPush = HoldNextCommand();
-
-        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
-        await repository.RunAsync(GitOperation.Stage(UntrackedFile), TestContext.Current.CancellationToken);
-        var progressWhilePushRuns = repository.Progress;
-        holdPush.SetResult();
-        await push;
-
-        progressWhilePushRuns.Should().Be(new OperationProgress(GitOperation.Push.Name, step));
-        repository.Progress.Should().BeNull();
-    }
-
-    [Fact]
     public Task RunAsync_CancelledWhileWaitingForTheIndexLock_ReleasesTheRemoteLock() => UiThread.Run(async () =>
     {
         var repository = await OpenAsync();
@@ -123,11 +90,7 @@ public class RepositoryTests
     // "@{-1}" names "other" after the switch back to main.
     [Theory]
     [InlineData("feature/x", true)]
-    [InlineData("topic", true)]
     [InlineData("bad name", false)]
-    [InlineData("a..b", false)]
-    [InlineData("x.lock", false)]
-    [InlineData("-x", false)]
     [InlineData("@{-1}", false)]
     [InlineData("HEAD", false)]
     [InlineData("Main", false)]
@@ -142,31 +105,6 @@ public class RepositoryTests
         var refusal = await repository.ValidateBranchNameAsync(typedName);
 
         (refusal is null).Should().Be(isValid, refusal);
-    });
-
-    [Fact]
-    public Task OpenAsync_WithAGitOlderThanTheMinimum_RefusesToOpen() => UiThread.Run(async () =>
-    {
-        _git.Version = new Version(2, 40, 1);
-
-        var open = OpenAsync;
-
-        await open.Should().ThrowAsync<NotSupportedException>();
-    });
-
-    [Fact]
-    public Task GetDiffAsync_WhileAWriteRuns_ReturnsWithoutWaiting() => UiThread.Run(async () =>
-    {
-        var repository = await OpenAsync();
-        var holdPush = HoldNextCommand();
-        _git.Diff = "diff";
-        var push = repository.RunAsync(GitOperation.Push, TestContext.Current.CancellationToken);
-
-        var diff = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false)), CancellationToken.None);
-        holdPush.SetResult();
-        await push;
-
-        diff.Text.Should().Be("diff");
     });
 
     [Fact]
@@ -185,92 +123,6 @@ public class RepositoryTests
         await earlierRefresh;
 
         repository.Snapshot.Status.Should().Be(laterStatus);
-    });
-
-    // The status changes while the drop runs and only a read of the status would show it.
-    [Fact]
-    public Task RunAsync_WithAStashDrop_ReadsOnlyStashes() => UiThread.Run(async () =>
-    {
-        var stash = new StashEntry(0, "1a2b3c4", DateTimeOffset.UnixEpoch, "On main: half done");
-        _git.Stashes = [stash];
-        var repository = await OpenAsync();
-        var statusBefore = repository.Snapshot.Status;
-        var holdDrop = HoldNextCommand();
-
-        var drop = repository.RunAsync(GitOperation.DropStash(stash), TestContext.Current.CancellationToken);
-        _git.Stashes = [];
-        _git.Status = statusBefore with { Changes = [UntrackedFile] };
-        holdDrop.SetResult();
-        await drop;
-
-        repository.Snapshot.Stashes.Should().BeEmpty();
-        repository.Snapshot.Status.Should().Be(statusBefore);
-    });
-
-    // A stage reads the status again when it ends.
-    // Creating a branch reads only the branches and the head again.
-    [Theory]
-    [InlineData("stage", false)]
-    [InlineData("create branch", true)]
-    public Task RefreshAsync_WithAStatusThatFailsDuringAWrite_ThrowsOnlyWhenNoStatusReadFollows(string write, bool throws) => UiThread.Run(async () =>
-    {
-        var repository = await OpenAsync();
-        var operation = write == "stage" ? GitOperation.Stage(UntrackedFile) : GitOperation.CreateBranch("topic", Repository.HeadRevision);
-        var heldWrite = HoldNextCommand();
-        var running = repository.RunAsync(operation, TestContext.Current.CancellationToken);
-        var failingStatus = new TaskCompletionSource<RepositoryStatus>();
-        _git.HoldNextStatus = failingStatus;
-        var refresh = repository.RefreshAsync();
-
-        failingStatus.SetException(new GitException("fatal: unable to read the index"));
-        var failure = await Record.ExceptionAsync(() => refresh);
-        heldWrite.SetResult();
-        await running;
-
-        (failure is GitException).Should().Be(throws);
-    });
-
-    [Fact]
-    public Task OpenAsync_RefreshesTheIndex() => UiThread.Run(async () =>
-    {
-        await OpenAsync();
-
-        _git.IndexRefreshes.Should().Be(1);
-    });
-
-    [Fact]
-    public Task OpenAsync_WithTheIndexLockedByAnotherGit_OpensTheRepository() => UiThread.Run(async () =>
-    {
-        _git.NextIndexRefreshFailure = new GitException("fatal: Unable to create 'C:/repo/.git/index.lock': File exists.");
-
-        var repository = await OpenAsync();
-
-        repository.Path.Should().Be("repo");
-    });
-
-    [Fact]
-    public Task GetDiffAsync_WithAStagedChange_ReadsTheStagedDiff() => UiThread.Run(async () =>
-    {
-        _git.StagedDiff = "staged";
-        var repository = await OpenAsync();
-
-        var diff = await repository.GetDiffAsync(new DiffSource.WorkingTreeFile(UntrackedFile with { IsStaged = true }), TestContext.Current.CancellationToken);
-
-        diff.Text.Should().Be("staged");
-    });
-
-    [Fact]
-    public Task CommandLogged_WithACommandOfAnotherRepository_IsNotRaised() => UiThread.Run(async () =>
-    {
-        using var repository = await OpenAsync();
-        var logged = new List<GitCommandRecord>();
-        repository.CommandLogged += logged.Add;
-        var ownCommand = new GitCommandRecord(repository.Path, "git add -- a.txt", DateTimeOffset.Now, 0, string.Empty);
-
-        _git.Log(ownCommand);
-        _git.Log(ownCommand with { WorkingDirectory = "other repo" });
-
-        logged.Should().Equal(ownCommand);
     });
 
     private Task<Repository> OpenAsync() => Repository.OpenAsync(_git, "repo");

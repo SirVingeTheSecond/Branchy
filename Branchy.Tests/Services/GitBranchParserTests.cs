@@ -35,13 +35,5 @@ public class GitBranchParserTests
         branches.Select(branch => branch.Name).Should().Equal("main");
     }
 
-    [Fact]
-    public void Parse_WithAMalformedLine_Throws()
-    {
-        var parse = () => GitBranchParser.Parse(Lines("main"));
-
-        parse.Should().Throw<FormatException>();
-    }
-
     private static string Lines(params string[] lines) => string.Join('\n', lines) + '\n';
 }

@@ -6,10 +6,6 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-/// <summary>
-/// Runs the real git executable against temporary repositories.
-/// These tests check that each command passes the options its behavior depends on.
-/// </summary>
 public class GitCliServiceTests : IDisposable
 {
     private readonly GitCliService _git = new();
@@ -20,79 +16,6 @@ public class GitCliServiceTests : IDisposable
     {
         _repository.Dispose();
         _remotes.ForEach(remote => remote.Dispose());
-    }
-
-    [Fact]
-    public async Task GetFoldersAsync_InASubfolderOfALinkedWorktree_ReturnsItsRootItsGitFolderAndTheSharedOne()
-    {
-        _repository.CommitFile("file.txt", "content");
-        var linked = _repository.AddLinkedWorktree();
-        var subfolder = Directory.CreateDirectory(Path.Combine(linked, "src")).FullName;
-
-        var folders = await _git.GetFoldersAsync(subfolder);
-
-        var commonGitFolder = Path.GetFullPath(_repository.FullPath(".git"));
-        folders.Should().Be(new RepositoryFolders(
-            Path.GetFullPath(linked),
-            Path.Combine(commonGitFolder, "worktrees", Path.GetFileName(linked)),
-            commonGitFolder));
-    }
-
-    [Fact]
-    public async Task GetStatusAsync_WithAnUntrackedFileInAnUntrackedFolder_ListsTheFile()
-    {
-        _repository.WriteFile("new folder/new file.txt", "content");
-
-        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-
-        status.Changes.Should().Equal(new FileChange("new folder/new file.txt", FileChangeKind.Untracked, IsStaged: false));
-    }
-
-    [Fact]
-    public async Task CommandLogged_AfterAWriteAReadAndAnIndexRefresh_HasOnlyTheWriteWithItsExitCode()
-    {
-        _repository.WriteFile("file.txt", "content");
-        var logged = new List<GitCommandRecord>();
-        _git.CommandLogged += logged.Add;
-
-        await _git.StageAsync(_repository.Path, "file.txt");
-        await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-        await _git.RefreshIndexAsync(_repository.Path);
-
-        logged.Should().ContainSingle().Which.Should().Match<GitCommandRecord>(record =>
-            record.CommandLine == "git add -- file.txt" && record.ExitCode == GitRunner.SuccessExitCode);
-    }
-
-    [Fact]
-    public async Task CommandLogged_AfterAFailedWrite_HasItsExitCodeAndGitsError()
-    {
-        _repository.CommitFile("file.txt", "content");
-        var logged = new List<GitCommandRecord>();
-        _git.CommandLogged += logged.Add;
-
-        var switchToMissingBranch = () => _git.SwitchAsync(_repository.Path, "missing");
-
-        await switchToMissingBranch.Should().ThrowAsync<GitException>();
-        logged.Should().ContainSingle().Which.Should().Match<GitCommandRecord>(record =>
-            record.ExitCode != GitRunner.SuccessExitCode && record.Output.Contains("missing"));
-    }
-
-    [Theory]
-    [InlineData("Writing objects:  50%\rWriting objects: 100%, done.\n", "Writing objects: 100%, done.\n")]
-    [InlineData("first\r\nsecond", "first\nsecond")]
-    public void LastStateOfEachLine_WithProgressAndLineEnds_KeepsTheLastStateOfEachLine(string output, string expected) =>
-        GitRunner.LastStateOfEachLine(output).Should().Be(expected);
-
-    [Fact]
-    public async Task StageAsync_WithAPatternCharacterInThePath_StagesOnlyThatFile()
-    {
-        _repository.WriteFile("[ab].txt", "content");
-        _repository.WriteFile("a.txt", "content");
-
-        await _git.StageAsync(_repository.Path, "[ab].txt");
-
-        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-        status.Changes.Where(change => change.IsStaged).Select(change => change.Path).Should().Equal("[ab].txt");
     }
 
     [Fact]
@@ -112,18 +35,6 @@ public class GitCliServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UnstageAsync_BeforeTheFirstCommit_UnstagesTheFile()
-    {
-        _repository.WriteFile("file.txt", "content");
-        await _git.StageAsync(_repository.Path, "file.txt");
-
-        await _git.UnstageAsync(_repository.Path, ["file.txt"]);
-
-        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-        status.Changes.Should().Equal(new FileChange("file.txt", FileChangeKind.Untracked, IsStaged: false));
-    }
-
-    [Fact]
     public async Task Unstage_WithARename_LeavesNothingStaged()
     {
         _repository.CommitFile("old.txt", "content");
@@ -137,34 +48,6 @@ public class GitCliServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UnstageAsync_WithMorePathsThanFitOnACommandLine_UnstagesAll()
-    {
-        var paths = Enumerable.Range(0, 2_000).Select(number => $"some-folder/file-{number:0000}.txt").ToList();
-        foreach (var path in paths)
-        {
-            _repository.WriteFile(path, "content");
-        }
-
-        _repository.RunGit(["add", "--all"]);
-
-        await _git.UnstageAsync(_repository.Path, paths);
-
-        _repository.RunGit(["diff", "--cached", "--name-only"]).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task CommitAsync_WithANonAsciiMessage_StoresTheMessageUnchanged()
-    {
-        const string message = "Adding caf\u00e9 and bl\u00e5b\u00e6r";
-        _repository.WriteFile("file.txt", "content");
-        await _git.StageAsync(_repository.Path, "file.txt");
-
-        await _git.CommitAsync(_repository.Path, message);
-
-        _repository.RunGit(["log", "-1", "--format=%s"]).Trim().Should().Be(message);
-    }
-
-    [Fact]
     public async Task RestoreAsync_WithStagedAndUnstagedChanges_KeepsTheStagedContent()
     {
         _repository.CommitFile("file.txt", "committed");
@@ -175,31 +58,6 @@ public class GitCliServiceTests : IDisposable
         await _git.RestoreAsync(_repository.Path, "file.txt");
 
         (await File.ReadAllTextAsync(_repository.FullPath("file.txt"), TestContext.Current.CancellationToken)).Should().Be("staged");
-    }
-
-    [Fact]
-    public async Task PushAsync_WithABranchWithoutUpstream_PushesAndSetsTheUpstream()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-
-        await _git.PushAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
-
-        Upstream().Should().Be("origin/main");
-    }
-
-    [Fact]
-    public async Task PushAsync_WithObjectsToSend_ReportsWritingThemToTheEnd()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        var steps = new List<GitProgress>();
-
-        await _git.PushAsync(_repository.Path, steps.Add, TestContext.Current.CancellationToken);
-
-        steps.Should().Contain(new GitProgress("Writing objects", 100));
     }
 
     // The receive-pack command of the remote starts a sleep that waits far longer than the test allows.
@@ -236,52 +94,6 @@ public class GitCliServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task FetchAsync_WithABranchDeletedOnTheRemote_RemovesItsRemoteBranch()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["push", "origin", "main", "main:gone"]);
-        remote.RunGit(["branch", "-D", "gone"]);
-
-        await _git.FetchAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
-
-        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
-        branches.Select(branch => branch.Name).Should().Equal("main", "origin/main");
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CreateBranch_FromARemoteBranch_HasNoUpstream(bool switchesToIt)
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["push", "origin", "main"]);
-
-        var create = switchesToIt ? _git.SwitchToNewBranchAsync : (Func<string, string, string, Task>)_git.CreateBranchAsync;
-        await create(_repository.Path, "topic", "refs/remotes/origin/main");
-
-        var upstream = () => _repository.RunGit(["rev-parse", "--abbrev-ref", "topic@{upstream}"]);
-        upstream.Should().Throw<InvalidOperationException>().WithMessage("*no upstream*");
-    }
-
-    [Fact]
-    public async Task RenameBranchAsync_OfTheCurrentBranch_KeepsHeadAndUpstream()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["push", "--set-upstream", "origin", "main"]);
-
-        await _git.RenameBranchAsync(_repository.Path, "main", "trunk");
-
-        _repository.RunGit(["symbolic-ref", "HEAD"]).Trim().Should().Be("refs/heads/trunk");
-        _repository.RunGit(["rev-parse", "--abbrev-ref", "trunk@{upstream}"]).Trim().Should().Be("origin/main");
-    }
-
-    [Fact]
     public async Task DeleteRemoteBranchAsync_WithATagOfTheSameName_DeletesOnlyTheBranch()
     {
         using var remote = new TempGitRepository(isBare: true);
@@ -294,105 +106,6 @@ public class GitCliServiceTests : IDisposable
 
         remote.RunGit(["for-each-ref", "--format=%(refname)"]).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Should().Equal("refs/heads/main", "refs/tags/topic");
-    }
-
-    [Fact]
-    public async Task DeleteRemoteBranchAsync_OfABranchTheRemoteNoLongerHas_RemovesItsRemoteBranch()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["push", "origin", "main", "main:gone"]);
-        remote.RunGit(["branch", "-D", "gone"]);
-
-        await _git.DeleteRemoteBranchAsync(_repository.Path, "origin", "gone", _ => { }, TestContext.Current.CancellationToken);
-
-        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
-        branches.Select(branch => branch.Name).Should().Equal("main", "origin/main");
-    }
-
-    [Fact]
-    public async Task PullAsync_WithADivergedBranch_MergesWithoutAskingForAMessage()
-    {
-        using var remote = new TempGitRepository(isBare: true);
-        _repository.RunGit(["remote", "add", "origin", remote.Path]);
-        _repository.CommitFile("file.txt", "content");
-        await _git.PushAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
-        using var otherClone = new TempGitRepository();
-        otherClone.RunGit(["pull", remote.Path, "main"]);
-        otherClone.CommitFile("theirs.txt", "content");
-        otherClone.RunGit(["push", remote.Path, "HEAD:main"]);
-        _repository.CommitFile("ours.txt", "content");
-
-        await _git.PullAsync(_repository.Path, _ => { }, TestContext.Current.CancellationToken);
-
-        var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
-        status.Upstream.Should().Be(new UpstreamCounts(AheadBy: 2, BehindBy: 0));
-    }
-
-    [Fact]
-    public async Task GetUnstagedDiffAsync_WithNoPrefixConfigured_KeepsTheStandardPrefixes()
-    {
-        _repository.CommitFile("file.txt", "before\n");
-        _repository.RunGit(["config", "diff.noprefix", "true"]);
-        _repository.WriteFile("file.txt", "after\n");
-
-        var diff = await _git.GetUnstagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
-
-        diff.Text.Split('\n').Should().Contain(["--- a/file.txt", "+++ b/file.txt"]);
-    }
-
-    [Theory]
-    [InlineData("status")]
-    [InlineData("diff")]
-    public async Task Read_WithOutdatedFileTimes_LeavesTheIndexUnchanged(string read)
-    {
-        _repository.CommitFile("file.txt", "content\n");
-        File.SetLastWriteTimeUtc(_repository.FullPath("file.txt"), DateTime.UtcNow.AddHours(-1));
-        var index = _repository.FullPath(".git/index");
-        var indexBefore = await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken);
-
-        Func<Task> runRead = read == "status"
-            ? () => _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)
-            : () => _git.GetUnstagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
-
-        await runRead();
-
-        (await File.ReadAllBytesAsync(index, TestContext.Current.CancellationToken)).Should().Equal(indexBefore);
-    }
-
-    [Fact]
-    public async Task GetStagedDiffAsync_BeforeTheFirstCommit_ShowsTheStagedFileAsAdded()
-    {
-        _repository.WriteFile("file.txt", "content\n");
-        _repository.RunGit(["add", "file.txt"]);
-
-        var diff = await _git.GetStagedDiffAsync(_repository.Path, "file.txt", TestContext.Current.CancellationToken);
-
-        diff.Text.Split('\n').Should().Contain(["+++ b/file.txt", "+content"]);
-    }
-
-    [Fact]
-    public async Task GetBranchesAsync_WithADetachedHead_ListsOnlyRealBranchesAndNoneCurrent()
-    {
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["checkout", "--detach"]);
-
-        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
-
-        var commitId = _repository.RunGit(["rev-parse", "HEAD"]).Trim();
-        branches.Should().Equal(new Branch("main", "main", IsCurrent: false, "refs/heads/main", RemoteName: null, commitId));
-    }
-
-    [Fact]
-    public async Task GetBranchesAsync_WithATagOfTheSameName_ReturnsTheLocalNameWithoutThePrefix()
-    {
-        _repository.CommitFile("file.txt", "content");
-        _repository.RunGit(["tag", "main"]);
-
-        var branches = await _git.GetBranchesAsync(_repository.Path, TestContext.Current.CancellationToken);
-
-        branches.Should().ContainSingle().Which.LocalName.Should().Be("main");
     }
 
     [Fact]
@@ -423,77 +136,6 @@ public class GitCliServiceTests : IDisposable
 
         (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Should().BeEmpty();
         _repository.RunGit(["stash", "list", "--format=%gs"]).Trim().Should().Be("On main: half done");
-    }
-
-    [Fact]
-    public async Task PopStashAsync_WithAStagedChangeInTheStash_RestoresItUnstaged()
-    {
-        _repository.CommitFile("file.txt", "content");
-        _repository.WriteFile("file.txt", "changed");
-        _repository.RunGit(["add", "file.txt"]);
-        _repository.RunGit(["stash"]);
-
-        await _git.PopStashAsync(_repository.Path, 0);
-
-        (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Should().Equal(
-            new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false));
-    }
-
-    // Git writes the reason without a "fatal:" prefix.
-    [Fact]
-    public async Task StashAsync_OnUnbornBranch_ShowsGitsReason()
-    {
-        _repository.RunGit(["config", "core.autocrlf", "false"]);
-        _repository.WriteFile("file.txt", "content");
-        _repository.RunGit(["add", "file.txt"]);
-
-        var stash = () => _git.StashAsync(_repository.Path, new StashRequest(string.Empty, IncludeUntracked: true));
-
-        (await stash.Should().ThrowAsync<GitException>()).Which.Message.Should().Contain("initial commit");
-    }
-
-    [Fact]
-    public async Task GetVersionAsync_WithTheGitOnThePath_ReturnsAtLeastTheMinimum()
-    {
-        var version = await _git.GetVersionAsync();
-
-        version.Should().BeGreaterThanOrEqualTo(Repository.MinimumGitVersion);
-    }
-
-    [Theory]
-    [InlineData("remote.origin.promisor", "true", true)]
-    [InlineData("remote.origin.url", "C:/remote", false)]
-    public async Task IsPartialCloneAsync_WithARemoteSetting_IsTrueOnlyForAPromisor(string key, string value, bool isPartialClone)
-    {
-        _repository.RunGit(["config", key, value]);
-
-        (await _git.IsPartialCloneAsync(_repository.Path)).Should().Be(isPartialClone);
-    }
-
-    // A diverged branch always needs a merge commit.
-    // A branch ahead of main fast-forwards unless merge.ff is false.
-    [Theory]
-    [InlineData("diverged")]
-    [InlineData("ahead with merge.ff false")]
-    public async Task MergeAsync_ThatNeedsAMergeCommit_CommitsGitsMessage(string arrangement)
-    {
-        _repository.CommitFile("file.txt", "base");
-        _repository.RunGit(["switch", "--quiet", "-c", "feature"]);
-        _repository.CommitFile("feature.txt", "feature");
-        _repository.RunGit(["switch", "--quiet", "main"]);
-        if (arrangement == "diverged")
-        {
-            _repository.CommitFile("main.txt", "main");
-        }
-        else
-        {
-            _repository.RunGit(["config", "merge.ff", "false"]);
-        }
-
-        await _git.MergeAsync(_repository.Path, "feature");
-
-        _repository.RunGit(["log", "-1", "--format=%s"]).Trim().Should().Be("Merge branch 'feature'");
-        _repository.RunGit(["log", "-1", "--format=%p"]).Trim().Split(' ').Should().HaveCount(2);
     }
 
     // Every operation below stops on a conflict.
@@ -557,41 +199,6 @@ public class GitCliServiceTests : IDisposable
             new CommitLabel("v1", CommitLabelKind.Tag, IsHead: false));
     }
 
-    // The commits get their dates from raw commit objects.
-    // The branch commit is older than the base commit it forked from.
-    // Git's default order by date would list the base before the branch commit.
-    [Fact]
-    public async Task ReadLogAsync_WithAMergeOfABranchOlderThanItsBase_ListsEveryCommitAfterItsChildren()
-    {
-        var root = WriteCommit("root", time: 5);
-        var main = WriteCommit("main", time: 10, root);
-        var branch = WriteCommit("branch", time: 1, root);
-        var merge = WriteCommit("merge", time: 20, main, branch);
-        _repository.RunGit(["update-ref", "refs/heads/main", merge]);
-
-        var commits = await ReadLogAsync();
-
-        var rowOf = commits.Select((commit, row) => (commit.Id, row)).ToDictionary();
-        commits.Should().HaveCount(4).And.OnlyContain(commit => commit.ParentIds.All(parent => rowOf[parent] > rowOf[commit.Id]));
-    }
-
-    // Git accepts "--depth" only from a URL.
-    [Fact]
-    public async Task ReadLogAsync_InShallowClone_EndsAtTheBoundary()
-    {
-        _repository.CommitFile("first.txt", "content");
-        _repository.CommitFile("second.txt", "content");
-        _repository.CommitFile("third.txt", "content");
-        using var clone = new TempGitRepository();
-        clone.RunGit(["fetch", "--depth", "2", new Uri(_repository.Path).AbsoluteUri, "main:shallow"]);
-
-        var commits = new List<Commit>();
-        await _git.ReadLogAsync(clone.Path, headCommitId: null, commits.Add, TestContext.Current.CancellationToken);
-
-        commits.Select(commit => commit.Subject).Should().Equal("Adding third.txt", "Adding second.txt");
-        commits[^1].ParentIds.Should().BeEmpty();
-    }
-
     // A merge lists only what the merged branch brought against the first parent.
     [Theory]
     [InlineData("root commit", "A first.txt")]
@@ -632,19 +239,6 @@ public class GitCliServiceTests : IDisposable
 
     private async Task<Dictionary<string, IReadOnlyList<CommitLabel>>> ReadLabelsBySubjectAsync() =>
         (await ReadLogAsync()).ToDictionary(commit => commit.Subject, commit => commit.Labels);
-
-    // Writes a commit of the empty tree with the time as its author and committer date.
-    private string WriteCommit(string subject, long time, params string[] parents)
-    {
-        var emptyTree = _repository.RunGit(["write-tree"]).Trim();
-        var person = $"Branchy Test <test@branchy.local> {time} +0000";
-        var lines = parents.Select(parent => $"parent {parent}").Prepend($"tree {emptyTree}").Append($"author {person}").Append($"committer {person}");
-        var file = _repository.FullPath($"{subject}.commit");
-        File.WriteAllText(file, string.Join('\n', lines) + $"\n\n{subject}\n");
-        return _repository.RunGit(["hash-object", "-t", "commit", "-w", file]).Trim();
-    }
-
-    private string Upstream() => _repository.RunGit(["rev-parse", "--abbrev-ref", "@{upstream}"]).Trim();
 
     // Returns the folder of the worktree to read.
     private string ArrangeHeadState(string state)

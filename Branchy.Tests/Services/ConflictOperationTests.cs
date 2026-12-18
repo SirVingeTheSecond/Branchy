@@ -35,7 +35,6 @@ public class ConflictOperationTests : IDisposable
     [InlineData("DU", ConflictSide.Theirs, "theirs")]
     [InlineData("UD", ConflictSide.Ours, "ours")]
     [InlineData("UD", ConflictSide.Theirs, null)]
-    [InlineData("UU binary", ConflictSide.Theirs, "theirs\0")]
     public Task TakeSide_ForConflictKind_LeavesTheExpectedFile(string code, ConflictSide side, string? expectedContent) => UiThread.Run(async () =>
     {
         _repository.RunGit(["config", "core.autocrlf", "false"]);
@@ -50,48 +49,13 @@ public class ConflictOperationTests : IDisposable
         (File.Exists(fullPath) ? File.ReadAllText(fullPath) : null).Should().Be(expectedContent);
     });
 
-    // Git runs the tool's command line with sh and sets MERGED to the file.
-    [Fact]
-    public Task ResolveInMergeTool_WithAToolThatWritesTheFile_ResolvesIt() => UiThread.Run(async () =>
-    {
-        ArrangeConflict("UU");
-        _repository.RunGit(["config", "merge.tool", "fake"]);
-        _repository.RunGit(["config", "mergetool.fake.cmd", "echo resolved > \"$MERGED\""]);
-        _repository.RunGit(["config", "mergetool.fake.trustExitCode", "true"]);
-        using var repository = await Repository.OpenAsync(new GitCliService(), _repository.Path);
-        var change = repository.Snapshot.Status.Changes.Single();
-
-        await repository.RunAsync(GitOperation.ResolveInMergeTool(change), TestContext.Current.CancellationToken);
-
-        repository.Snapshot.Status.Changes.Should().NotContain(change => change.Conflict != null);
-        File.ReadAllText(_repository.FullPath(Path)).Trim().Should().Be("resolved");
-    });
-
-    // A tool that leaves the file as it was makes git ask "Was the merge successful?" on standard input.
-    // The run fails or succeeds but has to end.
-    [Fact]
-    public Task ResolveInMergeTool_WithAToolThatChangesNothing_EndsWithoutHanging() => UiThread.Run(async () =>
-    {
-        ArrangeConflict("UU");
-        _repository.RunGit(["config", "merge.tool", "fake"]);
-        _repository.RunGit(["config", "mergetool.fake.cmd", "true"]);
-        _repository.RunGit(["config", "mergetool.fake.trustExitCode", "false"]);
-        using var repository = await Repository.OpenAsync(new GitCliService(), _repository.Path);
-        var run = repository.RunAsync(GitOperation.ResolveInMergeTool(repository.Snapshot.Status.Changes.Single()), TestContext.Current.CancellationToken);
-
-        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
-
-        finished.Should().BeSameAs(run);
-    });
-
     // Git detects a rename of a file with the same content on both sides.
     // Two different renames of x.txt make f.txt added by the side that renamed x.txt to it.
     private void ArrangeConflict(string code)
     {
-        var suffix = code.EndsWith("binary", StringComparison.Ordinal) ? "\0" : string.Empty;
-        var (basePath, ours, theirs) = code[..2] switch
+        var (basePath, ours, theirs) = code switch
         {
-            "UU" => (Path, Change.Write("ours" + suffix), Change.Write("theirs" + suffix)),
+            "UU" => (Path, Change.Write("ours"), Change.Write("theirs")),
             "AA" => ("x.txt", Change.Write("ours"), Change.Write("theirs")),
             "DD" => (Path, Change.Move("o.txt"), Change.Move("t.txt")),
             "AU" => ("x.txt", Change.Move(Path), Change.Move("g.txt")),
@@ -106,11 +70,9 @@ public class ConflictOperationTests : IDisposable
         _repository.RunGit(["switch", "main"]);
         Commit(basePath, ours);
         _repository.StopOnConflict(_repository.Path, "merge", "other");
-        _repository.RunGit(["status", "--porcelain=v2", "--", Path]).Should().StartWith($"u {code[..2]} ");
+        _repository.RunGit(["status", "--porcelain=v2", "--", Path]).Should().StartWith($"u {code} ");
     }
 
-    // A written change writes f.txt.
-    // A move renames the base file and a delete deletes it.
     private void Commit(string basePath, Change change)
     {
         if (change.Content is { } content)

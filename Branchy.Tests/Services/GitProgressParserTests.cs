@@ -1,4 +1,3 @@
-using Branchy.Models;
 using Branchy.Services;
 using FluentAssertions;
 using Xunit;
@@ -7,17 +6,14 @@ namespace Branchy.Tests.Services;
 
 public class GitProgressParserTests
 {
-    // A real push covers a step of the local side.
-    [Fact]
-    public void Parse_WithAStepOfTheRemote_ReadsTitleAndPercent()
-    {
-        GitProgressParser.Parse("remote: Counting objects: 100% (3/3), done.").Should().Be(new GitProgress("Counting objects", 100));
-    }
-
     // Git ends a step that it cannot measure with a count instead of a percentage.
-    [Fact]
-    public void Parse_WithAStepWithoutAPercentage_ReturnsNull()
+    [Theory]
+    [InlineData("remote: Counting objects: 100% (3/3), done.", "Counting objects", 100)]
+    [InlineData("Enumerating objects: 5, done.", null, null)]
+    public void Parse_WithProgressLine_ReadsTheStep(string line, string? title, int? percent)
     {
-        GitProgressParser.Parse("Enumerating objects: 5, done.").Should().BeNull();
+        var step = GitProgressParser.Parse(line);
+
+        (step?.Title, step?.Percent).Should().Be((title, percent));
     }
 }

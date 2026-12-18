@@ -6,15 +6,6 @@ namespace Branchy.Tests.Services;
 
 public class GitExceptionTests
 {
-    [Fact]
-    public void Constructor_WithAnUnknownErrorAndAHint_UsesTheErrorWithoutItsPrefix()
-    {
-        var exception = new GitException("fatal: pathspec 'x' did not match any files\nhint: check the path\n");
-
-        exception.Kind.Should().Be(GitErrorKind.Unknown);
-        exception.Message.Should().Be("pathspec 'x' did not match any files");
-    }
-
     // Recorded from git 2.56.1 with LC_ALL=C.UTF-8.
     // The sign-in failure and the capitalized branch message of older versions are not recorded and their text comes from git's source.
     [Theory]
@@ -31,19 +22,13 @@ public class GitExceptionTests
         new GitException(standardError, standardOutput).Kind.Should().Be(kind);
     }
 
-    [Fact]
-    public void Constructor_WithTheIndexLockOfALinkedWorktree_NamesThatLock()
+    [Theory]
+    [InlineData("fatal: pathspec 'x' did not match any files\nhint: check the path\n", "", "pathspec 'x' did not match any files")]
+    [InlineData("fatal: Unable to create 'C:/repo/.git/worktrees/linked/index.lock': File exists.\n", "", "C:/repo/.git/worktrees/linked/index.lock")]
+    [InlineData("", "CONFLICT (content): Merge conflict in a.txt\nCONFLICT (content): Merge conflict in b.txt\n", "a.txt")]
+    [InlineData("", "CONFLICT (content): Merge conflict in a.txt\nCONFLICT (content): Merge conflict in b.txt\n", "b.txt")]
+    public void Message_WithRecordedOutput_ContainsTheUsefulPart(string standardError, string standardOutput, string expectedPart)
     {
-        var exception = new GitException("fatal: Unable to create 'C:/repo/.git/worktrees/linked/index.lock': File exists.\n");
-
-        exception.Message.Should().Contain("C:/repo/.git/worktrees/linked/index.lock");
-    }
-
-    [Fact]
-    public void Constructor_WithAConflict_ListsTheConflictedFiles()
-    {
-        var exception = new GitException("", "CONFLICT (content): Merge conflict in a.txt\nCONFLICT (content): Merge conflict in b.txt\n");
-
-        exception.Message.Should().Contain("a.txt").And.Contain("b.txt");
+        new GitException(standardError, standardOutput).Message.Should().Contain(expectedPart).And.NotContainAny("fatal:", "hint:");
     }
 }
