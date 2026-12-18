@@ -321,7 +321,7 @@ public class Repository : IDisposable
         {
             await ReadAsync(areas);
         }
-        catch (GitException)
+        catch (Exception exception) when (exception is GitException or TimeoutException or FormatException)
         {
         }
     }
