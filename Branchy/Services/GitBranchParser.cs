@@ -2,11 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Parses <c>git for-each-ref</c> with <see cref="Arguments"/>.
-/// Each line has the short name, the current marker, the full name, the name without the remote and the commit id.
-/// A NUL byte separates them because a branch name can contain any other separator such as "|".
-/// </summary>
+// A NUL byte separates the fields because a branch name can contain any other separator such as "|".
 public static class GitBranchParser
 {
     public const string LocalRefPrefix = "refs/heads/";
@@ -56,11 +52,8 @@ public static class GitBranchParser
             return new Branch(name, fullName[LocalRefPrefix.Length..], isCurrent, fullName, RemoteName: null, commitId);
         }
 
-        // "lstrip=3" removes "refs/remotes/origin" from a remote branch.
-        // It assumes a remote name without a slash.
-        // The remote name is then the part between the prefix and the local name.
-        // git-svn can make a ref such as "refs/remotes/git-svn" without a remote name.
-        // It names no branch of a remote that Branchy could switch to or delete.
+        // "lstrip=3" removes "refs/remotes/origin" and assumes a remote name without a slash.
+        // git-svn can make a ref such as "refs/remotes/git-svn" that names no branch of a remote.
         var localName = fields[3];
         if (localName.Length == 0)
         {

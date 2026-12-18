@@ -2,13 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// One row of the diff pane.
-/// A row is a line of the file header, a hunk header, a hunk line or a "\ No newline at end of file" marker.
-/// </summary>
-/// <param name="text">The line as git printed it, with its first character and without a carriage return at its end.</param>
-/// <param name="hunkIndex">The hunk of a hunk header or a hunk line, otherwise null.</param>
-// A class instead of a record because the list finds a row by equality and two rows can have the same text.
+// Rows compare by reference because the list finds a row by equality and two rows can have the same text.
 public class DiffLineViewModel(string text, int? hunkIndex = null, DiffLine? line = null, int? lineIndex = null)
 {
     public string Text { get; } = text;

@@ -9,10 +9,7 @@ using Branchy.Views;
 
 namespace Branchy;
 
-/// <summary>
-/// Creates every service once and disposes them when the app shuts down.
-/// The object graph is small enough to build by hand which also keeps every dependency visible in one place.
-/// </summary>
+// The services are built by hand because the object graph is small and every dependency stays visible in one place.
 public class App : Application
 {
     public override void Initialize()

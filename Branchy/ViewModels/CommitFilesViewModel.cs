@@ -4,12 +4,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Lists the files the selected commit changed and selects the first of them.
-/// Showing another commit cancels the load of the one before.
-/// Showing the same commit again keeps its files and the selected file.
-/// A reload of the history selects the same commit again.
-/// </summary>
 public partial class CommitFilesViewModel(Repository repository, ErrorBannerViewModel errorBanner) : ViewModelBase(errorBanner)
 {
     private readonly LatestRead _filesRead = new();
@@ -21,14 +15,9 @@ public partial class CommitFilesViewModel(Repository repository, ErrorBannerView
     [ObservableProperty]
     public partial CommitFileViewModel? SelectedFile { get; set; }
 
-    /// <summary>
-    /// The newest load, for a caller that waits for the files to be shown.
-    /// </summary>
     public Task LatestLoad { get; private set; } = Task.CompletedTask;
 
-    /// <summary>
-    /// The files of the commit before disappear at once.
-    /// </summary>
+    // A reload of the history selects the same commit again and keeps its files and the selected file.
     public Task ShowAsync(Commit? commit)
     {
         if (commit?.Id == _commitId)

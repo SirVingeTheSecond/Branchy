@@ -5,9 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Opens one repository at a time and shows its <see cref="Workspace"/>.
-/// </summary>
 public partial class MainWindowViewModel : ViewModelBase
 {
     public const int MaxRecentRepositories = 10;
@@ -54,9 +51,6 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     public partial WorkspaceViewModel? Workspace { get; private set; }
 
-    /// <summary>
-    /// The roots of the repositories opened last, newest first and without duplicates.
-    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRecentRepositories))]
     public partial IReadOnlyList<string> RecentRepositories { get; private set; }
@@ -65,9 +59,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string OpeningText => _openingStatus.Text;
 
-    /// <summary>
-    /// The repository that git refused because it does not trust its owner.
-    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanTrustRepository))]
     [NotifyCanExecuteChangedFor(nameof(TrustRepositoryCommand))]
@@ -75,14 +66,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanTrustRepository => UntrustedPath is not null;
 
-    /// <summary>
-    /// Asks for a folder and opens the repository it belongs to.
-    /// </summary>
     public IAsyncRelayCommand OpenCommand { get; }
 
-    /// <summary>
-    /// Opens the repository in the folder that the parameter names, usually one of <see cref="RecentRepositories"/>.
-    /// </summary>
     public IAsyncRelayCommand<string> OpenRecentCommand { get; }
 
     public IAsyncRelayCommand OpenLastRepositoryCommand { get; }
@@ -151,7 +136,6 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     // Only the newest open replaces the workspace and clears the opening text.
-    // An earlier open that finishes after it is dropped.
     private async Task OpenAsync(string folder)
     {
         UntrustedPath = null;
@@ -189,8 +173,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        // The old workspace stops the shared file watcher when it is disposed.
-        // It is therefore disposed before the new workspace starts the watcher again.
+        // The old workspace stops the shared file watcher when it is disposed and has to go before the new one starts it.
         Workspace?.Dispose();
         Workspace = new WorkspaceViewModel(repository, _fileWatcher, _dialogs, _time, ErrorBanner);
         RememberRecentRepository(repository.Path);

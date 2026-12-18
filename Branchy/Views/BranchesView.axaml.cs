@@ -13,9 +13,8 @@ public partial class BranchesView : UserControl
         InitializeComponent();
     }
 
-    // Avalonia has no command binding for a double tap.
+    // Avalonia has no command binding for a double tap and Execute runs the command without asking CanExecute.
     // A double tap on the column headers switches nothing.
-    // Execute runs the command without asking CanExecute.
     private void OnBranchListDoubleTapped(object? sender, TappedEventArgs args)
     {
         var isOnRow = (args.Source as Visual)?.FindAncestorOfType<TableViewRow>(includeSelf: true) is not null;

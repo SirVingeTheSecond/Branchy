@@ -2,11 +2,6 @@ using Avalonia.Input;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// The shortcut keys of the main window that a menu item shows beside its command.
-/// The window binds the keys that work anywhere.
-/// A list binds the keys that act on its selected row.
-/// </summary>
 public static class Shortcuts
 {
     public static KeyGesture OpenRepository { get; } = new(Key.O, KeyModifiers.Control);

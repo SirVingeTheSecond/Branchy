@@ -5,9 +5,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// The commands that changed the open repository since it was opened, newest first.
-/// </summary>
 public partial class CommandLogViewModel : ObservableObject, IDisposable
 {
     public const int MaxEntries = 200;

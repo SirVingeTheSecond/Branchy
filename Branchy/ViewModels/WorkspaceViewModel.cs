@@ -5,11 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// The panels of one open repository.
-/// It watches the repository's folders while it exists.
-/// It owns the repository and disposes it.
-/// </summary>
 public class WorkspaceViewModel : ViewModelBase
 {
     private readonly IFileWatcherService _fileWatcher;
@@ -85,10 +80,6 @@ public class WorkspaceViewModel : ViewModelBase
 
     public CommitFilesViewModel CommitFiles { get; }
 
-    /// <summary>
-    /// Whether the history shows the working tree or no row is selected.
-    /// The panes below the history then show the changes and the commit message instead of the files of a commit.
-    /// </summary>
     public bool IsWorkingTreeShown => History.SelectedRow is null or { Commit.IsWorkingTree: true };
 
     public DiffViewModel Diff { get; }
@@ -99,10 +90,6 @@ public class WorkspaceViewModel : ViewModelBase
 
     public CommandLogViewModel CommandLog { get; }
 
-    /// <summary>
-    /// The current branch and how many commits it is ahead of and behind its upstream.
-    /// It reads like "main +1/-0", or like "Detached at 1a2b3c4 +0/-0" when the user detached HEAD.
-    /// </summary>
     public string BranchText
     {
         get
@@ -116,12 +103,6 @@ public class WorkspaceViewModel : ViewModelBase
 
     public string OperationInProgressText => OperationInProgressNames.GerundOf(Repository.Snapshot.Head.OperationInProgress);
 
-    /// <summary>
-    /// The running remote operation and its newest step, such as "Pushing: Writing objects 45%".
-    /// It is the operation's name with an ellipsis, such as "Pushing...", until git reports a step.
-    /// Without a remote operation it is the text of the local one.
-    /// That text appears only after <see cref="DelayedStatus.Delay"/>.
-    /// </summary>
     public string StatusText => Repository.Progress switch
     {
         null => _localStatus.Text,
@@ -129,10 +110,6 @@ public class WorkspaceViewModel : ViewModelBase
         { Step: { } step } progress => $"{progress.OperationName}: {step.Title} {step.Percent}%"
     };
 
-    /// <summary>
-    /// Only a remote operation shows the progress bar.
-    /// A local operation shows only its text.
-    /// </summary>
     public bool IsProgressVisible => Repository.Progress is not null;
 
     public bool IsProgressIndeterminate => Repository.Progress?.Step is null;
@@ -174,10 +151,6 @@ public class WorkspaceViewModel : ViewModelBase
         Repository.Dispose();
     }
 
-    /// <summary>
-    /// Changes made outside Branchy are read only while the window is active.
-    /// The first refresh after the window becomes active again saves file times in the index.
-    /// </summary>
     public void SetWindowActive(bool isActive)
     {
         if (isActive && !_backgroundRefresher.IsWindowActive)

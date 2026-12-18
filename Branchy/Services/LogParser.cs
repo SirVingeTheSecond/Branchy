@@ -2,17 +2,10 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Parses one line of <c>git log</c> with <see cref="Format"/> and <c>--decorate=full</c>.
-/// A NUL byte separates the fields because a subject or an author name can contain any other separator.
-/// A line is one commit because the subject <c>%s</c> has no line feed.
-/// </summary>
+// A NUL byte separates the fields because a subject or an author name can contain any other separator.
+// A line is one commit because the subject "%s" has no line feed.
 public static class LogParser
 {
-    /// <summary>
-    /// The full id, the short id, the parent ids, the author time in Unix seconds, the author name, the decorations and the subject.
-    /// The ids and the time come first because they never contain a NUL byte.
-    /// </summary>
     public const string Format = "tformat:%H%x00%h%x00%P%x00%at%x00%aN%x00%D%x00%s";
 
     private const char FieldSeparator = '\0';

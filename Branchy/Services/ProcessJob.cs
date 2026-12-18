@@ -4,14 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// A Windows job object that contains git and every process it starts.
-/// <see cref="Process.Kill(bool)"/> finds child processes by their parent id.
-/// It misses a process that Git for Windows' shell starts, such as the command in core.sshCommand.
-/// A process started by a process in a job joins the same job.
-/// Ending the job therefore ends them all.
-/// Closing the job without ending it leaves the processes running.
-/// </summary>
+// Process.Kill(true) finds child processes by their parent id.
+// It misses a process that Git for Windows' shell starts, such as the command in core.sshCommand.
+// A process started by a process in a job joins the same job.
+// Closing the job without ending it leaves the processes running.
 public partial class ProcessJob : IDisposable
 {
     private const uint ExitCodeOfKilledProcesses = 1;
@@ -29,13 +25,9 @@ public partial class ProcessJob : IDisposable
         }
     }
 
-    /// <summary>
-    /// Puts the process into a new job on Windows.
-    /// Returns null on other systems, where killing the process tree already reaches every child.
-    /// Returns null too when Windows refuses the job.
-    /// Cancelling then kills only the process tree that <see cref="Process.Kill(bool)"/> finds.
-    /// A process started before the process joins the job stays outside it.
-    /// </summary>
+    // On other systems killing the process tree already reaches every child.
+    // When Windows refuses the job a cancellation kills only the process tree that Process.Kill finds.
+    // A process that git started before it joined the job stays outside it.
     public static ProcessJob? TryCreate(Process process)
     {
         if (!OperatingSystem.IsWindows())

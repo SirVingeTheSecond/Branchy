@@ -3,10 +3,6 @@ using System.Text;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Sends a prompt or an answer over the askpass pipe as a length and UTF-8 text.
-/// A length of -1 is an answer the user cancelled.
-/// </summary>
 public static class AskpassMessage
 {
     // A prompt or an answer is one line of text.

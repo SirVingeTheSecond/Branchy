@@ -1,18 +1,10 @@
 namespace Branchy.Services;
 
-/// <summary>
-/// Decides when a change made outside Branchy is read.
-/// A change seen while the window is inactive is read when the window becomes active again.
-/// After a slow refresh the next one waits <see cref="BackoffFactor"/> times as long as it took.
-/// In a large repository git status therefore runs at most a sixth of the time.
-/// Changes that arrive while a refresh waits or runs are read by one refresh after it.
-/// </summary>
-/// <remarks>
-/// Every member runs on the UI thread.
-/// The flags therefore need no lock.
-/// </remarks>
+// Every member runs on the UI thread and the flags need no lock.
 public class BackgroundRefresher(Func<Task> refresh, TimeProvider time) : IDisposable
 {
+    // The next refresh waits this many times as long as the last one took.
+    // Git status then runs at most a sixth of the time in a large repository.
     private const int BackoffFactor = 5;
 
     private bool _isPending;
@@ -20,9 +12,6 @@ public class BackgroundRefresher(Func<Task> refresh, TimeProvider time) : IDispo
     private bool _isDisposed;
     private DateTimeOffset _earliestNextStart;
 
-    /// <summary>
-    /// Asks for a refresh after a change made outside Branchy.
-    /// </summary>
     public void Request()
     {
         _isPending = true;
@@ -37,10 +26,6 @@ public class BackgroundRefresher(Func<Task> refresh, TimeProvider time) : IDispo
         StartIfReady();
     }
 
-    /// <summary>
-    /// Stops every refresh that waits.
-    /// A refresh that runs finishes.
-    /// </summary>
     public void Dispose() => _isDisposed = true;
 
     private bool IsReady => _isPending && IsWindowActive && !_isDisposed;

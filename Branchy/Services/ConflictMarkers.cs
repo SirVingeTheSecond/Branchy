@@ -2,11 +2,8 @@ using System.Text;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Finds the lines git writes around the two versions of a conflicting part of a file.
-/// Git writes them with its default marker size of 7.
-/// git-gui asks before it stages a file that still has them.
-/// </summary>
+// Git writes the markers with its default size of 7.
+// git-gui asks before it stages a file that still has them.
 public static class ConflictMarkers
 {
     private const string Start = "<<<<<<< ";
@@ -16,10 +13,6 @@ public static class ConflictMarkers
     // Git counts a file with a NUL byte in its first 8000 bytes as binary and writes no markers into it.
     private const int BinaryCheckLength = 8000;
 
-    /// <summary>
-    /// Whether a line of the text file starts with a start or end marker or is the separator.
-    /// A missing file and a binary file have none.
-    /// </summary>
     public static async Task<bool> AreInFileAsync(string path)
     {
         if (!File.Exists(path))

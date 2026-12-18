@@ -1,19 +1,11 @@
 namespace Branchy.Models;
 
-/// <summary>
-/// The side of a conflict whose version of a file the user keeps.
-/// </summary>
 public enum ConflictSide
 {
     Ours,
     Theirs
 }
 
-/// <summary>
-/// Whether the index has our version and their version of a conflicted path.
-/// Git keeps our version as stage 2 and theirs as stage 3.
-/// A side without a version deleted the path or never had it.
-/// </summary>
 public record ConflictSides(bool HasOurs, bool HasTheirs)
 {
     public static ConflictSides Of(ConflictKind kind) => kind switch

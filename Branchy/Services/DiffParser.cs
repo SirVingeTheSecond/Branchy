@@ -3,12 +3,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Reads the patch format of git's diff commands into files, hunks and lines.
-/// It splits lines on the line feed only.
-/// A carriage return at the end of a line therefore stays in its text.
-/// It throws a <see cref="FormatException"/> that names the file and the line when a hunk's lines do not match its header counts or an unknown line appears.
-/// </summary>
+// Lines split on the line feed only so that a carriage return at the end of a line stays in its text.
 public static partial class DiffParser
 {
     private const string FileStart = "diff --git ";

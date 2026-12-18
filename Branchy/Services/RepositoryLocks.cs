@@ -1,22 +1,11 @@
 namespace Branchy.Services;
 
-/// <summary>
-/// The locks of a repository that Branchy's own git commands wait for.
-/// Git protects each file it writes with a lock file.
-/// It fails when another git has created that lock file first.
-/// These locks make Branchy's commands wait for each other instead.
-/// </summary>
+// Git fails when another git has created the lock file of a file it writes.
+// These locks make Branchy's own commands wait for each other instead.
 [Flags]
 public enum RepositoryLocks
 {
-    /// <summary>
-    /// The index and the working tree.
-    /// </summary>
+    // The index and the working tree.
     Index = 1,
-
-    /// <summary>
-    /// The remote branches.
-    /// Pull, push and fetch all update them.
-    /// </summary>
     Remote = 2
 }

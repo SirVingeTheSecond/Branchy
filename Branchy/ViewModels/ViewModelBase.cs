@@ -3,10 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Creates the commands of a view model.
-/// A command reports its failures to the error banner instead of throwing them into the UI.
-/// </summary>
 public abstract class ViewModelBase(ErrorBannerViewModel errorBanner) : ObservableObject, IDisposable
 {
     public ErrorBannerViewModel ErrorBanner { get; } = errorBanner;

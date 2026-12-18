@@ -6,9 +6,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Lists the stashes newest first.
-/// </summary>
 public partial class StashesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
@@ -39,9 +36,6 @@ public partial class StashesViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(PopCommand), nameof(DropCommand))]
     public partial StashViewModel? SelectedStash { get; set; }
 
-    /// <summary>
-    /// Git would do nothing in a clean working tree and the command is disabled then.
-    /// </summary>
     public IAsyncRelayCommand StashCommand { get; }
 
     public IAsyncRelayCommand ApplyCommand { get; }

@@ -34,13 +34,10 @@ public partial class GitCliService : IGitService
 
     private const string ApplyWhitespace = "--whitespace=nowarn";
 
-    // Git reads the patch from standard input for this file name.
     private const string StandardInputFile = "-";
 
-    // A merge writes the message it prepared into this file of the git folder.
     private const string MergeMessageFile = "MERGE_MSG";
 
-    // A rebase writes the branch it rebases into this file of its folder.
     private const string RebaseHeadNameFile = "head-name";
 
     // "git am" uses the folder of an apply rebase and marks it with this file.
@@ -51,7 +48,6 @@ public partial class GitCliService : IGitService
     private static readonly string[] CherryPickTodoCommands = ["pick", "p"];
     private const string RevertTodoCommand = "revert";
 
-    // Each delay doubles the one before.
     // Six retries from 50 milliseconds wait about three seconds in all.
     private const int LockRetries = 6;
     private static readonly TimeSpan FirstLockRetryDelay = TimeSpan.FromMilliseconds(50);
@@ -73,8 +69,7 @@ public partial class GitCliService : IGitService
         remove => _runner.CommandLogged -= value;
     }
 
-    // The version does not depend on a repository.
-    // Git therefore runs in the temporary folder.
+    // Git runs in the temporary folder because the version does not depend on a repository.
     public async Task<Version> GetVersionAsync()
     {
         var output = await ReadAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
@@ -97,8 +92,7 @@ public partial class GitCliService : IGitService
         return new RepositoryFolders(paths[0], paths[1], paths[2]);
     }
 
-    // Branchy reads the status after every change and whenever a file changes.
-    // "--no-optional-locks" keeps these reads from taking the index lock that a git command in a terminal needs.
+    // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
     public async Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         var output = await ReadAsync(
@@ -122,7 +116,6 @@ public partial class GitCliService : IGitService
     // Branchy reads the state from the git folder of the worktree the way git does in wt-status.c.
     // A linked worktree has its own HEAD and its own operation in progress.
     // A rebase detaches HEAD and names the branch it rebases in its head-name file.
-    // Git shows "(no branch, rebasing main)" from the same file.
     public async Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken)
     {
         var path = folders.WorkingTree;
@@ -151,12 +144,12 @@ public partial class GitCliService : IGitService
         return GitStashParser.Parse(output);
     }
 
-    // The graph layout needs every commit after all its children, and "--topo-order" lists them in that order.
+    // The graph layout needs every commit after all its children.
+    // "--topo-order" lists them in that order.
     // Git's default order breaks that when a commit's date is older than its parent's.
     // The commit HEAD points at is passed by its id because git fails on HEAD before the first commit.
     // A detached HEAD still gets its label from "--decorate-refs=HEAD".
     // "--branches --remotes --tags" leaves out the stash and notes that "--all" would add.
-    // "--max-count" bounds the load in a very large repository.
     public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         _runner.RunAsync(
             new GitCommand(
@@ -173,8 +166,7 @@ public partial class GitCliService : IGitService
             cancellationToken);
 
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
-    // Porcelain "git diff" would also rewrite the index when its cached file times are out of date.
-    // That takes the index lock a git command in a terminal may need.
+    // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
     // Every hunk gets three lines of context whatever the user's diff.context says.
     // A patch of selected lines then has context that git apply checks.
     public Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
@@ -196,10 +188,8 @@ public partial class GitCliService : IGitService
         return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
     }
 
-    // "diff-tree" compares the commit with its first parent.
-    // A merge therefore lists only what the merged branch brought, as "git show --first-parent" does.
+    // A merge lists only what the merged branch brought, as "git show --first-parent" does.
     // A combined diff of all parents would have a column of signs per parent that the diff pane does not parse.
-    // "--no-commit-id" leaves out the commit id that diff-tree prints first for a single commit.
     // Both reads go through ReadDiffAsync so that a partial clone can download the files without a timeout.
     public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken)
     {
@@ -222,11 +212,8 @@ public partial class GitCliService : IGitService
     private static string[] ComparedCommits(Commit commit) =>
         commit.ParentIds is [var firstParent, ..] ? [firstParent, commit.Id] : ["--root", commit.Id];
 
-    /// <summary>
-    /// Whether a remote of the repository is a promisor remote.
-    /// A promisor remote makes the repository a partial clone.
-    /// Git downloads a missing file from that remote when a diff needs it.
-    /// </summary>
+    // A promisor remote makes the repository a partial clone.
+    // Git downloads a missing file from that remote when a diff needs it.
     public async Task<bool> IsPartialCloneAsync(string repositoryPath)
     {
         var promisors = await RunReadAsync(
@@ -254,13 +241,13 @@ public partial class GitCliService : IGitService
         WriteRemoteAsync(
             repositoryPath, ["push", "--progress", remoteName, "--delete", GitBranchParser.LocalRefPrefix + localBranchName], onProgress, cancellationToken);
 
+    // A name that only a remote has creates a local branch that tracks the remote one.
     public Task SwitchAsync(string repositoryPath, string localBranchName) =>
         WriteAsync(repositoryPath, ["switch", localBranchName]);
 
     // GitHub Desktop leaves out the upstream when it branches from a remote branch.
     // Push sets the upstream to the new name through push.autoSetupRemote.
-    // "--no-track" is passed for every start point.
-    // It overrides a branch.autoSetupMerge of "always" or "inherit" that would give a local start point's branch an upstream.
+    // "--no-track" also overrides a branch.autoSetupMerge of "always" or "inherit" for a local start point.
     public Task CreateBranchAsync(string repositoryPath, string localBranchName, string startPoint) =>
         WriteAsync(repositoryPath, ["branch", "--no-track", localBranchName, startPoint]);
 
@@ -302,7 +289,6 @@ public partial class GitCliService : IGitService
 
     // The patch goes through standard input as git-gui and GitHub Desktop pass it.
     // "--whitespace=nowarn" keeps a user's apply.whitespace from refusing or changing the lines.
-    // Git apply checks the three context lines of each hunk against the file.
     public Task StagePatchAsync(string repositoryPath, string patch) =>
         WriteAsync(repositoryPath, ["apply", "--cached", ApplyWhitespace, StandardInputFile], standardInput: patch);
 
@@ -315,6 +301,7 @@ public partial class GitCliService : IGitService
     public Task UnstageAllAsync(string repositoryPath) =>
         WriteAsync(repositoryPath, ["reset"]);
 
+    // The file stays conflicted until it is staged.
     public Task CheckoutSideAsync(string repositoryPath, string relativePath, ConflictSide side) =>
         WriteAsync(repositoryPath, ["checkout", SideOption(side), "--", relativePath]);
 
@@ -329,14 +316,12 @@ public partial class GitCliService : IGitService
         return result.ExitCode == GitRunner.SuccessExitCode && mergeTool.Length > 0 ? mergeTool : null;
     }
 
-    // "--no-prompt" leaves out the question before each file.
     // GitRunner closes standard input and a later question of git reads its end instead of waiting.
     public Task RunMergeToolAsync(string repositoryPath, string relativePath) =>
         WriteAsync(repositoryPath, ["mergetool", "--no-prompt", "--", relativePath]);
 
     // "merge-tree" merges in memory and leaves the index and the working tree alone.
-    // It exits with 1 on conflicts and then prints the id of the merged tree and each conflicted path.
-    // A NUL byte ends each of them.
+    // On conflicts it prints the id of the merged tree and then each conflicted path.
     // GitHub Desktop asks merge-tree the same way before a merge.
     public async Task<IReadOnlyList<string>> GetMergeConflictsAsync(string repositoryPath, string branchName, CancellationToken cancellationToken)
     {
@@ -414,24 +399,19 @@ public partial class GitCliService : IGitService
     public Task DropStashAsync(string repositoryPath, int stashIndex) =>
         WriteAsync(repositoryPath, ["stash", "drop", StashRevision(stashIndex)]);
 
-    // Git saves the time it last checked each file in the index and a status skips a file whose time still matches.
+    // A status skips a file whose time saved in the index still matches.
     // A status with "--no-optional-locks" never saves new times.
-    // After a build or a checkout in another tool touched many files every status would check them all again.
-    // "update-index --refresh" saves the new times and is a write like any other.
-    // "-q" keeps it from failing on a file whose content changed.
-    // "--unmerged" keeps it from failing on a file with a conflict during a merge.
-    // Branchy saves the times on its own and leaves the command out of the command log.
+    // "-q" and "--unmerged" keep the refresh from failing on a changed or conflicted file.
+    // Branchy runs it on its own and leaves it out of the command log.
     public Task RefreshIndexAsync(string repositoryPath) =>
         RunWriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
 
-    // Git does not trust the repository yet and refuses to run inside it.
-    // It therefore runs in the temporary folder.
+    // Git refuses to run inside a repository it does not trust yet.
     // It changes the global settings and no repository's command log shows it.
     public Task AddSafeDirectoryAsync(string repositoryPath) =>
         RunWriteAsync(new GitCommand(Path.GetTempPath(), ["config", "--global", "--add", "safe.directory", repositoryPath]), CancellationToken.None);
 
     // A diff in a partial clone may download the file and gets no timeout.
-    // Whether the repository is one is asked once per repository.
     private async Task<DiffRead> ReadDiffAsync(
         string repositoryPath,
         IReadOnlyList<string> arguments,
@@ -560,16 +540,13 @@ public partial class GitCliService : IGitService
         }
     }
 
-    // Returns null when HEAD is detached.
-    // "--short" is not used because it shortens main to "heads/main" when a tag is also called main.
+    // "--short" would shorten main to "heads/main" when a tag is also called main.
     private async Task<string?> ReadBranchNameAsync(string path, CancellationToken cancellationToken)
     {
         var branch = await RunReadAsync(path, ["symbolic-ref", "--quiet", Repository.HeadRevision], cancellationToken, NotSymbolicRefExitCode);
         return branch.ExitCode == GitRunner.SuccessExitCode ? BranchNameOf(branch.Output.Trim()) : null;
     }
 
-    // A full ref such as "refs/heads/main" becomes "main".
-    // Anything else, such as "detached HEAD" in a rebase, names no branch.
     private static string? BranchNameOf(string? refName) =>
         refName is not null && refName.StartsWith(GitBranchParser.LocalRefPrefix, StringComparison.Ordinal) ? refName[GitBranchParser.LocalRefPrefix.Length..] : null;
 
@@ -591,7 +568,6 @@ public partial class GitCliService : IGitService
 
     private static string StashRevision(int stashIndex) => $"stash@{{{stashIndex}}}";
 
-    // Returns the full commit id, or null when the revision does not exist.
     private async Task<string?> ReadRevisionAsync(string path, string revision, CancellationToken cancellationToken)
     {
         var result = await RunReadAsync(path, ["rev-parse", "--verify", "--quiet", revision], cancellationToken, MissingObjectExitCode);
@@ -642,7 +618,6 @@ public partial class GitCliService : IGitService
 
     // A git command in a terminal or an editor's git integration can hold the index lock for a moment.
     // Git tries the lock once and fails.
-    // Branchy tries again after each delay in LockRetryDelays.
     // Each try is a command of its own in the command log.
     private async Task RunWriteAsync(GitCommand command, CancellationToken cancellationToken)
     {

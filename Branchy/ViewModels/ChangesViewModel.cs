@@ -6,12 +6,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Lists the conflicted, the staged and the unstaged changes in three sections.
-/// A file changed in both the index and the working tree is in both of those.
-/// A conflicted file is only in the conflicts.
-/// At most one file is selected across the sections.
-/// </summary>
 public partial class ChangesViewModel : ViewModelBase
 {
     private readonly Repository _repository;
@@ -98,18 +92,10 @@ public partial class ChangesViewModel : ViewModelBase
 
     public IAsyncRelayCommand TakeTheirsCommand { get; }
 
-    /// <summary>
-    /// Stages the selected conflicted file.
-    /// It asks first when the file still has conflict markers.
-    /// </summary>
     public IAsyncRelayCommand MarkResolvedCommand { get; }
 
     public IAsyncRelayCommand OpenFileCommand { get; }
 
-    /// <summary>
-    /// Runs the merge tool that merge.tool names on the selected conflicted file.
-    /// Git stages the file when the tool reports success.
-    /// </summary>
     public IAsyncRelayCommand OpenInMergeToolCommand { get; }
 
     public string TakeOursToolTip => KeepVersionText(ConflictSide.Ours);
@@ -154,7 +140,6 @@ public partial class ChangesViewModel : ViewModelBase
     private Task TakeSideAsync(ConflictSide side) =>
         _repository.RunAsync(GitOperation.TakeSide(SelectedConflictedChange!.Change, side));
 
-    // Marking a file resolved stages it the way Stage does.
     // The change is read before the question because a refresh can change the selection while the user decides.
     private async Task MarkResolvedAsync()
     {
@@ -198,10 +183,7 @@ public partial class ChangesViewModel : ViewModelBase
         ? $"Delete the untracked file {change.Path}? Git has no copy of it and it cannot be restored."
         : $"Discard the unstaged changes to {change.Path}? They cannot be restored.";
 
-    // Replaces the lists and keeps the selection in its list.
-    // The selected file stays selected while it is still in that list.
     // A file that left the list passes the selection to the file now at its row.
-    // Without a selection the first conflicted file is selected.
     private void Update()
     {
         var status = _repository.Snapshot.Status;

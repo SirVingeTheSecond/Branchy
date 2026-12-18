@@ -6,10 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Lists the branches in the order git gives them.
-/// Git sorts them by their full name and so lists the local branches before the remote branches.
-/// </summary>
+// Git sorts the branches by their full name and lists the local branches before the remote branches.
 public partial class BranchesViewModel : ViewModelBase
 {
     // The question before a merge names this many conflicted files and counts the rest.
@@ -57,35 +54,20 @@ public partial class BranchesViewModel : ViewModelBase
 
     public IAsyncRelayCommand SwitchCommand { get; }
 
-    /// <summary>
-    /// Creates a branch at HEAD.
-    /// </summary>
     public IAsyncRelayCommand NewBranchCommand { get; }
 
     public IAsyncRelayCommand NewBranchFromSelectedCommand { get; }
 
     public IAsyncRelayCommand RenameCommand { get; }
 
-    /// <summary>
-    /// Git refuses to delete the current branch and the command is disabled on it.
-    /// </summary>
     public IAsyncRelayCommand DeleteCommand { get; }
 
-    /// <summary>
-    /// Deletes the remote branch of the parameter on its remote.
-    /// <see cref="DeleteCommand"/> runs it after its question so that Cancel stops only the network part.
-    /// </summary>
+    // DeleteCommand runs it after its question so that Cancel stops only the network part.
     public IAsyncRelayCommand<Branch> DeleteRemoteBranchCommand { get; }
 
-    /// <summary>
-    /// Merges the selected branch into HEAD.
-    /// It asks first when git predicts conflicts.
-    /// </summary>
     public IAsyncRelayCommand MergeCommand { get; }
 
-    /// <summary>
-    /// The menu text of <see cref="MergeCommand"/>, such as "_Merge into main" with M as its access key.
-    /// </summary>
+    // A doubled underscore keeps an underscore in the branch name from making an access key.
     public string MergeHeader => $"_Merge into {_repository.Snapshot.Head.CurrentName.Replace("_", "__", StringComparison.Ordinal)}";
 
     public override void Dispose() => _repository.SnapshotChanged -= Update;

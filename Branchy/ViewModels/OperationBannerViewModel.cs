@@ -4,10 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// The band that shows the operation git stopped halfway and how many conflicts are left, with Abort and Continue.
-/// SourceGit shows one such banner for every operation.
-/// </summary>
+// SourceGit shows one such banner for every operation git stopped halfway.
 public class OperationBannerViewModel : ViewModelBase
 {
     private readonly Repository _repository;
@@ -33,9 +30,6 @@ public class OperationBannerViewModel : ViewModelBase
 
     public bool HasOperation => Operation != OperationInProgress.None;
 
-    /// <summary>
-    /// The operation and the conflicts left, such as "Merging feature into main: 2 conflicts" or "Cherry-picking: no conflicts".
-    /// </summary>
     public string Text
     {
         get
@@ -60,9 +54,6 @@ public class OperationBannerViewModel : ViewModelBase
 
     public IAsyncRelayCommand AbortCommand { get; }
 
-    /// <summary>
-    /// Commits a merge with the message box, or continues a rebase, cherry-pick or revert with git's prepared message.
-    /// </summary>
     public IAsyncRelayCommand ContinueCommand { get; }
 
     private OperationInProgress Operation => _repository.Snapshot.Head.OperationInProgress;

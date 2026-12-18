@@ -2,11 +2,8 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Parses <c>git diff-tree -r -z --name-status -M</c>.
-/// Each file is its status letters and its path, each ended by a NUL byte.
-/// A rename has a score after its R and both its old and its new path.
-/// </summary>
+// Each file is its status letters and its path, each ended by a NUL byte.
+// A rename has a score after its R and both its old and its new path.
 public static class DiffTreeParser
 {
     private const char FieldSeparator = '\0';

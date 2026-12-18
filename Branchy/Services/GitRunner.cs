@@ -6,20 +6,12 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Starts every git process Branchy runs.
-/// The environment of each process keeps git from waiting for input nobody can give.
-/// </summary>
-/// <param name="askpassVariables">The variables that make git ask for credentials through Branchy, or none.</param>
 public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {
     public const int SuccessExitCode = 0;
 
-    /// <summary>
-    /// How long a command that only reads may run.
-    /// A command that writes gets no timeout.
-    /// Pull and push wait for the network and no established git client limits them.
-    /// </summary>
+    // A command that writes gets no timeout.
+    // Pull and push wait for the network and no established git client limits them.
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan OutputWaitAfterKill = TimeSpan.FromSeconds(2);
@@ -28,8 +20,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 
     private static readonly SearchValues<char> OutputLineEnds = SearchValues.Create("\n");
 
-    // Git rewrites a progress line on standard error in place by ending it with a carriage return instead of a line feed.
-    // A carriage return therefore ends a line there too.
+    // Git ends a progress line on standard error with a carriage return.
     private static readonly SearchValues<char> ErrorLineEnds = SearchValues.Create("\r\n");
 
     // A git hook or a terminal that starts Branchy can leave these set.
@@ -49,7 +40,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         ["GIT_LITERAL_PATHSPECS"] = "1",
 
         // Branchy recognizes some failures by git's English text.
-        // A translated git would hide them.
         // "C.UTF-8" turns translation off and keeps paths and messages in UTF-8.
         ["LC_ALL"] = "C.UTF-8",
         ["LANGUAGE"] = "en"
@@ -57,18 +47,8 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 
     private static readonly Encoding Utf8WithoutByteOrderMark = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>
-    /// Raised after each command that <see cref="GitCommand.IsLogged"/> marks, on the thread that awaited <see cref="RunAsync"/>.
-    /// </summary>
     public event Action<GitCommandRecord>? CommandLogged;
 
-    /// <summary>
-    /// Runs the command and returns what git printed.
-    /// Throws a <see cref="GitException"/> when git exits with a code the command does not expect.
-    /// Throws a <see cref="TimeoutException"/> when the command runs longer than its timeout.
-    /// Throws an <see cref="OperationCanceledException"/> when the cancellation stops it.
-    /// Returns a result marked <see cref="GitResult.IsOverLimit"/> without throwing when git printed more than <see cref="GitCommand.OutputLimit"/>.
-    /// </summary>
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken = default)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -124,11 +104,9 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         }
     }
 
-    // An argument with a space or no text at all is quoted so that the arguments stay apart.
     private static string CommandLineOf(GitCommand command) =>
         string.Join(' ', command.Arguments.Select(argument => argument.Length == 0 || argument.Contains(' ') ? $"\"{argument}\"" : argument).Prepend("git"));
 
-    // Git rewrites a progress line in place by ending it with a carriage return.
     // A terminal shows only the text after the last carriage return of each line.
     public static string LastStateOfEachLine(string output) =>
         string.Join('\n', output.Split('\n').Select(line => line.TrimEnd('\r')).Select(line => line[(line.LastIndexOf('\r') + 1)..]));
@@ -167,8 +145,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         using var job = ProcessJob.TryCreate(process);
 
         // A process that fills a pipe nobody reads blocks forever.
-        // Both pipes are therefore read from the start.
-        // They are read to their end even after a cancellation so that the command log keeps what git printed before it was stopped.
+        // Both pipes are read to their end even after a cancellation so that the command log keeps what git printed before it was stopped.
         // Passing the output limit stops the wait for git like a cancellation.
         using var outputLimitReached = new CancellationTokenSource();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
@@ -177,8 +154,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
             : ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadAllAsync(process.StandardError, command.OnErrorLine);
 
-        // Standard input is closed at once when there is nothing to write.
-        // Git then sees the end of its input instead of waiting for it.
+        // Standard input is always closed so that git never waits for it.
         if (command.StandardInput is not null)
         {
             await process.StandardInput.WriteAsync(command.StandardInput.AsMemory(), cancellationToken);
@@ -220,8 +196,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         }
     }
 
-    // Reads standard output to its end or until it passes the limit.
-    // Past the limit it keeps nothing and signals the source so that git is killed.
     private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
     {
         var all = new StringBuilder();
@@ -240,11 +214,9 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return all.ToString();
     }
 
-    // Passes each line of standard output to onLine on the thread pool and keeps nothing.
-    // A caller on the UI thread then does not run the handler for every line of a long output.
-    // A line ends at a line feed only because a carriage return can be part of what git prints, such as a commit subject.
-    // A failure of onLine stops git.
-    // Git would otherwise block on a pipe nobody reads.
+    // The thread pool runs onLine so that a caller on the UI thread does not handle every line of a long output.
+    // A line ends at a line feed only because a carriage return can be part of a commit subject.
+    // A failure of onLine stops git so that git does not block on a pipe nobody reads.
     private static async Task<string> ReadOutputLinesAsync(StreamReader reader, Action<string> onLine, CancellationTokenSource stop)
     {
         var line = new StringBuilder();
@@ -291,8 +263,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return all.ToString();
     }
 
-    // Appends the characters to the line and passes the line to onLine at each line end.
-    // An empty line is not passed.
     private static void SplitLines(ReadOnlySpan<char> characters, SearchValues<char> lineEnds, StringBuilder line, Action<string> onLine)
     {
         foreach (var character in characters)
@@ -309,7 +279,6 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         }
     }
 
-    // The last line of a pipe can end without a line end.
     private static void PassRest(StringBuilder line, Action<string> onLine)
     {
         if (line.Length > 0)
@@ -331,52 +300,28 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     }
 }
 
-/// <summary>
-/// One git call.
-/// A command without a <see cref="Timeout"/> runs until git exits.
-/// </summary>
 public record GitCommand(string WorkingDirectory, IReadOnlyList<string> Arguments)
 {
     public string? StandardInput { get; init; }
 
     public TimeSpan? Timeout { get; init; }
 
-    /// <summary>
-    /// The most characters of standard output the command keeps.
-    /// Null keeps all of it.
-    /// </summary>
     public int? OutputLimit { get; init; }
 
-    /// <summary>
-    /// Whether the command appears in the command log.
-    /// Branchy sets it on the commands that change a repository for the user.
-    /// </summary>
     public bool IsLogged { get; init; }
 
-    /// <summary>
-    /// Gets each line of standard output as soon as git has written it, on a thread of the thread pool.
-    /// A command with this handler keeps no output and ignores <see cref="OutputLimit"/>.
-    /// </summary>
+    // Runs on a thread of the thread pool.
+    // A command with this handler keeps no output and ignores OutputLimit.
     public Action<string>? OnOutputLine { get; init; }
 
-    /// <summary>
-    /// Gets each line of standard error as soon as git has written it.
-    /// </summary>
     public Action<string>? OnErrorLine { get; init; }
 
-    /// <summary>
-    /// The exit codes that are a result rather than a failure.
-    /// "config --get" exits with 1 when the setting is missing, for example.
-    /// </summary>
     public IReadOnlySet<int> SuccessExitCodes { get; init; } = new HashSet<int> { GitRunner.SuccessExitCode };
 }
 
-/// <param name="ExitCode">Null when Branchy stopped git before it exited.</param>
+// ExitCode is null when Branchy stopped git before it exited.
 public record GitResult(int? ExitCode, string Output, string Error)
 {
-    /// <summary>
-    /// Whether git printed more than <see cref="GitCommand.OutputLimit"/> and was stopped.
-    /// <see cref="Output"/> is then empty.
-    /// </summary>
+    // Output is empty when git printed more than OutputLimit.
     public bool IsOverLimit { get; init; }
 }

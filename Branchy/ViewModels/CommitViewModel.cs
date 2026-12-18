@@ -5,10 +5,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// The commit message box and its Commit command.
-/// A merge that starts with an empty box fills it with the message git prepared.
-/// </summary>
 public partial class CommitViewModel : ViewModelBase
 {
     private const char CommentStart = '#';
@@ -42,13 +38,11 @@ public partial class CommitViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CommitCommand))]
     public partial string Message { get; set; }
 
-    /// <summary>
-    /// It is disabled while a conflict is left because git refuses to commit then.
-    /// </summary>
     public IAsyncRelayCommand CommitCommand { get; }
 
     public override void Dispose() => _repository.SnapshotChanged -= OnSnapshotChanged;
 
+    // Git refuses to commit while a conflict is left.
     private bool CanCommit()
     {
         var hasConflicts = _repository.Snapshot.Status.ConflictCount > 0;
@@ -81,8 +75,6 @@ public partial class CommitViewModel : ViewModelBase
     // SourceGit fills the box from MERGE_MSG as well.
     // "commit --file=-" keeps lines that start with "#" because git edits no message.
     // The "# Conflicts:" block of MERGE_MSG would otherwise end up in the commit.
-    // A message the user typed is never replaced.
-    // A merge that ended while the file was read leaves the box alone.
     private async Task FillMergeMessageAsync()
     {
         var mergeMessage = await _repository.GetMergeMessageAsync();

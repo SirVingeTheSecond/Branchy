@@ -4,9 +4,6 @@ using Branchy.Models;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// Asks for the message of a stash and whether it takes the untracked files.
-/// </summary>
 public partial class StashWindow : Window
 {
     public StashWindow()
@@ -14,9 +11,6 @@ public partial class StashWindow : Window
         InitializeComponent();
     }
 
-    /// <summary>
-    /// Shows the window over the owner and returns the user's choice, or null when the user cancels.
-    /// </summary>
     public static Task<StashRequest?> AskAsync(Window owner)
     {
         var window = new StashWindow();

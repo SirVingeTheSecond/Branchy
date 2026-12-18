@@ -1,8 +1,5 @@
 namespace Branchy.Models;
 
-/// <summary>
-/// An operation that git stopped halfway, for a conflict or for an edit, until the user continues or aborts it.
-/// </summary>
 public enum OperationInProgress
 {
     None,
@@ -12,27 +9,14 @@ public enum OperationInProgress
     Revert
 }
 
-/// <summary>
-/// What HEAD points at and the operation that is stopped halfway.
-/// </summary>
-/// <param name="BranchName">The short name of the branch HEAD is on, such as "main".
-/// During a rebase it is the branch being rebased.
-/// Git detaches HEAD for the rebase.
-/// It is null when the user detached HEAD.</param>
-/// <param name="CommitId">The full id of the commit HEAD points at.
-/// It is null only on a branch without a commit yet.</param>
-/// <param name="MergeSourceName">The short name of the branch at the commit that MERGE_HEAD names, such as "feature" or "origin/main".
-/// It is the commit id of <see cref="ShortCommitIdLength"/> characters when no branch is at that commit.
-/// It is null unless <paramref name="OperationInProgress"/> is <see cref="OperationInProgress.Merge"/>.</param>
+// BranchName is the branch being rebased during a rebase and null when the user detached HEAD.
+// CommitId is null only on a branch without a commit yet.
 public record RepositoryHead(string? BranchName, string? CommitId, OperationInProgress OperationInProgress, string? MergeSourceName = null)
 {
     // Branchy shows 7 characters of a commit id and does not ask git for a unique length.
     // A large repository can need more characters to be unique.
     public const int ShortCommitIdLength = 7;
 
-    /// <summary>
-    /// The branch HEAD is on, or the short id of the commit a detached HEAD points at.
-    /// </summary>
     public string CurrentName =>
         BranchName ?? CommitId?[..ShortCommitIdLength] ?? throw new InvalidOperationException("HEAD names neither a branch nor a commit.");
 }

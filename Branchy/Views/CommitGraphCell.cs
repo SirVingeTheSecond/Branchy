@@ -6,15 +6,7 @@ using Branchy.Models;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// Draws the graph of one row of the history.
-/// Lane n is centered at <see cref="LaneWidth"/> times n plus half a lane.
-/// The lines and the dot take their colors from the theme resources GraphLane0Brush to GraphLane7Brush.
-/// A row with more than <see cref="GraphRow.MaxLanes"/> lanes shows a mark in one more column, where the lines from the lanes it does not draw start.
-/// </summary>
-/// <remarks>
-/// The lane width, the curves and the dot follow SourceGit's commit graph.
-/// </remarks>
+// The lane width, the curves and the dot follow SourceGit's commit graph.
 public class CommitGraphCell : Control
 {
     public const double LaneWidth = 12;
@@ -111,7 +103,6 @@ public class CommitGraphCell : Control
         }
     }
 
-    // A commit is a filled dot and HEAD and the working tree are rings.
     private void DrawDot(DrawingContext context, GraphRow row, double middle)
     {
         var brush = LaneBrush(row.DotColor);
@@ -121,7 +112,6 @@ public class CommitGraphCell : Control
         context.DrawEllipse(fill, isRing ? new Pen(brush, LineThickness) : null, center, DotRadius, DotRadius);
     }
 
-    // Three small dots side by side in the column after the last drawn lane.
     private void DrawMoreLanesMark(DrawingContext context, double middle)
     {
         var brush = Resource(MarkBrushKey);

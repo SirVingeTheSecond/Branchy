@@ -242,7 +242,6 @@
 
           <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
 
-          <!-- The working tree row shows the changes and the commit message beside the diff, and a commit shows its files. -->
           <Grid Grid.Row="2" Classes="selectedRowArea" Classes.commitShown="{Binding !IsWorkingTreeShown}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="320" MinWidth="160" />

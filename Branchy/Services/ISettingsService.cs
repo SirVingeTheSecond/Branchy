@@ -4,9 +4,7 @@ namespace Branchy.Services;
 
 public interface ISettingsService
 {
-    /// <summary>
-    /// The roots of the repositories opened last, newest first.
-    /// </summary>
+    // Newest first.
     IReadOnlyList<string> GetRecentRepositories();
 
     void SetRecentRepositories(IReadOnlyList<string> paths);

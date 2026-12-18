@@ -2,20 +2,12 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Lays out the graph of the history one commit at a time.
-/// It keeps the open lanes between commits.
-/// The next page of a log therefore continues where the last one ended.
-/// Every commit must come after all its children, as <c>git log --topo-order</c> lists them.
-/// The working tree is laid out like a commit.
-/// Its lane is dashed until it reaches HEAD and continues solid from there.
-/// </summary>
-/// <remarks>
-/// The algorithm is SourceGit's <c>CommitGraph.Generate</c> (src/Models/CommitGraph.cs, MIT license).
-/// SourceGit draws polylines over many rows in one control.
-/// Branchy returns one <see cref="GraphRow"/> per commit instead.
-/// Each row of the virtualized list then draws its own graph cell.
-/// </remarks>
+// The algorithm is SourceGit's CommitGraph.Generate (src/Models/CommitGraph.cs, MIT license).
+// SourceGit draws polylines over many rows in one control.
+// Branchy returns one GraphRow per commit so that each row of the virtualized list draws its own graph cell.
+// The open lanes stay between calls so that the next page of a log continues where the last one ended.
+// Every commit must come after all its children, as "git log --topo-order" lists them.
+// The lane of the working tree is dashed until it reaches HEAD.
 public class CommitGraph(string? headCommitId)
 {
     private readonly List<Lane> _lanes = [];
@@ -67,7 +59,6 @@ public class CommitGraph(string? headCommitId)
             commitLaneIndex, dotColor, DotKindOf(commit), laneCount, [.. _incoming], [.. _outgoing], topColors, _bottomColors, dashedTopLane, passingLaneCount);
     }
 
-    // Returns the lanes that wait for the commit from left to right.
     private List<Lane> TakeLanesWaitingFor(string commitId)
     {
         _waiting.Clear();
@@ -112,7 +103,6 @@ public class CommitGraph(string? headCommitId)
         }
     }
 
-    // A lane that waits for the same commit as another lane is linked to it.
     private void Wait(Lane lane, string commitId)
     {
         lane.NextWaitingForTheSameCommit = _laneWaitingFor.GetValueOrDefault(commitId);

@@ -1,9 +1,5 @@
 namespace Branchy.Services;
 
-/// <summary>
-/// Appends warnings and failures to one file a day in the logs folder.
-/// It writes nothing until <see cref="Start"/> names the folder.
-/// </summary>
 public static class Log
 {
     private const string FileNamePrefix = "branchy";

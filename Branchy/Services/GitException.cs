@@ -2,9 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// The failures of a git command that Branchy tells apart.
-/// </summary>
 public enum GitErrorKind
 {
     Unknown,
@@ -20,12 +17,6 @@ public enum GitErrorKind
     UntrackedFilesInTheWay
 }
 
-/// <summary>
-/// A git command that failed.
-/// A pattern table turns git's output into a <see cref="GitErrorKind"/>.
-/// One switch turns the kind into the message the user reads.
-/// Git's output is English because <see cref="GitRunner"/> turns translation off.
-/// </summary>
 public partial class GitException : Exception
 {
     private const string UnknownError = "Git failed without an error message.";
@@ -35,7 +26,6 @@ public partial class GitException : Exception
 
     // The first matching row wins.
     // Git reports some failures on standard output only.
-    // Both outputs are therefore searched.
     private static readonly (GitErrorKind Kind, Regex Pattern)[] Patterns =
     [
         (GitErrorKind.UntrustedRepository, DubiousOwnershipPattern()),
@@ -71,11 +61,6 @@ public partial class GitException : Exception
 
     public GitErrorKind Kind { get; }
 
-    /// <summary>
-    /// The root of a repository owned by another user.
-    /// Git refuses to work in it until safe.directory names it.
-    /// It is null for any other failure.
-    /// </summary>
     public string? UntrustedRepositoryPath { get; }
 
     private static GitErrorKind KindOf(string output)

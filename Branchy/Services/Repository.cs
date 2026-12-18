@@ -2,26 +2,13 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// One open repository.
-/// Two git processes of Branchy never write the index or the remote branches at the same time.
-/// After each write the areas it changed are read again before its locks are released.
-/// Reads such as a diff never wait for a write.
-/// Each area keeps only its newest read.
-/// </summary>
-/// <remarks>
-/// Every member runs on the UI thread and every read and write continues there.
-/// No other thread touches the fields.
-/// </remarks>
+// Two git processes of Branchy never write the index or the remote branches at the same time.
+// A write reads the areas it changed again before it releases its locks.
+// Every member runs on the UI thread and no other thread touches the fields.
 public class Repository : IDisposable
 {
-    /// <summary>
-    /// The oldest git Branchy supports.
-    /// 2.41 added "diff --default-prefix" that the diff of an untracked file passes.
-    /// Every other option Branchy passes exists since 2.37.
-    /// That version added push.autoSetupRemote.
-    /// An older git ignores that setting silently.
-    /// </summary>
+    // 2.41 added "diff --default-prefix" that the diff of an untracked file passes.
+    // Every other option Branchy passes exists since 2.37.
     public static readonly Version MinimumGitVersion = new(2, 41);
 
     public const string HeadRevision = "HEAD";
@@ -34,7 +21,6 @@ public class Repository : IDisposable
     private readonly LatestRead _headRead = new();
     private readonly LatestRead _stashesRead = new();
 
-    // The areas each running write reads again when it ends.
     private readonly List<RepositoryArea> _pendingRereads = [];
 
     private bool _refreshIndexOnNextRefresh;
@@ -53,10 +39,7 @@ public class Repository : IDisposable
 
     public string Path => Folders.WorkingTree;
 
-    /// <summary>
-    /// Raised after each change of <see cref="Snapshot"/>.
-    /// Its handlers run for one change at a time in the order of the changes.
-    /// </summary>
+    // Its handlers run for one change at a time in the order of the changes.
     public event Action? SnapshotChanged;
 
     public event Action? IsBusyChanged;
@@ -65,44 +48,23 @@ public class Repository : IDisposable
 
     public event Action? LocalOperationNameChanged;
 
-    /// <summary>
-    /// Raised after each command that changed this repository for the user, on the thread that awaited it.
-    /// </summary>
     public event Action<GitCommandRecord>? CommandLogged;
 
     public RepositorySnapshot Snapshot { get; private set; }
 
     public bool IsBusy { get; private set; }
 
-    /// <summary>
-    /// The remote operation that runs and the newest step git reported for it.
-    /// Null when no remote operation runs.
-    /// </summary>
     public OperationProgress? Progress { get; private set; }
 
-    /// <summary>
-    /// The name of the local write that runs, such as "Staging".
-    /// Null when none runs.
-    /// The index lock lets one run at a time.
-    /// </summary>
     public string? LocalOperationName { get; private set; }
 
-    /// <summary>
-    /// Whether running writes read every one of the areas again when they end.
-    /// A read of those areas that fails now is followed by a newer read.
-    /// </summary>
+    // A read of those areas that fails now is followed by a newer read.
     public bool IsReadAfterWritePending(RepositoryArea areas)
     {
         var pending = _pendingRereads.Aggregate((RepositoryArea)0, (union, changes) => union | changes);
         return (pending & areas) == areas;
     }
 
-    /// <summary>
-    /// Opens the repository that contains the folder.
-    /// The folder can be a subfolder of the working tree.
-    /// Fails with a <see cref="GitException"/> when the folder is in no repository or git does not trust its owner.
-    /// Fails with a <see cref="NotSupportedException"/> when the git on the PATH is older than <see cref="MinimumGitVersion"/>.
-    /// </summary>
     public static async Task<Repository> OpenAsync(IGitService git, string folder)
     {
         var version = await git.GetVersionAsync();
@@ -117,20 +79,12 @@ public class Repository : IDisposable
         return new Repository(git, folders, snapshot);
     }
 
-    /// <summary>
-    /// Runs the operation once the commands holding its locks have finished, then reads the areas it changed.
-    /// A failed operation still reads them before its failure is thrown.
-    /// An operation that stops on a conflict and leaves a merge, rebase, cherry-pick or revert in progress ends without a failure.
-    /// The snapshot then shows the operation and its conflicts.
-    /// A cancellation stops the wait for the locks and stops a remote command.
-    /// </summary>
     public async Task RunAsync(GitOperation operation, CancellationToken cancellationToken = default)
     {
         var locks = await TakeLocksAsync(operation, cancellationToken);
 
-        // Only a remote operation shows progress.
-        // The remote lock lets one run at a time.
-        // An index command that runs beside it sets only its own name and therefore never replaces that progress.
+        // The remote lock lets one remote operation run at a time.
+        // An index command that runs beside it sets only its own name and never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperations(1);
         _pendingRereads.Add(operation.Changes);
@@ -145,8 +99,7 @@ public class Repository : IDisposable
         }
 
         // Git reports steps on the thread that reads its output.
-        // They are posted to the thread that started the operation, the UI thread in the app.
-        // The end of the operation is posted after them and clears the progress last.
+        // Posting them to the starting thread keeps them ahead of the end of the operation that clears the progress.
         var startingContext = SynchronizationContext.Current;
         try
         {
@@ -177,10 +130,7 @@ public class Repository : IDisposable
 
     public void Dispose() => _git.CommandLogged -= OnCommandLogged;
 
-    /// <summary>
-    /// Lets the next refresh save file times in the index before it reads.
-    /// A build or another tool can have touched many files while Branchy was in the background.
-    /// </summary>
+    // A build or another tool can have touched many files while Branchy was in the background.
     public void RefreshIndexOnNextRefresh() => _refreshIndexOnNextRefresh = true;
 
     public Task RefreshAsync()
@@ -190,15 +140,6 @@ public class Repository : IDisposable
         return refreshIndex ? RunAsync(GitOperation.RefreshIndex) : ReadUnlessRereadFollowsAsync(RepositoryArea.All);
     }
 
-    /// <summary>
-    /// Returns why the typed name cannot name a new local branch, or null when it can.
-    /// An empty name is refused.
-    /// A name that a local branch has without regard to case is refused.
-    /// HEAD is refused.
-    /// A name that git refuses or would expand to another, such as "@{-1}", is refused.
-    /// A rename passes the name of the branch it renames.
-    /// That name does not count as taken.
-    /// </summary>
     public async Task<string?> ValidateBranchNameAsync(string typedName, string? renamedLocalName = null)
     {
         if (typedName.Length == 0)
@@ -223,11 +164,11 @@ public class Repository : IDisposable
             return invalidName;
         }
 
+        // Git expands a name such as "@{-1}" to another branch.
         return await _git.FormatBranchNameAsync(Path, typedName) == typedName ? null : invalidName;
     }
 
-    // A diff takes no lock in the repository.
-    // A slow push therefore never delays it.
+    // A diff takes no lock so that a slow push never delays it.
     public Task<DiffRead> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
     {
         DiffSource.WorkingTreeFile file => GitOperation.ReadDiffAsync(_git, Path, file.Change, cancellationToken),
@@ -240,13 +181,11 @@ public class Repository : IDisposable
 
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
 
-    // The read takes no lock.
     public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
         _git.GetMergeConflictsAsync(Path, branchName, cancellationToken);
 
     public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Folders);
 
-    // IGitService.ReadLogAsync passes each commit to onCommit on a thread of the thread pool.
     public Task ReadLogAsync(string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         _git.ReadLogAsync(Path, headCommitId, onCommit, cancellationToken);
 
@@ -258,8 +197,7 @@ public class Repository : IDisposable
         }
         catch (Exception exception)
         {
-            // A failed command can still have changed the repository.
-            // A pull that stops on a conflict is one example.
+            // A failed command such as a pull that stops on a conflict can still have changed the repository.
             await ReadIgnoringFailureAsync(operation.Changes);
 
             // The user resolves the conflicts of an operation in progress and continues it.
@@ -279,7 +217,6 @@ public class Repository : IDisposable
 
     // The remote lock is always taken before the index lock.
     // Two operations therefore never each hold the lock the other waits for.
-    // A wait that is cancelled releases the locks taken before it.
     private async Task<List<SemaphoreSlim>> TakeLocksAsync(GitOperation operation, CancellationToken cancellationToken)
     {
         var needed = new List<SemaphoreSlim>();
@@ -334,11 +271,9 @@ public class Repository : IDisposable
         }
     }
 
-    // The areas are read at the same time.
     private Task ReadAsync(RepositoryArea areas) => Task.WhenAll(AreasIn(areas).Select(ReadAreaAsync));
 
     // A refresh reads without the locks and can run beside a write.
-    // A write can make a read of an area it changes fail.
     // Git status fails when a write removes a file it looks at.
     // The write reads that area again when it ends and that read replaces the failed one.
     private Task ReadUnlessRereadFollowsAsync(RepositoryArea areas) =>
@@ -380,7 +315,6 @@ public class Repository : IDisposable
     }
 
     // The command's own failure is the one to report.
-    // A failure of the read after it is therefore dropped.
     private async Task ReadIgnoringFailureAsync(RepositoryArea areas)
     {
         try
@@ -401,7 +335,7 @@ public class Repository : IDisposable
         return new RepositorySnapshot(await status, await branches, await head, await stashes);
     }
 
-    // Git reports the commands of every repository.
+    // The git service reports the commands of every repository.
     // Branchy runs each command in the root of its repository.
     private void OnCommandLogged(GitCommandRecord record)
     {

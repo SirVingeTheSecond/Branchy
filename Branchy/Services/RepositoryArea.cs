@@ -1,8 +1,5 @@
 namespace Branchy.Services;
 
-/// <summary>
-/// The parts of a repository that Branchy reads separately.
-/// </summary>
 [Flags]
 public enum RepositoryArea
 {

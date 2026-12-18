@@ -1,9 +1,5 @@
 namespace Branchy.Models;
 
-/// <summary>
-/// The selected added and removed lines of one <see cref="FileDiff"/>, each as the index of its hunk and its index in that hunk.
-/// Context lines never enter the selection.
-/// </summary>
 public class LineSelection
 {
     private readonly HashSet<(int HunkIndex, int LineIndex)> _lines;
@@ -15,10 +11,7 @@ public class LineSelection
 
     public bool IsEmpty => _lines.Count == 0;
 
-    /// <summary>
-    /// Selects the changed lines among the selected rows of the diff.
-    /// A selected hunk header, given with a null line index, selects every changed line of its hunk.
-    /// </summary>
+    // A hunk header row has a null line index and selects every changed line of its hunk.
     public static LineSelection Of(FileDiff diff, IEnumerable<(int HunkIndex, int? LineIndex)> selectedRows)
     {
         var lines = new HashSet<(int HunkIndex, int LineIndex)>();

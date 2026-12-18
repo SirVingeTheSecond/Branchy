@@ -2,12 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Raises <see cref="Changed"/> once a burst of file changes in a repository has been quiet for <see cref="DebounceDelay"/>.
-/// It watches the working tree and the git folders that <see cref="RepositoryFolders"/> names.
-/// It raises the event on the synchronization context that created it.
-/// In the app that is the UI thread.
-/// </summary>
+// Raises Changed on the synchronization context that created the service.
 public class FileWatcherService : IFileWatcherService
 {
     public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
@@ -17,9 +12,7 @@ public class FileWatcherService : IFileWatcherService
     private static readonly TimeSpan MaxIndexLockWait = TimeSpan.FromSeconds(10);
 
     // Inside a git folder only these change when a commit, checkout, fetch, stage or a stopped operation happens in a terminal.
-    // Objects, logs and lock files change with them and add nothing.
     // A repository keeps its refs either in "refs" and "packed-refs" or in "reftable".
-    // The git folder of a worktree has its own HEAD, index and operation in progress.
     // The common git folder of a linked worktree adds only the refs that every worktree shares.
     private static readonly string[] WatchedSharedEntries = ["packed-refs", "refs", "reftable"];
     private static readonly string[] WatchedWorktreeEntries = ["HEAD", "index", .. WatchedSharedEntries, .. OperationInProgressEntries.All];
@@ -129,7 +122,6 @@ public class FileWatcherService : IFileWatcherService
     }
 
     // FileSystemWatcher raises its events on thread pool threads.
-    // The timer is therefore reached under the lock.
     private void RestartDebounce()
     {
         lock (_lock)

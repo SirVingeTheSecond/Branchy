@@ -4,12 +4,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Keeps the settings in memory and writes the whole file on every change.
-/// A missing or unreadable file gives the defaults.
-/// Losing preferences must not stop the app from starting.
-/// An unreadable file is kept beside it with <see cref="UnreadableSuffix"/> before the next save replaces it.
-/// </summary>
+// A missing or unreadable file gives the defaults because losing preferences must not stop the app from starting.
 public class JsonSettingsService : ISettingsService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()

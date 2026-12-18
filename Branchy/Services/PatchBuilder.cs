@@ -3,38 +3,24 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Builds a patch of the selected lines of a diff for git apply.
-/// The line rules are git-gui's apply_or_revert_range_or_line in git-gui/lib/diff.tcl.
-/// A hunk without a selected line is left out, as GitHub Desktop does.
-/// The patch has a plain "---" and "+++" header with the path, as lazygit writes it.
-/// git apply misreads the headers of an added or deleted file in a partial patch.
-/// </summary>
+// The line rules are git-gui's apply_or_revert_range_or_line in git-gui/lib/diff.tcl.
+// A hunk without a selected line is left out, as GitHub Desktop does.
+// The patch has a plain "---" and "+++" header with the path, as lazygit writes it.
+// git apply misreads the headers of an added or deleted file in a partial patch.
 public static class PatchBuilder
 {
     private const string OldPrefix = "a/";
     private const string NewPrefix = "b/";
 
-    // The side of each hunk that git applies the patch to.
     private enum AppliedSide
     {
         Old,
         New
     }
 
-    /// <summary>
-    /// Builds a patch that "git apply --cached" applies forward to stage the selected lines.
-    /// An unselected removed line stays as context.
-    /// An unselected added line is left out.
-    /// </summary>
     public static string ForStage(string path, FileDiff diff, LineSelection selection) =>
         Build(path, diff, selection, StageLines, AppliedSide.Old);
 
-    /// <summary>
-    /// Builds a patch that "git apply --reverse" applies to take the selected lines back out.
-    /// An unselected added line stays as context.
-    /// An unselected removed line is left out.
-    /// </summary>
     public static string ForReverse(string path, FileDiff diff, LineSelection selection) =>
         Build(path, diff, selection, ReverseLines, AppliedSide.New);
 

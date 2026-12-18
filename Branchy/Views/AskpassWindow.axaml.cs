@@ -4,9 +4,6 @@ using Branchy.Services;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// Asks the user for the answer to one prompt of git or ssh.
-/// </summary>
 public partial class AskpassWindow : Window
 {
     private const char HiddenCharacter = '\u2022';
@@ -16,9 +13,6 @@ public partial class AskpassWindow : Window
         InitializeComponent();
     }
 
-    /// <summary>
-    /// Shows the prompt over the owner and returns the answer, or null when the user cancels.
-    /// </summary>
     public static Task<string?> AskAsync(Window owner, string prompt)
     {
         var window = new AskpassWindow();

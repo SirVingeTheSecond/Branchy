@@ -19,8 +19,7 @@ public partial class MainWindow : Window
     private CommandLogWindow? _commandLogWindow;
     private ListBox? _lastFocusedList;
 
-    // Avalonia's XAML loader needs a constructor without parameters.
-    // The settings therefore come through a required property.
+    // The settings come through a required property because Avalonia's XAML loader needs a constructor without parameters.
     public MainWindow()
     {
         InitializeComponent();
@@ -37,9 +36,6 @@ public partial class MainWindow : Window
 
     public required ISettingsService Settings { get; init; }
 
-    /// <summary>
-    /// Opens the file at the full path with the operating system's default app.
-    /// </summary>
     public async Task OpenFileAsync(string path)
     {
         if (!await Launcher.LaunchFileInfoAsync(new FileInfo(path)))
@@ -128,9 +124,8 @@ public partial class MainWindow : Window
     }
 
     // A refresh replaces the items of a list and removes the focused row with them.
-    // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
-    // A refresh of the file lists also reloads the diff.
-    // Only the list that had the focus last takes it back so that the keys keep working where the user was.
+    // The selected row then takes the focus so that the keys keep working in the list.
+    // Only the list that had the focus last takes it back because a refresh of the file lists also reloads the diff.
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
         if (args.Source is not ListBox list)

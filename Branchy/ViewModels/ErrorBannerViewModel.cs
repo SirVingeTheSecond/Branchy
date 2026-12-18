@@ -4,10 +4,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Shows one message at a time until the user dismisses it.
-/// A new message replaces the one on screen.
-/// </summary>
 public partial class ErrorBannerViewModel : ObservableObject
 {
     public ErrorBannerViewModel()
@@ -25,9 +21,6 @@ public partial class ErrorBannerViewModel : ObservableObject
 
     public void Show(string message) => Message = message;
 
-    /// <summary>
-    /// Writes the failure to the log and shows its message.
-    /// </summary>
     public void Report(Exception exception)
     {
         Log.Error("An operation failed.", exception);

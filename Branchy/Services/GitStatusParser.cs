@@ -2,12 +2,8 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Parses <c>git status --porcelain=v2 --branch -z</c>.
-/// Its entries end in a NUL byte and keep paths unquoted.
-/// In the XY field X is the index and Y the working tree.
-/// A file changed in both such as <c>MM</c> therefore becomes one staged and one unstaged <see cref="FileChange"/>.
-/// </summary>
+// In the XY field X is the index and Y the working tree.
+// A file changed in both such as "MM" therefore becomes one staged and one unstaged FileChange.
 public static class GitStatusParser
 {
     private const char EntrySeparator = '\0';
@@ -127,8 +123,7 @@ public static class GitStatusParser
         return new FileChange(fields[^1], FileChangeKind.Conflicted, IsStaged: false, Conflict: conflict);
     }
 
-    // A path can contain spaces.
-    // The split therefore stops at the field before the path.
+    // The split stops at the field before the path because a path can contain spaces.
     private static string[] SplitFields(string entry, int fieldCount)
     {
         var fields = entry.Split(' ', fieldCount);

@@ -4,10 +4,7 @@ using Branchy.ViewModels;
 
 namespace Branchy.Views;
 
-/// <summary>
-/// Asks the user to confirm an action that cannot be undone.
-/// Cancel is the default button because the action loses work.
-/// </summary>
+// Cancel is the default button because the action loses work.
 public partial class ConfirmWindow : Window
 {
     public ConfirmWindow()
@@ -15,10 +12,6 @@ public partial class ConfirmWindow : Window
         InitializeComponent();
     }
 
-    /// <summary>
-    /// Shows the question over the owner and returns whether the user chose the action.
-    /// Closing the window returns false like Cancel does.
-    /// </summary>
     public static Task<bool> AskAsync(Window owner, Confirmation confirmation)
     {
         var window = new ConfirmWindow();

@@ -1,31 +1,18 @@
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// The status text of a local operation that usually takes a few milliseconds.
-/// The text appears only once the operation has run longer than <see cref="Delay"/>.
-/// A quick operation therefore shows nothing in the status bar.
-/// </summary>
-/// <remarks>
-/// Every member runs on the UI thread.
-/// </remarks>
+// A local operation usually takes a few milliseconds and shows no text unless it runs longer than Delay.
+// Every member runs on the UI thread.
 public class DelayedStatus(TimeProvider time) : IDisposable
 {
     public static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
 
     private CancellationTokenSource? _pendingShow;
 
-    /// <summary>
-    /// The operation's name with an ellipsis, such as "Staging...", once the delay has passed.
-    /// Empty before that and after <see cref="Stop"/>.
-    /// </summary>
     public string Text { get; private set; } = string.Empty;
 
     public event Action? TextChanged;
 
-    /// <summary>
-    /// The text of any running operation, such as "Pulling..." for "Pulling".
-    /// A remote operation shows it at once and therefore uses it without the delay.
-    /// </summary>
+    // A remote operation shows this text at once without the delay.
     public static string RunningText(string operationName) => $"{operationName}...";
 
     public void Start(string operationName)

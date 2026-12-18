@@ -3,10 +3,6 @@ using System.Text;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Branchy as the askpass program that git or ssh starts for one prompt.
-/// It asks the running Branchy through the pipe of <see cref="AskpassServer"/>.
-/// </summary>
 public static class AskpassClient
 {
     private const int AnsweredExitCode = 0;
@@ -14,11 +10,7 @@ public static class AskpassClient
 
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// Writes the answer of the running Branchy to the output and returns the exit code for git.
-    /// Git treats any other code than 0 as no answer and fails.
-    /// That happens when the user cancels or the running Branchy cannot be reached.
-    /// </summary>
+    // Git treats any other exit code than 0 as no answer and fails.
     public static async Task<int> RunAsync(string pipeName, string prompt, Stream output)
     {
         try

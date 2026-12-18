@@ -7,23 +7,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// Shows the diff of the selected file as one row per line.
-/// It stages, unstages or discards the selected lines of a working tree file and shows the file of a commit read only.
-/// Selecting another file cancels the load of the one before.
-/// A diff that is too large to read shows a message.
-/// A diff with many lines shows a message and its lines only on request.
-/// </summary>
 public partial class DiffViewModel : ViewModelBase
 {
-    /// <summary>
-    /// A diff with more added and removed lines than this waits for <see cref="ShowLargeDiffCommand"/>.
-    /// </summary>
     public const int MaxChangedLines = 10_000;
 
-    /// <summary>
-    /// A diff with a line longer than this waits for <see cref="ShowLargeDiffCommand"/>.
-    /// </summary>
     public const int MaxLineLength = 5_000;
 
     // The UTF-8 decoder of GitRunner turns each invalid byte into this character.
@@ -58,23 +45,14 @@ public partial class DiffViewModel : ViewModelBase
     [ObservableProperty]
     public partial IReadOnlyList<DiffLineViewModel> Lines { get; private set; }
 
-    /// <summary>
-    /// The diff pane's list shares it.
-    /// </summary>
     public SelectionModel<DiffLineViewModel> Selection { get; } = new() { SingleSelect = false };
 
-    /// <summary>
-    /// Why the lines are not shown, or null when they are.
-    /// </summary>
     [ObservableProperty]
     public partial string? Message { get; private set; }
 
     [ObservableProperty]
     public partial bool IsLargeDiffHidden { get; private set; }
 
-    /// <summary>
-    /// Why the shown lines cannot be staged, or null.
-    /// </summary>
     [ObservableProperty]
     public partial string? LineNote { get; private set; }
 
@@ -89,12 +67,8 @@ public partial class DiffViewModel : ViewModelBase
     public string SelectedText =>
         string.Join('\n', Selection.SelectedIndexes.Order().Select(index => Lines[index].Text));
 
-    // Line operations need selected lines of the text diff of one modified or added working tree file that git decodes as UTF-8.
-    // A file of a commit is read only.
-    // A large diff that is not shown has no rows to select.
-    // An untracked file is staged whole.
+    // Line operations need the text diff of one modified or added working tree file that git decodes as UTF-8.
     // A deleted file has no lines on the side a line operation would change.
-    // A conflicted file shows a combined diff.
     // A type change, such as a file replaced by a symbolic link, is the deletion of one file and the addition of another.
     // A staged rename would leave the deletion of its old path staged.
     // An invalid UTF-8 byte would be written back as U+FFFD.
@@ -105,13 +79,8 @@ public partial class DiffViewModel : ViewModelBase
             ? change
             : null;
 
-    /// <summary>
-    /// Shows the diff of the file.
-    /// No file hides the diff and keeps it.
-    /// A refresh of the file list selects no file for a moment before it selects the same file again.
-    /// Showing the same file again keeps the selection while its diff is unchanged.
-    /// After the diff changed the first changed line at or after the first selected row is selected, as lazygit does after staging a line.
-    /// </summary>
+    // No file keeps the diff because a refresh of the file list selects no file for a moment before it selects the same file again.
+    // After the diff changed the first changed line at or after the first selected row is selected, as lazygit does after staging a line.
     public Task ShowAsync(DiffSource? source)
     {
         _latestShow = ReadAndShowAsync(source);
@@ -137,12 +106,9 @@ public partial class DiffViewModel : ViewModelBase
         catch (GitException) when (_repository.IsReadAfterWritePending(RepositoryArea.Status))
         {
             // A write can remove the file while git reads its diff.
-            // The write then reads the status again and the new file list selects the file again.
-            // That selection reads the diff again.
-            // A failure that comes after the write ended is from a read that the new read replaced.
-            // The latest read drops it.
+            // The status read after the write selects the file again and that selection reads the diff again.
+            // A failure that comes after the write ended is from a read that a newer read replaced.
         }
-        // A failed read also clears the diff of the file before.
         catch (Exception exception)
         {
             ErrorBanner.Report(exception);
@@ -221,7 +187,6 @@ public partial class DiffViewModel : ViewModelBase
         Lines = lines;
     }
 
-    // When no changed line follows the row the last changed line is selected.
     private void SelectFirstChangedLineFrom(int row)
     {
         var changedRows = Enumerable.Range(0, Lines.Count).Where(index => Lines[index].Line is { Kind: not DiffLineKind.Context }).ToList();
@@ -231,8 +196,6 @@ public partial class DiffViewModel : ViewModelBase
         }
     }
 
-    // Only a shown text diff has rows in hunks.
-    // A selected hunk header stands for every changed line of its hunk.
     private LineSelection SelectedLines() =>
         LineSelection.Of(_shown!.TextFile!, Selection.SelectedItems.Where(row => row?.HunkIndex is not null).Select(row => (row!.HunkIndex!.Value, row.LineIndex)));
 
@@ -267,13 +230,8 @@ public partial class DiffViewModel : ViewModelBase
         DiscardLinesCommand.NotifyCanExecuteChanged();
     }
 
-    /// <param name="Files">The parsed files of the diff, none for a read over the limit and for a file without a diff.</param>
-    /// <param name="IsLargeDiffShown">Whether the user asked to see a large diff.</param>
     private record ShownDiff(DiffSource Source, DiffRead Read, IReadOnlyList<FileDiff> Files, bool IsLargeDiffShown)
     {
-        /// <summary>
-        /// The one text file that line operations change, or null when the diff is not one text file.
-        /// </summary>
         public FileDiff? TextFile { get; } = Files is [{ Kind: FileDiffKind.Text } file] ? file : null;
 
         // Computed once because the line commands ask on every change of the selection.

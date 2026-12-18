@@ -2,9 +2,6 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-/// <summary>
-/// One row of a list of changed files: its status letter, its name and its folder.
-/// </summary>
 public abstract class FileRowViewModel
 {
     // Git separates the folders of a path with a forward slash on every platform.

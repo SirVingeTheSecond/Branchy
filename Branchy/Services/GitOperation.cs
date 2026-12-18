@@ -2,12 +2,7 @@ using Branchy.Models;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// A git command that changes a repository.
-/// Every such command of Branchy is created here.
-/// This is the one place that states what each command changes and what it waits for.
-/// <see cref="Repository.RunAsync"/> runs it and reads those areas again afterwards.
-/// </summary>
+// Every git command of Branchy that changes a repository is created here with the areas it changes and the locks it waits for.
 public class GitOperation
 {
     private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
@@ -20,26 +15,14 @@ public class GitOperation
         Run = run;
     }
 
-    /// <summary>
-    /// What the operation does, such as "Pushing", for the status bar.
-    /// </summary>
     public string Name { get; }
 
-    /// <summary>
-    /// The areas that are read again after the command.
-    /// </summary>
     public RepositoryArea Changes { get; }
 
-    /// <summary>
-    /// The locks the command waits for and keeps until it and its reads have finished.
-    /// </summary>
     public RepositoryLocks Locks { get; }
 
-    /// <summary>
-    /// Runs the command in the repository at the given path and passes each step git reports on.
-    /// Only a remote command stops on the cancellation.
-    /// A local write runs to its end so that it never leaves the index half written.
-    /// </summary>
+    // Only a remote command stops on the cancellation.
+    // A local write runs to its end so that it never leaves the index half written.
     public Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> Run { get; }
 
     public static GitOperation Stage(FileChange change) =>
@@ -63,7 +46,6 @@ public class GitOperation
             ? git.DeleteUntrackedAsync(path, change.Path)
             : git.RestoreAsync(path, change.Path));
 
-    // The side's version is checked out and staged.
     // A side without a version of the file deleted it and "git rm" records that deletion.
     // SourceGit resolves a conflict the same way.
     public static GitOperation TakeSide(FileChange change, ConflictSide side)
@@ -201,11 +183,9 @@ public class GitOperation
             RepositoryLocks.Remote,
             (git, path, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(path, remoteName, localBranchName, onProgress, cancellationToken));
 
-    // A refresh saves file times first and then reads every area.
     public static GitOperation RefreshIndex { get; } =
         IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);
 
-    // A local write waits only for the index lock and runs to its end without a cancellation.
     private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, string, Task> run) =>
         new(name, changes, RepositoryLocks.Index, (git, path, _, _) => run(git, path));
 
@@ -225,8 +205,7 @@ public class GitOperation
             await run(git, path);
         });
 
-    // The diff is read again under the index lock and compared with the text the user selected the lines on.
-    // A changed text would make the selection point at other lines.
+    // A diff that changed after it was shown would make the selection point at other lines.
     // lazygit avoids the same problem by reading the diff again on every key.
     // A selection of every changed line runs the operation on the whole file, as lazygit does.
     // An added, deleted or mode-changed file then keeps its real state.
@@ -249,7 +228,6 @@ public class GitOperation
             await patch.Apply(git, path, patch.Build(lines.Change.Path, diff, lines.Selection));
         });
 
-    // An untracked file is shown as a new file.
     public static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
     {
         if (change.IsStaged)
@@ -275,12 +253,8 @@ public class GitOperation
         }
     }
 
-    /// <param name="ShownDiff">The diff text the user selected the lines on.</param>
     private record LineChange(FileChange Change, string ShownDiff, LineSelection Selection);
 
-    /// <param name="Build">Builds the patch from the path, the diff and the selection.</param>
-    /// <param name="Apply">Applies the patch in the repository at the path.</param>
-    /// <param name="WholeFile">The operation on the whole file that a selection of every changed line runs.</param>
     private record LinePatch(
         Func<string, FileDiff, LineSelection, string> Build,
         Func<IGitService, string, string, Task> Apply,

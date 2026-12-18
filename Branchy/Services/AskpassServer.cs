@@ -2,18 +2,11 @@ using System.IO.Pipes;
 
 namespace Branchy.Services;
 
-/// <summary>
-/// Answers the prompts of git and ssh for a user name, a password, a passphrase or a new host key with a dialog in Branchy.
-/// Git and ssh start Branchy.exe as their askpass program with the prompt as the only argument.
-/// That second Branchy passes the prompt over a named pipe to this server and prints the answer for git.
-/// The pipe accepts only processes of the same user.
-/// </summary>
+// Git and ssh start Branchy.exe as their askpass program with the prompt as the only argument.
+// That second Branchy passes the prompt over a named pipe to this server and prints the answer for git.
 public class AskpassServer : IDisposable
 {
-    /// <summary>
-    /// Names the pipe for the askpass process.
-    /// Branchy runs as the askpass program when it finds this variable.
-    /// </summary>
+    // Branchy runs as the askpass program when it finds this variable.
     public const string PipeVariable = "BRANCHY_ASKPASS_PIPE";
 
     // The askpass process sends its prompt as soon as it connects.
@@ -24,8 +17,6 @@ public class AskpassServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _listening;
 
-    /// <param name="askpassProgram">The Branchy executable that git and ssh start for a prompt.</param>
-    /// <param name="ask">Shows the prompt and returns the answer, or null when the user cancels.</param>
     public AskpassServer(string askpassProgram, Func<string, Task<string?>> ask)
     {
         _ask = ask;
@@ -40,14 +31,10 @@ public class AskpassServer : IDisposable
             [PipeVariable] = _pipeName
         };
 
-        // The server listens on a pool thread.
-        // A prompt therefore never waits for the UI thread to accept the connection.
+        // The server listens on a pool thread so that a prompt never waits for the UI thread to accept the connection.
         _listening = Task.Run(ListenAsync);
     }
 
-    /// <summary>
-    /// The variables that make git and ssh ask through this server.
-    /// </summary>
     public IReadOnlyDictionary<string, string> Variables { get; }
 
     // The token source is not disposed.
@@ -80,8 +67,7 @@ public class AskpassServer : IDisposable
                     throw;
                 }
 
-                // The answer is not awaited here.
-                // A connection that never sends a prompt therefore cannot keep the next one waiting.
+                // The answer is not awaited so that a connection that never sends a prompt cannot keep the next one waiting.
                 _ = AnswerAsync(pipe);
             }
         }
