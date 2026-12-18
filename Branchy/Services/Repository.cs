@@ -9,6 +9,10 @@ namespace Branchy.Services;
 /// Reads such as a diff never wait for a write.
 /// Each area keeps only its newest read.
 /// </summary>
+/// <remarks>
+/// Every member runs on the UI thread and every read and write continues there.
+/// No other thread touches the fields.
+/// </remarks>
 public class Repository : IDisposable
 {
     /// <summary>
@@ -29,14 +33,10 @@ public class Repository : IDisposable
     private readonly LatestRead _branchesRead = new();
     private readonly LatestRead _headRead = new();
     private readonly LatestRead _stashesRead = new();
-    private readonly Lock _snapshotLock = new();
-    private readonly Lock _busyLock = new();
-    private readonly Lock _pendingRereadsLock = new();
 
     // The areas each running write reads again when it ends.
     private readonly List<RepositoryArea> _pendingRereads = [];
 
-    // The window sets it and the next refresh clears it, both on the UI thread.
     private bool _refreshIndexOnNextRefresh;
 
     private int _runningOperations;
@@ -93,11 +93,8 @@ public class Repository : IDisposable
     /// </summary>
     public bool IsReadAfterWritePending(RepositoryArea areas)
     {
-        lock (_pendingRereadsLock)
-        {
-            var pending = _pendingRereads.Aggregate((RepositoryArea)0, (union, changes) => union | changes);
-            return (pending & areas) == areas;
-        }
+        var pending = _pendingRereads.Aggregate((RepositoryArea)0, (union, changes) => union | changes);
+        return (pending & areas) == areas;
     }
 
     /// <summary>
@@ -136,7 +133,7 @@ public class Repository : IDisposable
         // An index command that runs beside it sets only its own name and therefore never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
         ChangeRunningOperations(1);
-        ChangePendingRereads(rereads => rereads.Add(operation.Changes));
+        _pendingRereads.Add(operation.Changes);
 
         if (showsProgress)
         {
@@ -169,7 +166,7 @@ public class Repository : IDisposable
                 SetLocalOperationName(null);
             }
 
-            ChangePendingRereads(rereads => rereads.Remove(operation.Changes));
+            _pendingRereads.Remove(operation.Changes);
             ChangeRunningOperations(-1);
             foreach (var semaphore in locks)
             {
@@ -326,28 +323,14 @@ public class Repository : IDisposable
         LocalOperationNameChanged?.Invoke();
     }
 
-    // A push and an index write can start and finish on different threads at the same moment.
-    // The lock makes each change of the count and its event happen one at a time.
-    // A handler therefore never sees the events out of order.
     private void ChangeRunningOperations(int change)
     {
-        lock (_busyLock)
+        _runningOperations += change;
+        var isBusy = _runningOperations > 0;
+        if (isBusy != IsBusy)
         {
-            _runningOperations += change;
-            var isBusy = _runningOperations > 0;
-            if (isBusy != IsBusy)
-            {
-                IsBusy = isBusy;
-                IsBusyChanged?.Invoke();
-            }
-        }
-    }
-
-    private void ChangePendingRereads(Action<List<RepositoryArea>> change)
-    {
-        lock (_pendingRereadsLock)
-        {
-            change(_pendingRereads);
+            IsBusy = isBusy;
+            IsBusyChanged?.Invoke();
         }
     }
 
@@ -390,19 +373,10 @@ public class Repository : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(area), area, "Each area is read on its own.")
     };
 
-    // Two areas can finish at the same moment on different threads.
-    // The lock keeps one from losing the other's change.
-    // It also lets the handlers of one change finish before the next change is made.
-    // In the app every read finishes on the UI thread and the lock never waits.
-    // Without a synchronization context, as in tests, the reads finish on pool threads.
-    // A handler must therefore not wait for another thread that changes the snapshot.
     private void UpdateSnapshot(Func<RepositorySnapshot, RepositorySnapshot> change)
     {
-        lock (_snapshotLock)
-        {
-            Snapshot = change(Snapshot);
-            SnapshotChanged?.Invoke();
-        }
+        Snapshot = change(Snapshot);
+        SnapshotChanged?.Invoke();
     }
 
     // The command's own failure is the one to report.

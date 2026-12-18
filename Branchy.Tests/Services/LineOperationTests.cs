@@ -98,7 +98,7 @@ public class LineOperationTests : IDisposable
 
     [Theory]
     [MemberData(nameof(CaseNames))]
-    public async Task ApplyLines_WithSelection_LeavesTheExpectedFiles(string caseName)
+    public Task ApplyLines_WithSelection_LeavesTheExpectedFiles(string caseName) => UiThread.Run(async () =>
     {
         var lineCase = Cases[caseName];
         Arrange(lineCase);
@@ -114,10 +114,10 @@ public class LineOperationTests : IDisposable
         var staged = _repository.RunGit(["ls-files", "--", lineCase.Path]).Length == 0 ? null : _repository.RunGit(["show", $":{lineCase.Path}"]);
         staged.Should().Be(lineCase.ExpectedIndex);
         (await File.ReadAllTextAsync(_repository.FullPath(lineCase.Path), TestContext.Current.CancellationToken)).Should().Be(lineCase.ExpectedWorkingTree);
-    }
+    });
 
     [Fact]
-    public async Task ApplyLines_WithChangedFile_RefusesAndLeavesTheIndex()
+    public Task ApplyLines_WithChangedFile_RefusesAndLeavesTheIndex() => UiThread.Run(async () =>
     {
         _repository.RunGit(["config", "core.autocrlf", "false"]);
         _repository.CommitFile(DefaultPath, "a\nb\n");
@@ -133,7 +133,7 @@ public class LineOperationTests : IDisposable
 
         await stage.Should().ThrowAsync<InvalidOperationException>().WithMessage($"The diff of {DefaultPath} changed after it was shown.*");
         _repository.RunGit(["diff", "--cached", "--name-only"]).Should().BeEmpty();
-    }
+    });
 
     private void Arrange(Case lineCase)
     {

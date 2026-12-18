@@ -7,9 +7,11 @@ namespace Branchy.Services;
 /// A replaced read that already finished is dropped too.
 /// A slow old result therefore never overwrites a newer one.
 /// </summary>
+/// <remarks>
+/// Every read starts and continues on the UI thread.
+/// </remarks>
 public class LatestRead
 {
-    private readonly Lock _lock = new();
     private CancellationTokenSource? _current;
 
     /// <summary>
@@ -18,45 +20,33 @@ public class LatestRead
     /// </summary>
     public async Task RunAsync<T>(Func<CancellationToken, Task<T>> read, Action<T> apply)
     {
+        // A cancellation can run the replaced read's continuation at once on this thread.
+        // That read then has to find itself replaced already.
         var run = new CancellationTokenSource();
-        lock (_lock)
-        {
-            // A cancellation can run the replaced read's continuation at once on this thread.
-            // That read then has to find itself replaced already.
-            var previous = _current;
-            _current = run;
-            previous?.Cancel();
-        }
+        var previous = _current;
+        _current = run;
+        previous?.Cancel();
 
         try
         {
             var result = await read(run.Token);
-
-            // The check and the apply happen under one lock.
-            // A newer read can therefore not slip in between them.
-            lock (_lock)
+            if (_current == run)
             {
-                if (_current == run)
-                {
-                    apply(result);
-                }
+                apply(result);
             }
         }
-        catch (Exception) when (IsReplaced(run))
+        catch (Exception) when (_current != run)
         {
             // A newer read replaced this one.
             // Its failure, the cancellation included, no longer matters.
         }
         finally
         {
-            // A run cancels the one before it under the lock.
+            // A newer read cancels only the current run.
             // A run is therefore disposed only after it stopped being current.
-            lock (_lock)
+            if (_current == run)
             {
-                if (_current == run)
-                {
-                    _current = null;
-                }
+                _current = null;
             }
 
             run.Dispose();
@@ -68,19 +58,8 @@ public class LatestRead
     /// </summary>
     public void Cancel()
     {
-        lock (_lock)
-        {
-            var previous = _current;
-            _current = null;
-            previous?.Cancel();
-        }
-    }
-
-    private bool IsReplaced(CancellationTokenSource run)
-    {
-        lock (_lock)
-        {
-            return _current != run;
-        }
+        var previous = _current;
+        _current = null;
+        previous?.Cancel();
     }
 }

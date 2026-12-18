@@ -40,7 +40,7 @@ public class StashesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task DropCommand_Confirmed_RemovesOnlyThatStash()
+    public Task DropCommand_Confirmed_RemovesOnlyThatStash() => UiThread.Run(async () =>
     {
         Stash("first");
         Stash("second");
@@ -53,11 +53,11 @@ public class StashesViewModelTests : IDisposable
 
         _context.ErrorBanner.Message.Should().BeNull();
         stashes.Stashes.Select(stash => stash.Entry.Message).Should().Equal("On main: third", "On main: first");
-    }
+    });
 
     // A stash made in a terminal moves the selected stash from stash@{0} to stash@{1}.
     [Fact]
-    public async Task DropCommand_AfterAStashMadeInATerminal_RefusesAndReadsTheList()
+    public Task DropCommand_AfterAStashMadeInATerminal_RefusesAndReadsTheList() => UiThread.Run(async () =>
     {
         Stash("selected");
         using var workspace = await OpenWorkspaceAsync(confirms: true);
@@ -69,14 +69,14 @@ public class StashesViewModelTests : IDisposable
 
         _context.ErrorBanner.Message.Should().Be("The stash list changed. Select the stash again.");
         stashes.Stashes.Select(stash => stash.Entry.Message).Should().Equal("On main: terminal", "On main: selected");
-    }
+    });
 
     // Git keeps the stash each time it refuses or stops.
     [Theory]
     [InlineData("conflict", "The stash is kept")]
     [InlineData("local change", "Local changes would be overwritten")]
     [InlineData("untracked file", "in the way: new.txt")]
-    public async Task PopCommand_WithAnObstacle_KeepsTheStashAndSaysWhy(string obstacle, string expectedMessage)
+    public Task PopCommand_WithAnObstacle_KeepsTheStashAndSaysWhy(string obstacle, string expectedMessage) => UiThread.Run(async () =>
     {
         _repository.WriteFile("file.txt", "stashed");
         _repository.WriteFile("new.txt", "stashed");
@@ -90,7 +90,7 @@ public class StashesViewModelTests : IDisposable
 
         _context.ErrorBanner.Message.Should().Contain(expectedMessage);
         stashes.Stashes.Count.Should().Be(1);
-    }
+    });
 
     private void ArrangeObstacle(string obstacle)
     {

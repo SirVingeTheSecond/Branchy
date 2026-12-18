@@ -20,7 +20,7 @@ public class OperationBannerViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OperationBanner_AfterAPullStopsOnAConflict_ShowsTheMergedBranchAndTheCount()
+    public Task OperationBanner_AfterAPullStopsOnAConflict_ShowsTheMergedBranchAndTheCount() => UiThread.Run(async () =>
     {
         _repository.CommitConflictingBranches();
         var remote = new TempGitRepository(isBare: true);
@@ -32,14 +32,14 @@ public class OperationBannerViewModelTests : IDisposable
 
         workspace.OperationBanner.Text.Should().Be("Merging origin/main into main: 1 conflict");
         _context.ErrorBanner.Message.Should().BeNull();
-    }
+    });
 
     [Theory]
     [InlineData(OperationInProgress.Merge)]
     [InlineData(OperationInProgress.Rebase)]
     [InlineData(OperationInProgress.CherryPick)]
     [InlineData(OperationInProgress.Revert)]
-    public async Task Abort_ForOperation_EndsIt(OperationInProgress operation)
+    public Task Abort_ForOperation_EndsIt(OperationInProgress operation) => UiThread.Run(async () =>
     {
         StopOnConflict(operation);
         using var workspace = await OpenWorkspaceAsync();
@@ -50,7 +50,7 @@ public class OperationBannerViewModelTests : IDisposable
         _context.ErrorBanner.Message.Should().BeNull();
         workspace.Repository.Snapshot.Head.OperationInProgress.Should().Be(OperationInProgress.None);
         workspace.Changes.IsClean.Should().BeTrue();
-    }
+    });
 
     // The conflict is resolved by staging the version of main.
     // A merge commits with the message box that the merge filled.
@@ -59,7 +59,7 @@ public class OperationBannerViewModelTests : IDisposable
     [InlineData(OperationInProgress.Rebase)]
     [InlineData(OperationInProgress.CherryPick)]
     [InlineData(OperationInProgress.Revert)]
-    public async Task Continue_ForOperation_EndsIt(OperationInProgress operation)
+    public Task Continue_ForOperation_EndsIt(OperationInProgress operation) => UiThread.Run(async () =>
     {
         StopOnConflict(operation);
         _repository.WriteFile("file.txt", "resolved");
@@ -72,10 +72,10 @@ public class OperationBannerViewModelTests : IDisposable
         _context.ErrorBanner.Message.Should().BeNull();
         workspace.Repository.Snapshot.Head.OperationInProgress.Should().Be(OperationInProgress.None);
         _repository.RunGit(["status", "--porcelain"]).Should().BeEmpty();
-    }
+    });
 
     [Fact]
-    public async Task CommitMessage_AfterAMergeStopsOnAConflict_IsFilledFromMergeMsgWithoutComments()
+    public Task CommitMessage_AfterAMergeStopsOnAConflict_IsFilledFromMergeMsgWithoutComments() => UiThread.Run(async () =>
     {
         _repository.CommitConflictingBranches();
         using var workspace = await OpenWorkspaceAsync();
@@ -88,7 +88,7 @@ public class OperationBannerViewModelTests : IDisposable
 
         filled.Should().Be("Merge branch 'other'");
         workspace.Commit.Message.Should().BeEmpty();
-    }
+    });
 
     [Theory]
     [InlineData(OperationInProgress.Merge)]

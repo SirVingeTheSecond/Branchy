@@ -1,5 +1,6 @@
 using Branchy.Models;
 using Branchy.Services;
+using Branchy.Tests.Services;
 using Branchy.ViewModels;
 using FluentAssertions;
 using Xunit;
@@ -55,7 +56,7 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenRecentCommand_WhileAnEarlierOpenIsStillRunning_KeepsTheNewerRepository()
+    public Task OpenRecentCommand_WhileAnEarlierOpenIsStillRunning_KeepsTheNewerRepository() => UiThread.Run(async () =>
     {
         using var main = _context.CreateMainWindow();
         var newerFolder = _folder.CreateSubdirectory("newer");
@@ -68,7 +69,7 @@ public class MainWindowViewModelTests : IDisposable
         await earlierOpen;
 
         main.Workspace!.Repository.Path.Should().Be(newerFolder.FullName);
-    }
+    });
 
     [Fact]
     public async Task OpenRecentCommand_WithAnotherRepository_WatchesTheNewRepository()

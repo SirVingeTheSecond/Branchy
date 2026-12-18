@@ -25,7 +25,7 @@ public class DiffViewModelTests : IDisposable
     public void Dispose() => _submodule?.Dispose();
 
     [Fact]
-    public async Task ShowAsync_WithASlowerEarlierSelection_ShowsTheLaterSelection()
+    public Task ShowAsync_WithASlowerEarlierSelection_ShowsTheLaterSelection() => UiThread.Run(async () =>
     {
         _context.Git.Status = _context.Git.Status with { Changes = [FirstFile, SecondFile] };
         using var workspace = await _context.OpenWorkspaceAsync();
@@ -39,7 +39,7 @@ public class DiffViewModelTests : IDisposable
         await firstLoad;
 
         workspace.Diff.Lines[0].Text.Should().Be(DiffOf(SecondFile.Path).Split('\n')[0]);
-    }
+    });
 
     // A pull takes the remote lock as well as the index lock.
     // Both read the status again when they end and the selected file's diff is read again then.
@@ -70,7 +70,7 @@ public class DiffViewModelTests : IDisposable
 
     // The second press comes as soon as the first command finishes, as a key held down does.
     [Fact]
-    public async Task StageLinesCommand_PressedTwice_StagesTheNextChangedLine()
+    public Task StageLinesCommand_PressedTwice_StagesTheNextChangedLine() => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.RunGit(["config", "core.autocrlf", "false"]);
@@ -96,7 +96,7 @@ public class DiffViewModelTests : IDisposable
 
         _context.ErrorBanner.Message.Should().BeNull();
         repository.RunGit(["diff", "--cached"]).Should().Contain("-2").And.Contain("+two");
-    }
+    });
 
     // Every line operation of the file is offered only when the rule allows it.
     // The command that changes the shown side is asked with every row selected.
@@ -116,7 +116,7 @@ public class DiffViewModelTests : IDisposable
     [InlineData("large diff", false)]
     [InlineData("large diff after Show diff", true)]
     [InlineData("commit file", false)]
-    public async Task LineCommands_ForFileKind_AreEnabledOnlyForPartialText(string fileKind, bool isEnabled)
+    public Task LineCommands_ForFileKind_AreEnabledOnlyForPartialText(string fileKind, bool isEnabled) => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.RunGit(["config", "core.autocrlf", "false"]);
@@ -146,7 +146,7 @@ public class DiffViewModelTests : IDisposable
         var command = isStaged ? workspace.Diff.UnstageLinesCommand : workspace.Diff.StageLinesCommand;
         _context.ErrorBanner.Message.Should().BeNull();
         command.CanExecute(null).Should().Be(isEnabled);
-    }
+    });
 
     // Returns the path of the file and whether its change is staged.
     private (string Path, bool IsStaged) ArrangeFile(TempGitRepository repository, string fileKind)

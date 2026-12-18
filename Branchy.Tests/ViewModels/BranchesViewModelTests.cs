@@ -78,12 +78,12 @@ public class BranchesViewModelTests
     [InlineData("conflict", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.Merge, null)]
     [InlineData("conflict with file.txt changed", true, "Merging other into main stops on conflicts in 1 file: file.txt. Merge anyway?", OperationInProgress.None, "Local changes would be overwritten.*")]
     [InlineData("unrelated histories", true, null, OperationInProgress.None, "Refusing to merge unrelated histories")]
-    public async Task Merge_WithPredictedConflicts_AsksFirst(
+    public Task Merge_WithPredictedConflicts_AsksFirst(
         string arrangement,
         bool confirms,
         string? expectedQuestion,
         OperationInProgress expectedOperation,
-        string? expectedMessage)
+        string? expectedMessage) => UiThread.Run(async () =>
     {
         using var temp = new TempGitRepository();
         temp.CommitConflictingBranches();
@@ -124,7 +124,7 @@ public class BranchesViewModelTests
         {
             _context.ErrorBanner.Message.Should().Match(expectedMessage);
         }
-    }
+    });
 
     [Fact]
     public async Task Refresh_WithANewBranch_KeepsTheSelectedBranch()
@@ -164,7 +164,7 @@ public class BranchesViewModelTests
     [Theory]
     [InlineData("topic", "topic", "already exists")]
     [InlineData("feature/x", "feature", "'refs/heads/feature/x' exists")]
-    public async Task CreateBranch_WithANameGitRefuses_ShowsGitsMessageInTheWindow(string madeInTerminal, string typedName, string gitsMessage)
+    public Task CreateBranch_WithANameGitRefuses_ShowsGitsMessageInTheWindow(string madeInTerminal, string typedName, string gitsMessage) => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.CommitFile("file.txt", "content");
@@ -175,7 +175,7 @@ public class BranchesViewModelTests
         await workspace.Branches.NewBranchCommand.ExecuteAsync(null);
 
         _context.BranchNameRefusals.Should().ContainSingle().Which.Should().Contain(gitsMessage);
-    }
+    });
 
     [Fact]
     public async Task DeleteCommand_OnTheCurrentBranch_IsDisabled()
@@ -190,7 +190,7 @@ public class BranchesViewModelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DeleteBranch_NotFullyMerged_AsksBeforeForcing(bool forces)
+    public Task DeleteBranch_NotFullyMerged_AsksBeforeForcing(bool forces) => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.CommitFile("file.txt", "content");
@@ -206,11 +206,11 @@ public class BranchesViewModelTests
         _context.Confirmations.Select(confirmation => confirmation.Action).Should().Equal("Delete", "Delete anyway");
         workspace.Branches.Branches.Any(row => row.Branch.Name == "topic").Should().Be(!forces);
         _context.ErrorBanner.HasMessage.Should().BeFalse();
-    }
+    });
 
     // The failure is not the unmerged one and therefore asks no second question.
     [Fact]
-    public async Task DeleteBranch_CheckedOutInALinkedWorktree_ShowsTheWorktreePath()
+    public Task DeleteBranch_CheckedOutInALinkedWorktree_ShowsTheWorktreePath() => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.CommitFile("file.txt", "content");
@@ -223,14 +223,14 @@ public class BranchesViewModelTests
 
         _context.Confirmations.Should().ContainSingle();
         _context.ErrorBanner.Message.Should().Contain("used by worktree at").And.Contain(Path.GetFileName(linked));
-    }
+    });
 
     // A local branch named "origin/feature" has the same short name as the remote branch until git adds "heads/" to it.
     [Theory]
     [InlineData("refs/heads/feature")]
     [InlineData("refs/remotes/origin/feature")]
     [InlineData("refs/heads/origin/feature")]
-    public async Task Delete_OnRowBesideBranchesOfTheSameName_DeletesOnlyThatBranch(string deletedFullName)
+    public Task Delete_OnRowBesideBranchesOfTheSameName_DeletesOnlyThatBranch(string deletedFullName) => UiThread.Run(async () =>
     {
         using var remote = new TempGitRepository(isBare: true);
         using var repository = new TempGitRepository();
@@ -248,5 +248,5 @@ public class BranchesViewModelTests
 
         _context.ErrorBanner.Message.Should().BeNull();
         workspace.Branches.Branches.Select(row => row.Branch.FullName).Should().Equal(fullNamesBefore.Where(fullName => fullName != deletedFullName));
-    }
+    });
 }

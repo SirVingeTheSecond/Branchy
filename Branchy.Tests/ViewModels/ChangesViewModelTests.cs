@@ -99,7 +99,7 @@ public class ChangesViewModelTests
 
     // The merge stops on file.txt and leaves the change to other.txt unstaged.
     [Fact]
-    public async Task Changes_WithConflicts_ListsThemInTheirOwnSection()
+    public Task Changes_WithConflicts_ListsThemInTheirOwnSection() => UiThread.Run(async () =>
     {
         using var temp = new TempGitRepository();
         temp.CommitConflictingBranches();
@@ -114,7 +114,7 @@ public class ChangesViewModelTests
         changes.UnstagedChanges.Select(change => change.Path).Should().Equal("other.txt");
         changes.SelectedConflictedChange.Should().BeSameAs(changes.ConflictedChanges[0]);
         changes.StageAllCommand.CanExecute(null).Should().BeFalse();
-    }
+    });
 
     // The cases are the markers git wrote, a file the user resolved and a binary file with a marker line.
     // The answer to the question is no.
@@ -122,7 +122,7 @@ public class ChangesViewModelTests
     [InlineData("<<<<<<< HEAD\nmain\n=======\nother\n>>>>>>> other\n", true)]
     [InlineData("resolved\n", false)]
     [InlineData("<<<<<<< HEAD\n\0", false)]
-    public async Task MarkResolved_WithMarkersLeft_AsksFirst(string content, bool asks)
+    public Task MarkResolved_WithMarkersLeft_AsksFirst(string content, bool asks) => UiThread.Run(async () =>
     {
         using var temp = new TempGitRepository();
         temp.CommitConflictingBranches();
@@ -144,12 +144,12 @@ public class ChangesViewModelTests
 
         questions.Should().HaveCount(asks ? 1 : 0);
         changes.ConflictedChanges.Should().HaveCount(asks ? 1 : 0);
-    }
+    });
 
     // Two different renames of file.txt make it deleted by both sides.
     // The working tree then has no file.txt to look for markers in.
     [Fact]
-    public async Task MarkResolved_ForAFileBothSidesDeleted_ResolvesItWithoutAsking()
+    public Task MarkResolved_ForAFileBothSidesDeleted_ResolvesItWithoutAsking() => UiThread.Run(async () =>
     {
         using var temp = new TempGitRepository();
         temp.CommitFile("file.txt", "base");
@@ -168,7 +168,7 @@ public class ChangesViewModelTests
 
         _context.ErrorBanner.Message.Should().BeNull();
         changes.ConflictedChanges.Select(change => change.Path).Should().Equal("ours.txt", "theirs.txt");
-    }
+    });
 
     [Theory]
     [InlineData(null, ConflictKind.BothModified, false)]

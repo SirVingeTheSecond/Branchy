@@ -30,7 +30,7 @@ public class WorkspaceViewModelTests
     [InlineData("push")]
     [InlineData("fetch")]
     [InlineData("delete remote branch")]
-    public async Task CancelRemoteCommand_WhileARemoteCommandRuns_StopsItWithoutAnError(string remoteCommand)
+    public Task CancelRemoteCommand_WhileARemoteCommandRuns_StopsItWithoutAnError(string remoteCommand) => UiThread.Run(async () =>
     {
         _context.Git.Branches = [TestBranch.Local("main", isCurrent: true), TestBranch.Remote("origin", "topic")];
         using var workspace = await _context.OpenWorkspaceAsync();
@@ -47,12 +47,12 @@ public class WorkspaceViewModelTests
 
         workspace.IsRemoteRunning.Should().BeFalse();
         _context.ErrorBanner.HasMessage.Should().BeFalse();
-    }
+    });
 
     [Theory]
     [InlineData(-1, false)]
     [InlineData(0, true)]
-    public async Task StatusText_WhileALocalOperationRuns_AppearsOnlyAfterTheDelay(int millisecondsAfterTheDelay, bool shows)
+    public Task StatusText_WhileALocalOperationRuns_AppearsOnlyAfterTheDelay(int millisecondsAfterTheDelay, bool shows) => UiThread.Run(async () =>
     {
         using var workspace = await _context.OpenWorkspaceAsync();
         var holdStage = new TaskCompletionSource();
@@ -66,7 +66,7 @@ public class WorkspaceViewModelTests
 
         (textWhileRunning.Length > 0).Should().Be(shows);
         workspace.StatusText.Should().BeEmpty();
-    }
+    });
 
     [Fact]
     public async Task StatusText_WithAPushThatReportsAStep_ShowsItAtOnceWithItsPercentage()
@@ -87,7 +87,7 @@ public class WorkspaceViewModelTests
     }
 
     [Fact]
-    public async Task PullCommand_WhileItRuns_PausesTheWatcher()
+    public Task PullCommand_WhileItRuns_PausesTheWatcher() => UiThread.Run(async () =>
     {
         using var workspace = await _context.OpenWorkspaceAsync();
         var holdPull = new TaskCompletionSource();
@@ -100,7 +100,7 @@ public class WorkspaceViewModelTests
 
         pausedWhileRunning.Should().BeTrue();
         _context.FileWatcher.IsPaused.Should().BeFalse();
-    }
+    });
 
     [Fact]
     public async Task UnstagedChanges_AfterTheFileWatcherReportsAChange_ListsTheNewFile()
@@ -115,7 +115,7 @@ public class WorkspaceViewModelTests
 
     // The real git and the real watcher stand for a user who merges in a terminal while Branchy shows the repository.
     [Fact]
-    public async Task OperationInProgressText_AfterAMergeInATerminalStopsOnAConflict_ShowsMergingBesideTheBranch()
+    public Task OperationInProgressText_AfterAMergeInATerminalStopsOnAConflict_ShowsMergingBesideTheBranch() => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.CommitConflictingBranches();
@@ -140,5 +140,5 @@ public class WorkspaceViewModelTests
         await shown.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         workspace.OperationInProgressText.Should().Be("Merging");
         workspace.BranchText.Should().StartWith("main ");
-    }
+    });
 }

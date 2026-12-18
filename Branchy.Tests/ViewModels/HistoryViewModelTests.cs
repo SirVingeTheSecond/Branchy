@@ -14,7 +14,7 @@ public class HistoryViewModelTests
     private readonly ViewModelTestContext _context = new();
 
     [Fact]
-    public async Task History_WithSlowerEarlierLoad_ShowsOnlyTheLaterLoad()
+    public Task History_WithSlowerEarlierLoad_ShowsOnlyTheLaterLoad() => UiThread.Run(async () =>
     {
         _context.Git.Commits = [CommitOf("old")];
         var slowFirstLoad = new TaskCompletionSource();
@@ -30,7 +30,7 @@ public class HistoryViewModelTests
         await workspace.History.LatestLoad;
 
         workspace.History.Rows.Select(row => row.Commit.Id).Should().Equal("new");
-    }
+    });
 
     // The log fails after one commit more than the first page.
     // The selected commit of the open is not in the new log.
@@ -194,7 +194,7 @@ public class HistoryViewModelTests
     [Theory]
     [InlineData(false, new string[0])]
     [InlineData(true, new[] { "Adding main.txt" })]
-    public async Task History_OnUnbornBranch_ShowsTheWorkingTreeFirst(bool besideABranchWithCommits, string[] expectedCommits)
+    public Task History_OnUnbornBranch_ShowsTheWorkingTreeFirst(bool besideABranchWithCommits, string[] expectedCommits) => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         if (besideABranchWithCommits)
@@ -212,7 +212,7 @@ public class HistoryViewModelTests
 
         _context.ErrorBanner.Message.Should().BeNull();
         workspace.History.Rows.Select(row => row.Commit.Subject).Should().Equal(["Uncommitted changes", .. expectedCommits]);
-    }
+    });
 
     private static Commit CommitOf(string id) => new(id, id, [], "Author", DateTimeOffset.UnixEpoch, "Subject", []);
 

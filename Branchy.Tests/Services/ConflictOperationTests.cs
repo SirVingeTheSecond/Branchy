@@ -36,7 +36,7 @@ public class ConflictOperationTests : IDisposable
     [InlineData("UD", ConflictSide.Ours, "ours")]
     [InlineData("UD", ConflictSide.Theirs, null)]
     [InlineData("UU binary", ConflictSide.Theirs, "theirs\0")]
-    public async Task TakeSide_ForConflictKind_LeavesTheExpectedFile(string code, ConflictSide side, string? expectedContent)
+    public Task TakeSide_ForConflictKind_LeavesTheExpectedFile(string code, ConflictSide side, string? expectedContent) => UiThread.Run(async () =>
     {
         _repository.RunGit(["config", "core.autocrlf", "false"]);
         ArrangeConflict(code);
@@ -48,11 +48,11 @@ public class ConflictOperationTests : IDisposable
         _repository.RunGit(["ls-files", "--unmerged", "--", Path]).Should().BeEmpty();
         var fullPath = _repository.FullPath(Path);
         (File.Exists(fullPath) ? File.ReadAllText(fullPath) : null).Should().Be(expectedContent);
-    }
+    });
 
     // Git runs the tool's command line with sh and sets MERGED to the file.
     [Fact]
-    public async Task ResolveInMergeTool_WithAToolThatWritesTheFile_ResolvesIt()
+    public Task ResolveInMergeTool_WithAToolThatWritesTheFile_ResolvesIt() => UiThread.Run(async () =>
     {
         ArrangeConflict("UU");
         _repository.RunGit(["config", "merge.tool", "fake"]);
@@ -65,12 +65,12 @@ public class ConflictOperationTests : IDisposable
 
         repository.Snapshot.Status.Changes.Should().NotContain(change => change.Conflict != null);
         File.ReadAllText(_repository.FullPath(Path)).Trim().Should().Be("resolved");
-    }
+    });
 
     // A tool that leaves the file as it was makes git ask "Was the merge successful?" on standard input.
     // The run fails or succeeds but has to end.
     [Fact]
-    public async Task ResolveInMergeTool_WithAToolThatChangesNothing_EndsWithoutHanging()
+    public Task ResolveInMergeTool_WithAToolThatChangesNothing_EndsWithoutHanging() => UiThread.Run(async () =>
     {
         ArrangeConflict("UU");
         _repository.RunGit(["config", "merge.tool", "fake"]);
@@ -82,7 +82,7 @@ public class ConflictOperationTests : IDisposable
         var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
 
         finished.Should().BeSameAs(run);
-    }
+    });
 
     // Git detects a rename of a file with the same content on both sides.
     // Two different renames of x.txt make f.txt added by the side that renamed x.txt to it.
