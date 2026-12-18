@@ -5,8 +5,6 @@ namespace Branchy.Services;
 // Every git command of Branchy that changes a repository is created here with the areas it changes and the locks it waits for.
 public class GitOperation
 {
-    private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
-
     private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, RepositoryLocation, Action<GitProgress>, CancellationToken, Task> run)
     {
         Name = name;
@@ -135,17 +133,7 @@ public class GitOperation
     // Git keeps the stash after a pop that stops on a conflict.
     // The pop starts no operation in progress and Repository therefore throws its failure.
     public static GitOperation PopStash(StashEntry stash) =>
-        StashWrite("Popping stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, async (git, location) =>
-        {
-            try
-            {
-                await git.PopStashAsync(location.WorkingTree, stash.Index);
-            }
-            catch (GitException exception) when (exception.Kind == GitErrorKind.Conflict)
-            {
-                throw new InvalidOperationException($"{exception.Message}\n{StashKeptAfterConflict}", exception);
-            }
-        });
+        StashWrite("Popping stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, (git, location) => git.PopStashAsync(location.WorkingTree, stash.Index));
 
     public static GitOperation DropStash(StashEntry stash) =>
         StashWrite("Dropping stash", RepositoryArea.Stashes, stash, (git, location) => git.DropStashAsync(location.WorkingTree, stash.Index));

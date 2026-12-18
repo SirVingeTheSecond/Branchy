@@ -8,6 +8,8 @@ namespace Branchy.ViewModels;
 
 public partial class StashesViewModel : ViewModelBase
 {
+    private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
+
     private readonly Repository _repository;
     private readonly Func<Confirmation, Task<bool>> _confirm;
     private readonly Func<Task<StashRequest?>> _askStash;
@@ -24,7 +26,7 @@ public partial class StashesViewModel : ViewModelBase
         _askStash = askStash;
         StashCommand = CreateCommand(StashAsync, () => repository.Snapshot.Status.Changes.Count > 0);
         ApplyCommand = CreateCommand(() => repository.RunAsync(GitOperation.ApplyStash(SelectedStash!.Entry)), () => SelectedStash is not null);
-        PopCommand = CreateCommand(() => repository.RunAsync(GitOperation.PopStash(SelectedStash!.Entry)), () => SelectedStash is not null);
+        PopCommand = CreateCommand(PopAsync, () => SelectedStash is not null);
         DropCommand = CreateCommand(DropAsync, () => SelectedStash is not null);
         Update();
         repository.SnapshotChanged += Update;
@@ -63,6 +65,18 @@ public partial class StashesViewModel : ViewModelBase
         }
 
         await _repository.RunAsync(GitOperation.Stash(request));
+    }
+
+    private async Task PopAsync()
+    {
+        try
+        {
+            await _repository.RunAsync(GitOperation.PopStash(SelectedStash!.Entry));
+        }
+        catch (GitException exception) when (exception.Kind == GitErrorKind.Conflict)
+        {
+            ErrorBanner.Show($"{exception.Message}\n{StashKeptAfterConflict}");
+        }
     }
 
     // The stash is read before the question because a refresh can change the selection while the user decides.
