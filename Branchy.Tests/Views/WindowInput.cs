@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FluentAssertions;
 
 namespace Branchy.Tests.Views;
@@ -14,9 +15,14 @@ public static class WindowInput
 {
     private static readonly TimeSpan GitWait = TimeSpan.FromSeconds(20);
 
+    // Each pane view has its own name scope and the window's FindControl does not see into it.
+    public static TControl Find<TControl>(Window window, string name)
+        where TControl : Control =>
+        window.GetVisualDescendants().OfType<TControl>().Single(control => control.Name == name);
+
     public static void FocusRow(Window window, string listName, int index)
     {
-        var list = window.FindControl<TableView>(listName)!;
+        var list = Find<TableView>(window, listName);
         list.SelectedIndex = index;
         Dispatcher.UIThread.RunJobs();
         list.ContainerFromIndex(index)!.Focus(NavigationMethod.Tab);

@@ -38,20 +38,6 @@
     <Setter Property="IsTabStop" Value="False" />
   </Style>
 
-  <Style Selector="Separator.toolbar">
-    <Setter Property="Width" Value="1" />
-    <Setter Property="Height" Value="18" />
-    <Setter Property="Margin" Value="2,0" />
-    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-  </Style>
-
-  <!-- A button low enough to fit the fixed height of the status bar. -->
-  <Style Selector="Button.status">
-    <Setter Property="Height" Value="20" />
-    <Setter Property="Padding" Value="8,0" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-  </Style>
-
   <Style Selector="TextBlock.section">
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
@@ -65,10 +51,26 @@
     <Setter Property="TextAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button.icon">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="4" />
+  <Style Selector="TextBlock.dimmed">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+  </Style>
+
+  <!-- A small window that asks one question over the main window. -->
+  <Style Selector="Window.dialog">
+    <Setter Property="Width" Value="420" />
+    <Setter Property="SizeToContent" Value="Height" />
+    <Setter Property="CanResize" Value="False" />
+    <Setter Property="ShowInTaskbar" Value="False" />
+    <Setter Property="WindowStartupLocation" Value="CenterOwner" />
+  </Style>
+
+  <Style Selector="Window.dialog > StackPanel">
+    <Setter Property="Margin" Value="12" />
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+
+  <Style Selector="Window.dialog Button">
+    <Setter Property="MinWidth" Value="75" />
   </Style>
 
   <!-- Windows marks the default command of a context menu in bold. -->
@@ -99,16 +101,11 @@
   </Style>
 
   <Style Selector="ListBox.diff Border.added">
-    <Setter Property="Background" Value="{DynamicResource DiffAddedBackgroundBrush}" />
+    <Setter Property="Background" Value="{StaticResource DiffAddedBackgroundBrush}" />
   </Style>
 
   <Style Selector="ListBox.diff Border.removed">
-    <Setter Property="Background" Value="{DynamicResource DiffRemovedBackgroundBrush}" />
-  </Style>
-
-  <!-- File header lines, hunk headers and the marker of a missing newline. -->
-  <Style Selector="ListBox.diff TextBlock.dimmed">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+    <Setter Property="Background" Value="{StaticResource DiffRemovedBackgroundBrush}" />
   </Style>
 
   <!-- The graph of each row of the history joins the rows above and below it. -->
@@ -151,10 +148,5 @@
   <Style Selector="Border.label.tag">
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
     <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
-  <!-- Remote branches are dimmed to set them apart from the local branches. -->
-  <Style Selector="TextBlock.remote">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
   </Style>
 </Styles>

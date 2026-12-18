@@ -3,9 +3,9 @@ using Avalonia.Input;
 namespace Branchy.Views;
 
 /// <summary>
-/// The shortcut keys that work anywhere in the main window.
-/// The main window binds each gesture to its command and its menu item shows the same gesture.
-/// Keys that act on the selected row of a list are bound on that list.
+/// The shortcut keys of the main window that a menu item shows beside its command.
+/// The window binds the keys that work anywhere.
+/// A list binds the keys that act on its selected row.
 /// </summary>
 public static class Shortcuts
 {
@@ -26,4 +26,12 @@ public static class Shortcuts
     // SourceGit uses the same key.
     // Ctrl+B is bold in a text editor and Branchy formats no text.
     public static KeyGesture NewBranch { get; } = new(Key.B, KeyModifiers.Control);
+
+    public static KeyGesture Rename { get; } = new(Key.F2);
+
+    public static KeyGesture Delete { get; } = new(Key.Delete, KeyModifiers.Shift);
+
+    public static KeyGesture StageLines { get; } = new(Key.S);
+
+    public static KeyGesture UnstageLines { get; } = new(Key.U);
 }

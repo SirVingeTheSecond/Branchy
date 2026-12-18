@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             x:Class="Branchy.Views.CommitView"
+             x:DataType="vm:CommitViewModel">
+  <DockPanel>
+    <Button DockPanel.Dock="Bottom" Content="Commit" HorizontalAlignment="Right" Margin="4" Command="{Binding CommitCommand}" />
+    <TextBox AcceptsReturn="True" TextWrapping="Wrap" Margin="4,4,4,0" Text="{Binding Message}" />
+  </DockPanel>
+</UserControl>

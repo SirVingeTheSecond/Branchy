@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
+             x:Class="Branchy.Views.StashesView"
+             x:DataType="vm:StashesViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="8,2,4,2">
+      <TextBlock Classes="section" Text="{Binding Stashes.Count, StringFormat='Stashes ({0})'}" />
+    </Border>
+    <Panel>
+      <TableView Name="StashList"
+                 ItemsSource="{Binding Stashes}"
+                 SelectedItem="{Binding SelectedStash}">
+        <TableView.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding PopCommand}" />
+          <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DropCommand}" />
+        </TableView.KeyBindings>
+        <TableView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="_Apply" Command="{Binding ApplyCommand}" />
+            <MenuItem Header="_Pop" Classes="default" Command="{Binding PopCommand}" />
+            <MenuItem Header="_Drop..." Command="{Binding DropCommand}" />
+          </ContextMenu>
+        </TableView.ContextMenu>
+        <TableView.Columns>
+          <TableViewColumn Header="Message" Width="*" Binding="{Binding Entry.Message}" />
+          <TableViewColumn Header="Date" Width="Auto" Binding="{Binding DateText}" />
+        </TableView.Columns>
+      </TableView>
+      <TextBlock Classes="placeholder" Text="No stashes" IsVisible="{Binding !Stashes.Count}" />
+    </Panel>
+  </DockPanel>
+</UserControl>

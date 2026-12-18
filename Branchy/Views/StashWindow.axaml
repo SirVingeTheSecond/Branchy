@@ -2,18 +2,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Branchy.Views.StashWindow"
         Title="Stash"
-        Width="420"
-        SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
-  <StackPanel Margin="12" Spacing="8">
+        Classes="dialog">
+  <StackPanel>
     <TextBlock Text="Message" />
     <TextBox x:Name="MessageBox" PlaceholderText="WIP on the current branch" />
     <CheckBox x:Name="IncludeUntrackedBox" Content="Include _untracked files" IsChecked="True" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="Stash" MinWidth="75" IsDefault="True" Click="OnStash" />
-      <Button Content="Cancel" MinWidth="75" IsCancel="True" Click="OnCancel" />
+      <Button Content="Stash" IsDefault="True" Click="OnStash" />
+      <Button Content="Cancel" IsCancel="True" Click="OnCancel" />
     </StackPanel>
   </StackPanel>
 </Window>

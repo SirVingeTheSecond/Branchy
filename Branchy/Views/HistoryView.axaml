@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
+             xmlns:models="clr-namespace:Branchy.Models"
+             x:Class="Branchy.Views.HistoryView"
+             x:DataType="vm:HistoryViewModel">
+  <Panel>
+    <TableView Name="HistoryList"
+               Classes="history"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow}">
+      <TableView.Columns>
+        <TableViewColumn Header="Graph"
+                         MinWidth="{StaticResource GraphColumnMinWidth}"
+                         HorizontalContentAlignment="Stretch"
+                         Width="{Binding #HistoryList.((vm:HistoryViewModel)DataContext).LaneCount, Converter={x:Static views:CommitGraphCell.ColumnWidthOfLanes}}">
+          <TableViewColumn.CellTemplate>
+            <DataTemplate x:DataType="vm:HistoryRowViewModel">
+              <views:CommitGraphCell Row="{Binding Graph}" />
+            </DataTemplate>
+          </TableViewColumn.CellTemplate>
+        </TableViewColumn>
+        <TableViewColumn Header="Message" Width="*">
+          <TableViewColumn.CellTemplate>
+            <DataTemplate x:DataType="vm:HistoryRowViewModel">
+              <DockPanel>
+                <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Commit.Labels}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:CommitLabel">
+                      <Border Classes="label" Classes.head="{Binding IsHead}" Classes.tag="{Binding IsTag}">
+                        <TextBlock Text="{Binding Name}" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Commit.Subject}" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </TableViewColumn.CellTemplate>
+        </TableViewColumn>
+        <TableViewColumn Header="Author" Width="140" Binding="{Binding Commit.AuthorName}" />
+        <TableViewColumn Header="Date" Width="130" Binding="{Binding DateText}" />
+        <TableViewColumn Header="Id" Width="70" Binding="{Binding Commit.ShortId}" />
+      </TableView.Columns>
+    </TableView>
+    <TextBlock Classes="placeholder" Text="No commits yet" IsVisible="{Binding IsEmpty}" />
+  </Panel>
+</UserControl>

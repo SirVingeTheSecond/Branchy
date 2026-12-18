@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
+             x:Class="Branchy.Views.BranchesView"
+             x:DataType="vm:BranchesViewModel">
+  <TableView Name="BranchList"
+             ItemsSource="{Binding Branches}"
+             SelectedItem="{Binding SelectedBranch}"
+             DoubleTapped="OnBranchListDoubleTapped">
+    <TableView.KeyBindings>
+      <KeyBinding Gesture="Enter" Command="{Binding SwitchCommand}" />
+      <KeyBinding Gesture="{x:Static views:Shortcuts.Rename}" Command="{Binding RenameCommand}" />
+      <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DeleteCommand}" />
+    </TableView.KeyBindings>
+    <TableView.ContextMenu>
+      <ContextMenu>
+        <MenuItem Header="_Switch" Classes="default" Command="{Binding SwitchCommand}" />
+        <MenuItem Header="New _branch from here..." Command="{Binding NewBranchFromSelectedCommand}" />
+        <MenuItem Header="_Rename..." Command="{Binding RenameCommand}" InputGesture="{x:Static views:Shortcuts.Rename}" />
+        <MenuItem Header="_Delete..." Command="{Binding DeleteCommand}" InputGesture="{x:Static views:Shortcuts.Delete}" />
+        <MenuItem Header="{Binding MergeHeader}" Command="{Binding MergeCommand}" />
+      </ContextMenu>
+    </TableView.ContextMenu>
+    <TableView.Columns>
+      <TableViewColumn Width="20">
+        <TableViewColumn.CellTemplate>
+          <DataTemplate x:DataType="vm:BranchViewModel">
+            <TextBlock Text="&#x2713;" HorizontalAlignment="Center" IsVisible="{Binding Branch.IsCurrent}" ToolTip.Tip="Current branch" />
+          </DataTemplate>
+        </TableViewColumn.CellTemplate>
+      </TableViewColumn>
+      <TableViewColumn Header="Name" Width="*">
+        <TableViewColumn.CellTemplate>
+          <DataTemplate x:DataType="vm:BranchViewModel">
+            <TextBlock Text="{Binding Branch.Name}" Classes.dimmed="{Binding Branch.IsRemote}" />
+          </DataTemplate>
+        </TableViewColumn.CellTemplate>
+      </TableViewColumn>
+    </TableView.Columns>
+  </TableView>
+</UserControl>

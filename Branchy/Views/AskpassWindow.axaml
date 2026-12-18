@@ -2,19 +2,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Branchy.Views.AskpassWindow"
         Title="Branchy"
-        Width="420"
-        SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
-  <StackPanel Margin="12" Spacing="8">
+        Classes="dialog">
+  <StackPanel>
     <TextBlock x:Name="PromptText" TextWrapping="Wrap" />
     <TextBox x:Name="AnswerBox" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button x:Name="OkButton" Content="OK" MinWidth="75" Click="OnOk" />
-      <Button x:Name="YesButton" Content="Yes" MinWidth="75" Click="OnYes" />
-      <Button x:Name="NoButton" Content="No" MinWidth="75" Click="OnNo" />
-      <Button x:Name="CancelButton" Content="Cancel" MinWidth="75" IsCancel="True" Click="OnCancel" />
+      <Button x:Name="OkButton" Content="OK" Click="OnOk" />
+      <Button x:Name="YesButton" Content="Yes" Click="OnYes" />
+      <Button x:Name="NoButton" Content="No" Click="OnNo" />
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" Click="OnCancel" />
     </StackPanel>
   </StackPanel>
 </Window>

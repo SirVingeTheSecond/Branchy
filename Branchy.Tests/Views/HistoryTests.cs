@@ -122,7 +122,7 @@ public class HistoryTests : IDisposable
                 viewModel.OpenRecentCommand.Execute(AppContext.BaseDirectory);
                 WindowInput.WaitUntil(() => viewModel.Workspace?.History.Rows.Count == commits.Count);
                 var history = viewModel.Workspace!.History;
-                var list = window.FindControl<TableView>("HistoryList")!;
+                var list = WindowInput.Find<TableView>(window, "HistoryList");
                 list.ScrollIntoView(SelectedIndex);
                 history.SelectedRow = history.Rows[SelectedIndex];
                 Dispatcher.UIThread.RunJobs();

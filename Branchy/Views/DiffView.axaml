@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
+             x:Class="Branchy.Views.DiffView"
+             x:DataType="vm:DiffViewModel">
+  <Panel>
+    <TextBlock Classes="placeholder" Text="Select a file to see its diff" IsVisible="{Binding !HasFile}" />
+    <DockPanel IsVisible="{Binding HasFile}">
+      <TextBlock DockPanel.Dock="Top"
+                 Classes="section"
+                 Margin="6,2"
+                 Text="{Binding LineNote}"
+                 IsVisible="{Binding LineNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Panel>
+        <ListBox Name="DiffLines"
+                 Classes="diff"
+                 ItemsSource="{Binding Lines}"
+                 Selection="{Binding Selection}"
+                 SelectionMode="Multiple"
+                 KeyDown="OnDiffLinesKeyDown">
+          <ListBox.KeyBindings>
+            <KeyBinding Gesture="{x:Static views:Shortcuts.StageLines}" Command="{Binding StageLinesCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.UnstageLines}" Command="{Binding UnstageLinesCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DiscardLinesCommand}" />
+          </ListBox.KeyBindings>
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="_Stage lines" Command="{Binding StageLinesCommand}" InputGesture="{x:Static views:Shortcuts.StageLines}" />
+              <MenuItem Header="_Unstage lines" Command="{Binding UnstageLinesCommand}" InputGesture="{x:Static views:Shortcuts.UnstageLines}" />
+              <MenuItem Header="_Discard lines..." Command="{Binding DiscardLinesCommand}" InputGesture="{x:Static views:Shortcuts.Delete}" />
+              <Separator />
+              <MenuItem Header="_Copy" Click="OnCopyDiffLinesClick" InputGesture="Ctrl+C" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DiffLineViewModel">
+              <Border Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                <TextBlock Text="{Binding Text}" Classes.dimmed="{Binding IsDimmed}" />
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" Spacing="8">
+          <TextBlock Classes="placeholder" Text="{Binding Message}" />
+          <Button Content="Show diff" HorizontalAlignment="Center" Command="{Binding ShowLargeDiffCommand}" IsVisible="{Binding IsLargeDiffHidden}" />
+        </StackPanel>
+      </Panel>
+    </DockPanel>
+  </Panel>
+</UserControl>

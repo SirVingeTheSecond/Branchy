@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Branchy.ViewModels"
+             xmlns:views="clr-namespace:Branchy.Views"
+             x:Class="Branchy.Views.ChangesView"
+             x:DataType="vm:ChangesViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0,1,0,0" Padding="4">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button Content="Stage" Command="{Binding StageCommand}" />
+        <Button Content="Unstage" Command="{Binding UnstageCommand}" />
+        <Button Content="Discard..." Command="{Binding DiscardCommand}" ToolTip.Tip="Throw away the unstaged changes to this file" />
+      </StackPanel>
+    </Border>
+    <!-- The conflicts have a list of their own because Stage and Discard of the unstaged list mean something else for them. -->
+    <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasConflicts}">
+      <TextBlock DockPanel.Dock="Top" Classes="section" Margin="8,6,4,6" Text="{Binding ConflictedChanges.Count, StringFormat='Conflicts ({0})'}" />
+      <TableView Name="ConflictList" MaxHeight="160" ItemsSource="{Binding ConflictedChanges}" SelectedItem="{Binding SelectedConflictedChange}">
+        <TableView.KeyBindings>
+          <KeyBinding Gesture="Space" Command="{Binding MarkResolvedCommand}" />
+          <KeyBinding Gesture="Enter" Command="{Binding OpenFileCommand}" />
+        </TableView.KeyBindings>
+        <TableView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Take _ours" Command="{Binding TakeOursCommand}" ToolTip.Tip="{Binding TakeOursToolTip}" />
+            <MenuItem Header="Take _theirs" Command="{Binding TakeTheirsCommand}" ToolTip.Tip="{Binding TakeTheirsToolTip}" />
+            <MenuItem Header="_Mark resolved..." Command="{Binding MarkResolvedCommand}" />
+            <MenuItem Header="Open _file" Classes="default" Command="{Binding OpenFileCommand}" />
+            <MenuItem Header="Open in merge too_l" Command="{Binding OpenInMergeToolCommand}" />
+          </ContextMenu>
+        </TableView.ContextMenu>
+        <TableView.Columns>
+          <TableViewColumn Header="Conflict" Width="110" Binding="{Binding ConflictText}" />
+          <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+          <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+        </TableView.Columns>
+      </TableView>
+    </DockPanel>
+    <!-- Each list has its own columns because a TableViewColumn belongs to one TableView only. -->
+    <Grid RowDefinitions="Auto,*,Auto,Auto,*">
+      <DockPanel Margin="8,2,4,2">
+        <Button DockPanel.Dock="Right" Content="Unstage all" Command="{Binding UnstageAllCommand}" />
+        <TextBlock Classes="section" Text="{Binding StagedChanges.Count, StringFormat='Staged ({0})'}" />
+      </DockPanel>
+      <TableView Grid.Row="1" Name="StagedList" ItemsSource="{Binding StagedChanges}" SelectedItem="{Binding SelectedStagedChange}">
+        <TableView.KeyBindings>
+          <KeyBinding Gesture="Space" Command="{Binding UnstageCommand}" />
+          <KeyBinding Gesture="Enter" Command="{Binding UnstageCommand}" />
+        </TableView.KeyBindings>
+        <TableView.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="_Unstage" Classes="default" Command="{Binding UnstageCommand}" />
+          </ContextMenu>
+        </TableView.ContextMenu>
+        <TableView.Columns>
+          <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+          <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+          <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+        </TableView.Columns>
+      </TableView>
+      <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+      <DockPanel Grid.Row="3" Margin="8,2,4,2">
+        <Button DockPanel.Dock="Right" Content="Stage all" Command="{Binding StageAllCommand}" />
+        <TextBlock Classes="section" Text="{Binding UnstagedChanges.Count, StringFormat='Unstaged ({0})'}" />
+      </DockPanel>
+      <Panel Grid.Row="4">
+        <TableView Name="UnstagedList" ItemsSource="{Binding UnstagedChanges}" SelectedItem="{Binding SelectedUnstagedChange}">
+          <TableView.KeyBindings>
+            <KeyBinding Gesture="Space" Command="{Binding StageCommand}" />
+            <KeyBinding Gesture="Enter" Command="{Binding StageCommand}" />
+            <KeyBinding Gesture="{x:Static views:Shortcuts.Delete}" Command="{Binding DiscardCommand}" />
+          </TableView.KeyBindings>
+          <TableView.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="_Stage" Classes="default" Command="{Binding StageCommand}" />
+              <MenuItem Header="_Discard..." Command="{Binding DiscardCommand}" />
+            </ContextMenu>
+          </TableView.ContextMenu>
+          <TableView.Columns>
+            <TableViewColumn Header="Status" Width="50" Binding="{Binding KindLetter}" />
+            <TableViewColumn Header="Name" Width="*" Binding="{Binding FileName}" />
+            <TableViewColumn Header="Folder" Width="*" Binding="{Binding Folder}" />
+          </TableView.Columns>
+        </TableView>
+        <TextBlock Classes="placeholder" Text="Working tree clean" IsVisible="{Binding IsClean}" />
+      </Panel>
+    </Grid>
+  </DockPanel>
+</UserControl>

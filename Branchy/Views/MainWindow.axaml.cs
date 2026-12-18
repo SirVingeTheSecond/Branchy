@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -18,13 +17,15 @@ public partial class MainWindow : Window
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private CommandLogWindow? _commandLogWindow;
-    private Control? _lastFocusedList;
+    private ListBox? _lastFocusedList;
 
     // Avalonia's XAML loader needs a constructor without parameters.
     // The settings therefore come through a required property.
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(SelectingItemsControl.SelectionChangedEvent, OnListSelectionChanged);
+        AddHandler(GotFocusEvent, OnListGotFocus);
 
         Opened += (_, _) => RestoreWindowState();
         PositionChanged += (_, _) => RememberNormalBounds();
@@ -114,7 +115,17 @@ public partial class MainWindow : Window
         _commandLogWindow.Show(this);
     }
 
-    private void OnListGotFocus(object? sender, FocusChangedEventArgs args) => _lastFocusedList = (Control)sender!;
+    // A TableView is a ListBox.
+    // A menu and a combo box select items too and are not lists.
+    private static ListBox? ListOf(object? source) => (source as Visual)?.FindAncestorOfType<ListBox>(includeSelf: true);
+
+    private void OnListGotFocus(object? sender, FocusChangedEventArgs args)
+    {
+        if (ListOf(args.Source) is { } list)
+        {
+            _lastFocusedList = list;
+        }
+    }
 
     // A refresh replaces the items of a list and removes the focused row with them.
     // No control has the keyboard focus then and the selected row takes it so the keys keep working in the list.
@@ -122,44 +133,15 @@ public partial class MainWindow : Window
     // Only the list that had the focus last takes it back so that the keys keep working where the user was.
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
-        var list = (SelectingItemsControl)sender!;
+        if (args.Source is not ListBox list)
+        {
+            return;
+        }
+
         var hadFocusLast = _lastFocusedList is null || _lastFocusedList == list;
         if (list.SelectedItem is { } item && hadFocusLast && FocusManager?.GetFocusedElement() is null)
         {
             Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
-        }
-    }
-
-    // The diff pane's list copies with the platform's copy keys, such as Ctrl+C on Windows.
-    private async void OnDiffLinesKeyDown(object? sender, KeyEventArgs args)
-    {
-        var copyGestures = Application.Current?.PlatformSettings?.HotkeyConfiguration.Copy ?? [];
-        if (copyGestures.Any(gesture => gesture.Matches(args)))
-        {
-            args.Handled = true;
-            await CopySelectedDiffLinesAsync();
-        }
-    }
-
-    private async void OnCopyDiffLinesClick(object? sender, RoutedEventArgs args) => await CopySelectedDiffLinesAsync();
-
-    private async Task CopySelectedDiffLinesAsync()
-    {
-        if (DiffLines.DataContext is DiffViewModel diff && Clipboard is { } clipboard)
-        {
-            await clipboard.SetTextAsync(diff.SelectedText);
-        }
-    }
-
-    // Avalonia has no command binding for a double tap.
-    // A double tap on the column headers switches nothing.
-    // Execute runs the command without asking CanExecute.
-    private void OnBranchListDoubleTapped(object? sender, TappedEventArgs args)
-    {
-        var isOnRow = (args.Source as Visual)?.FindAncestorOfType<TableViewRow>(includeSelf: true) is not null;
-        if (isOnRow && sender is TableView { DataContext: BranchesViewModel branches } && branches.SwitchCommand.CanExecute(null))
-        {
-            branches.SwitchCommand.Execute(null);
         }
     }
 }

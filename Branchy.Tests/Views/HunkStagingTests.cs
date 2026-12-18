@@ -60,7 +60,7 @@ public class HunkStagingTests : IDisposable
                 var diff = viewModel.Workspace!.Diff;
                 WindowInput.FocusRow(window, "UnstagedList", 0);
                 WindowInput.WaitUntil(() => diff.Lines.Count > 0);
-                var diffLines = window.FindControl<ListBox>("DiffLines")!;
+                var diffLines = WindowInput.Find<ListBox>(window, "DiffLines");
                 diffLines.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
 
                 for (var row = 0; row < 6; row++)
