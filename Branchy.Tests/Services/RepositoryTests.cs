@@ -29,7 +29,7 @@ public class RepositoryTests
     public Task RunAsync_WithAConflict_PublishesTheStatusAndThrowsOnlyWithoutAnOperationInProgress(OperationInProgress operation, bool throws) => UiThread.Run(async () =>
     {
         var repository = await OpenAsync();
-        var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Conflicted, IsStaged: false)] };
+        var conflictedStatus = _git.Status with { Changes = [new FileChange("file.txt", FileChangeKind.Modified, IsStaged: false, Conflict: ConflictKind.BothModified)] };
         var stoppedHead = _git.Head with { OperationInProgress = operation };
         _git.Status = conflictedStatus;
         _git.Head = stoppedHead;

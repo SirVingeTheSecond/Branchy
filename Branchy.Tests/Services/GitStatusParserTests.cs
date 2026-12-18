@@ -24,13 +24,13 @@ public class GitStatusParserTests
     [InlineData("1 .M N... 100644 100644 100644 aaaaaaa bbbbbbb src/File.cs", "src/File.cs Modified unstaged")]
     [InlineData("1 MM N... 100644 100644 100644 aaaaaaa bbbbbbb File.cs", "File.cs Modified staged | File.cs Modified unstaged")]
     [InlineData("2 R. N... 100644 100644 100644 aaaaaaa aaaaaaa R100 new name.txt\0old name.txt\0? other.txt", "new name.txt Renamed staged old name.txt | other.txt Untracked unstaged")]
-    [InlineData("u UU N... 100644 100644 100644 100644 df967b9 ba2906d c774709 a.txt", "a.txt Conflicted unstaged BothModified")]
-    [InlineData("u AA N... 000000 100644 100644 100644 0000000 ba2906d c774709 a.txt", "a.txt Conflicted unstaged BothAdded")]
-    [InlineData("u DD N... 100644 000000 000000 000000 df967b9 0000000 0000000 a.txt", "a.txt Conflicted unstaged BothDeleted")]
-    [InlineData("u AU N... 000000 100644 000000 100644 0000000 df967b9 0000000 a.txt", "a.txt Conflicted unstaged AddedByUs")]
-    [InlineData("u UA N... 000000 000000 100644 100644 0000000 0000000 df967b9 a.txt", "a.txt Conflicted unstaged AddedByThem")]
-    [InlineData("u DU N... 100644 000000 100644 100644 df967b9 0000000 c774709 a.txt", "a.txt Conflicted unstaged DeletedByUs")]
-    [InlineData("u UD N... 100644 100644 000000 100644 df967b9 ba2906d 0000000 a.txt", "a.txt Conflicted unstaged DeletedByThem")]
+    [InlineData("u UU N... 100644 100644 100644 100644 df967b9 ba2906d c774709 a.txt", "a.txt Modified unstaged BothModified")]
+    [InlineData("u AA N... 000000 100644 100644 100644 0000000 ba2906d c774709 a.txt", "a.txt Modified unstaged BothAdded")]
+    [InlineData("u DD N... 100644 000000 000000 000000 df967b9 0000000 0000000 a.txt", "a.txt Modified unstaged BothDeleted")]
+    [InlineData("u AU N... 000000 100644 000000 100644 0000000 df967b9 0000000 a.txt", "a.txt Modified unstaged AddedByUs")]
+    [InlineData("u UA N... 000000 000000 100644 100644 0000000 0000000 df967b9 a.txt", "a.txt Modified unstaged AddedByThem")]
+    [InlineData("u DU N... 100644 000000 100644 100644 df967b9 0000000 c774709 a.txt", "a.txt Modified unstaged DeletedByUs")]
+    [InlineData("u UD N... 100644 100644 000000 100644 df967b9 ba2906d 0000000 a.txt", "a.txt Modified unstaged DeletedByThem")]
     public void Parse_WithEntries_ReadsTheChanges(string entries, string expected)
     {
         var status = GitStatusParser.Parse(BranchHead + entries + '\0');

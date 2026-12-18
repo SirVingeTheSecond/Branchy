@@ -120,7 +120,7 @@ public static class GitStatusParser
             "UD" => ConflictKind.DeletedByThem,
             _ => throw new FormatException($"Unknown conflict code in git status entry: {entry}")
         };
-        return new FileChange(fields[^1], FileChangeKind.Conflicted, IsStaged: false, Conflict: conflict);
+        return new FileChange(fields[^1], FileChangeKind.Modified, IsStaged: false, Conflict: conflict);
     }
 
     // The split stops at the field before the path because a path can contain spaces.

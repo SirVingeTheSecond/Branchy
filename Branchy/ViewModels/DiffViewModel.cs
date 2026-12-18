@@ -74,7 +74,7 @@ public partial class DiffViewModel : ViewModelBase
     // An invalid UTF-8 byte would be written back as U+FFFD.
     private FileChange? ChangeOfSelectedLines =>
         HasFile
-        && _shown is { TextFile: not null, IsUtf8: true, Source: DiffSource.WorkingTreeFile { Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added } change } }
+        && _shown is { TextFile: not null, IsUtf8: true, Source: DiffSource.WorkingTreeFile { Change: { Kind: FileChangeKind.Modified or FileChangeKind.Added, Conflict: null } change } }
         && !SelectedLines().IsEmpty
             ? change
             : null;

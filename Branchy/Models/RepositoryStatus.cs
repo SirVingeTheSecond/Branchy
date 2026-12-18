@@ -6,8 +6,7 @@ public enum FileChangeKind
     Added,
     Deleted,
     Renamed,
-    Untracked,
-    Conflicted
+    Untracked
 }
 
 public enum ConflictKind
@@ -22,6 +21,7 @@ public enum ConflictKind
 }
 
 // Both the staged and the unstaged change of a renamed file have the OriginalPath.
+// A conflicted file has the kind Modified and a Conflict.
 public record FileChange(string Path, FileChangeKind Kind, bool IsStaged, string? OriginalPath = null, ConflictKind? Conflict = null);
 
 // Both are 0 for a branch without an upstream and for a detached HEAD.

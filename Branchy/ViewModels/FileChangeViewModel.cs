@@ -2,8 +2,11 @@ using Branchy.Models;
 
 namespace Branchy.ViewModels;
 
-public class FileChangeViewModel(FileChange change) : FileRowViewModel(change.Path, change.Kind)
+public class FileChangeViewModel(FileChange change)
+    : FileRowViewModel(change.Path, change.Conflict is null ? LetterOf(change.Kind) : ConflictLetter)
 {
+    private const string ConflictLetter = "U";
+
     public FileChange Change { get; } = change;
 
     public DiffSource Source { get; } = new DiffSource.WorkingTreeFile(change);
