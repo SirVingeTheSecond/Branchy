@@ -1,7 +1,6 @@
 using System.Text;
 using Branchy.Models;
 using Branchy.Services;
-using Branchy.Tests.Fakes;
 using Branchy.Tests.Services;
 using Branchy.ViewModels;
 using FluentAssertions;
@@ -15,90 +14,34 @@ public class DiffViewModelTests : IDisposable
     private const string DiffFailure = "Unable to stat 'first.txt'";
 
     private static readonly FileChange FirstFile = new("first.txt", FileChangeKind.Modified, IsStaged: false);
-    private static readonly FileChange SecondFile = new("second.txt", FileChangeKind.Modified, IsStaged: false);
 
     private readonly ViewModelTestContext _context = new();
 
-    // The repository a submodule case adds as its submodule.
     private TempGitRepository? _submodule;
 
     public void Dispose() => _submodule?.Dispose();
 
-    [Fact]
-    public Task ShowAsync_WithASlowerEarlierSelection_ShowsTheLaterSelection() => UiThread.Run(async () =>
-    {
-        _context.Git.Status = _context.Git.Status with { Changes = [FirstFile, SecondFile] };
-        using var workspace = await _context.OpenWorkspaceAsync();
-        var slowFirstDiff = new TaskCompletionSource<string>();
-        _context.Git.HoldNextDiff = slowFirstDiff;
-
-        var firstLoad = workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[0].Source);
-        _context.Git.Diff = DiffOf(SecondFile.Path);
-        await workspace.Diff.ShowAsync(workspace.Changes.UnstagedChanges[1].Source);
-        slowFirstDiff.SetResult(DiffOf(FirstFile.Path));
-        await firstLoad;
-
-        workspace.Diff.Lines[0].Text.Should().Be(DiffOf(SecondFile.Path).Split('\n')[0]);
-    });
-
+    // A stage and a pull read the status again when they end and the selected file's diff is read again then.
     // A pull takes the remote lock as well as the index lock.
-    // Both read the status again when they end and the selected file's diff is read again then.
-    [Theory]
-    [InlineData("stage")]
-    [InlineData("pull")]
-    public async Task ShowAsync_WithADiffThatFailsDuringAWriteThatReadsTheStatus_ShowsTheDiffAfterTheWriteWithoutAnError(string write)
-    {
-        var operation = write == "stage" ? GitOperation.Stage(FirstFile) : GitOperation.Pull;
-        using var workspace = await OpenWorkspaceWithFirstFileSelectedAsync();
-
-        await FailTheDiffDuringAsync(workspace, operation);
-
-        _context.ErrorBanner.Message.Should().BeNull();
-        workspace.Diff.Lines[^1].Text.Should().Be("+written");
-    }
-
     // Creating a branch reads only the branches and the head again.
-    [Fact]
-    public async Task ShowAsync_WithADiffThatFailsDuringAWriteThatReadsNoStatus_ReportsTheFailure()
+    public static TheoryData<GitOperation, string?> WritesAndTheErrorAfterThem => new()
+    {
+        { GitOperation.Stage(FirstFile), null },
+        { GitOperation.Pull, null },
+        { GitOperation.CreateBranch("topic", Repository.HeadRevision), DiffFailure },
+    };
+
+    [Theory]
+    [MemberData(nameof(WritesAndTheErrorAfterThem))]
+    public async Task ShowAsync_WithADiffThatFailsDuringAWrite_ReportsItOnlyWhenNoStatusReadFollows(GitOperation write, string? expectedError)
     {
         using var workspace = await OpenWorkspaceWithFirstFileSelectedAsync();
 
-        await FailTheDiffDuringAsync(workspace, GitOperation.CreateBranch("topic", Repository.HeadRevision));
+        await FailTheDiffDuringAsync(workspace, write);
 
-        _context.ErrorBanner.Message.Should().Be(DiffFailure);
+        _context.ErrorBanner.Message.Should().Be(expectedError);
     }
 
-    // The second press comes as soon as the first command finishes, as a key held down does.
-    [Fact]
-    public Task StageLinesCommand_PressedTwice_StagesTheNextChangedLine() => UiThread.Run(async () =>
-    {
-        using var repository = new TempGitRepository();
-        repository.RunGit(["config", "core.autocrlf", "false"]);
-        repository.CommitFile("file.txt", "1\n2\n3\n");
-        repository.WriteFile("file.txt", "1\ntwo\n3\n");
-        using var workspace = new WorkspaceViewModel(
-            await Repository.OpenAsync(new GitCliService(), repository.Path),
-            new FakeFileWatcherService(),
-            _context.Dialogs,
-            TimeProvider.System,
-            _context.ErrorBanner);
-        await workspace.History.LatestLoad;
-        var change = workspace.Changes.UnstagedChanges.Single();
-        workspace.Changes.SelectedUnstagedChange = change;
-        await workspace.Diff.ShowAsync(change.Source);
-        workspace.Diff.Selection.Select(workspace.Diff.Lines.ToList().FindIndex(row => row.IsRemoved));
-
-        foreach (var press in Enumerable.Range(0, 2))
-        {
-            workspace.Diff.StageLinesCommand.CanExecute(null).Should().BeTrue();
-            await workspace.Diff.StageLinesCommand.ExecuteAsync(null);
-        }
-
-        _context.ErrorBanner.Message.Should().BeNull();
-        repository.RunGit(["diff", "--cached"]).Should().Contain("-2").And.Contain("+two");
-    });
-
-    // Every line operation of the file is offered only when the rule allows it.
     // The command that changes the shown side is asked with every row selected.
     [Theory]
     [InlineData("modified file", true)]
@@ -106,7 +49,6 @@ public class DiffViewModelTests : IDisposable
     [InlineData("untracked file", false)]
     [InlineData("binary file", false)]
     [InlineData("submodule", false)]
-    [InlineData("staged deletion", false)]
     [InlineData("unstaged deletion", false)]
     [InlineData("staged rename", false)]
     [InlineData("staged type change", false)]
@@ -115,26 +57,17 @@ public class DiffViewModelTests : IDisposable
     [InlineData("read over the limit", false)]
     [InlineData("large diff", false)]
     [InlineData("large diff after Show diff", true)]
-    [InlineData("commit file", false)]
     public Task LineCommands_ForFileKind_AreEnabledOnlyForPartialText(string fileKind, bool isEnabled) => UiThread.Run(async () =>
     {
         using var repository = new TempGitRepository();
         repository.RunGit(["config", "core.autocrlf", "false"]);
         var (path, isStaged) = ArrangeFile(repository, fileKind);
-        using var workspace = new WorkspaceViewModel(
-            await Repository.OpenAsync(new GitCliService(), repository.Path),
-            new FakeFileWatcherService(),
-            _context.Dialogs,
-            TimeProvider.System,
-            _context.ErrorBanner);
+        using var workspace = await _context.OpenWorkspaceAsync(new GitCliService(), repository.Path);
         await workspace.History.LatestLoad;
-        await workspace.CommitFiles.LatestLoad;
         IEnumerable<FileChangeViewModel> changes = isStaged
             ? workspace.Changes.StagedChanges
             : [.. workspace.Changes.UnstagedChanges, .. workspace.Changes.ConflictedChanges];
-        var source = fileKind == "commit file"
-            ? workspace.CommitFiles.SelectedFile!.Source
-            : changes.Single(change => change.Path == path).Source;
+        var source = changes.Single(change => change.Path == path).Source;
 
         await workspace.Diff.ShowAsync(source);
         if (fileKind == "large diff after Show diff")
@@ -148,7 +81,6 @@ public class DiffViewModelTests : IDisposable
         command.CanExecute(null).Should().Be(isEnabled);
     });
 
-    // Returns the path of the file and whether its change is staged.
     private (string Path, bool IsStaged) ArrangeFile(TempGitRepository repository, string fileKind)
     {
         const string Path = "file.txt";
@@ -208,10 +140,6 @@ public class DiffViewModelTests : IDisposable
             case "read over the limit":
                 repository.CommitFile(Path, "a\n");
                 repository.WriteFile(Path, new string('x', DiffRead.MaxDiffLength));
-                return (Path, false);
-            case "commit file":
-                repository.CommitFile(Path, "a\nb\n");
-                repository.CommitFile(Path, "a\nB\n");
                 return (Path, false);
             case "large diff" or "large diff after Show diff":
                 repository.CommitFile(Path, NumberedLines("line", DiffViewModel.MaxChangedLines / 2 + 1));

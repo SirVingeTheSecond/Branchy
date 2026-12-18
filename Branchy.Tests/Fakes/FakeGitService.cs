@@ -4,64 +4,33 @@ using Branchy.Services;
 namespace Branchy.Tests.Fakes;
 
 /// <summary>
-/// Returns the status and branches a test sets and records the commands it receives.
+/// Returns the status a test sets and records the commands it receives.
 /// A test can make the next command fail or hold it until the test releases it.
 /// It can hold the next diff in the same way.
 /// </summary>
 public class FakeGitService : IGitService
 {
+    private static readonly string HeadCommitId = new('a', 40);
+    private static readonly Version GitVersion = new(2, 56, 1);
+    private static readonly Branch MainBranch = new("main", "main", IsCurrent: true, "refs/heads/main", RemoteName: null, HeadCommitId);
+
     public RepositoryStatus Status { get; set; } = new(new UpstreamCounts(0, 0), []);
 
-    public IReadOnlyList<Branch> Branches { get; set; } = [TestBranch.Local("main", isCurrent: true)];
-
-    public RepositoryHead Head { get; set; } = new("main", CommitId: new string('a', 40), OperationInProgress.None);
-
-    public IReadOnlyList<StashEntry> Stashes { get; set; } = [];
-
-    /// <summary>
-    /// The commits of the log, each after its children.
-    /// </summary>
-    public IReadOnlyList<Commit> Commits { get; set; } = [];
-
-    /// <summary>
-    /// The next log read waits for this and ignores its cancellation before it reports its commits.
-    /// It stands for a git log that finishes after a newer one.
-    /// </summary>
-    public TaskCompletionSource? HoldNextLog { get; set; }
-
-    /// <summary>
-    /// The next log read waits for this after it reported its commits.
-    /// It stands for a git log that is still running.
-    /// </summary>
-    public TaskCompletionSource? HoldNextLogEnd { get; set; }
-
-    /// <summary>
-    /// Thrown by the next log read after it reported its commits.
-    /// </summary>
-    public Exception? NextLogFailure { get; set; }
-
-    public int LogReads { get; private set; }
+    public RepositoryHead Head { get; set; } = new("main", HeadCommitId, OperationInProgress.None);
 
     public string Diff { get; set; } = string.Empty;
-
-    public string StagedDiff { get; set; } = string.Empty;
-
-    public Version Version { get; set; } = new(2, 56, 1);
 
     public List<string> Commands { get; } = [];
 
     public Exception? NextFailure { get; set; }
 
-    /// <summary>
-    /// Reported by the next remote command before it is recorded.
-    /// </summary>
-    public GitProgress? NextProgress { get; set; }
-
     public TaskCompletionSource? HoldNextCommand { get; set; }
 
-    public event Action<GitCommandRecord>? CommandLogged;
-
-    public void Log(GitCommandRecord record) => CommandLogged?.Invoke(record);
+    public event Action<GitCommandRecord>? CommandLogged
+    {
+        add { }
+        remove { }
+    }
 
     public TaskCompletionSource<string>? HoldNextDiff { get; set; }
 
@@ -71,7 +40,7 @@ public class FakeGitService : IGitService
     /// </summary>
     public TaskCompletionSource<RepositoryStatus>? HoldNextStatus { get; set; }
 
-    public Task<Version> GetVersionAsync() => Task.FromResult(Version);
+    public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
 
     public async Task<RepositoryFolders> GetFoldersAsync(string folder)
     {
@@ -90,39 +59,11 @@ public class FakeGitService : IGitService
         return hold.Task;
     }
 
-    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken)
-    {
-        return Task.FromResult(Branches);
-    }
+    public Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Branch>>([MainBranch]);
 
-    // The commits are taken before the hold so that a held read reports the log of its own time.
-    public async Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken)
-    {
-        LogReads++;
-        var commits = Commits;
-        if (HoldNextLog is { } hold)
-        {
-            HoldNextLog = null;
-            await hold.Task;
-        }
-
-        foreach (var commit in commits)
-        {
-            onCommit(commit);
-        }
-
-        if (HoldNextLogEnd is { } holdEnd)
-        {
-            HoldNextLogEnd = null;
-            await holdEnd.Task;
-        }
-
-        if (NextLogFailure is { } failure)
-        {
-            NextLogFailure = null;
-            throw failure;
-        }
-    }
+    public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 
     public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CommitFileChange>>([]);
@@ -132,7 +73,7 @@ public class FakeGitService : IGitService
 
     public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
 
-    public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult(Stashes);
+    public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StashEntry>>([]);
 
     public async Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
@@ -141,20 +82,20 @@ public class FakeGitService : IGitService
         new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
 
     public Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
-        Task.FromResult(new DiffRead(StagedDiff, IsOverLimit: false));
+        Task.FromResult(new DiffRead(string.Empty, IsOverLimit: false));
 
     public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemote("pull", onProgress, cancellationToken);
+        RecordRemote("pull", cancellationToken);
 
     public Task PushAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemote("push", onProgress, cancellationToken);
+        RecordRemote("push", cancellationToken);
 
     public Task FetchAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemote("fetch", onProgress, cancellationToken);
+        RecordRemote("fetch", cancellationToken);
 
     public Task DeleteRemoteBranchAsync(
         string repositoryPath, string remoteName, string localBranchName, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
-        RecordRemote($"push {remoteName} --delete {localBranchName}", onProgress, cancellationToken);
+        RecordRemote($"push {remoteName} --delete {localBranchName}", cancellationToken);
 
     public Task SwitchAsync(string repositoryPath, string localBranchName) => Record($"switch {localBranchName}");
 
@@ -193,9 +134,7 @@ public class FakeGitService : IGitService
 
     public Task RemoveAsync(string repositoryPath, string relativePath) => Record($"remove {relativePath}");
 
-    public string? MergeTool { get; set; }
-
-    public Task<string?> GetMergeToolAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult(MergeTool);
+    public Task<string?> GetMergeToolAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
     public Task RunMergeToolAsync(string repositoryPath, string relativePath) => Record($"mergetool {relativePath}");
 
@@ -204,9 +143,7 @@ public class FakeGitService : IGitService
 
     public Task MergeAsync(string repositoryPath, string branchName) => Record($"merge {branchName}");
 
-    public string? MergeMessage { get; set; }
-
-    public Task<string?> GetMergeMessageAsync(RepositoryFolders folders) => Task.FromResult(MergeMessage);
+    public Task<string?> GetMergeMessageAsync(RepositoryFolders folders) => Task.FromResult<string?>(null);
 
     public Task AbortAsync(string repositoryPath, OperationInProgress operation) => Record($"abort {operation}");
 
@@ -226,35 +163,11 @@ public class FakeGitService : IGitService
 
     public Task DropStashAsync(string repositoryPath, int stashIndex) => Record($"drop stash {stashIndex}");
 
-    public int IndexRefreshes { get; private set; }
-
-    public Exception? NextIndexRefreshFailure { get; set; }
-
-    // Kept apart from Commands because every open refreshes the index.
-    public Task RefreshIndexAsync(string repositoryPath)
-    {
-        IndexRefreshes++;
-        if (NextIndexRefreshFailure is not { } failure)
-        {
-            return Task.CompletedTask;
-        }
-
-        NextIndexRefreshFailure = null;
-        return Task.FromException(failure);
-    }
+    public Task RefreshIndexAsync(string repositoryPath) => Task.CompletedTask;
 
     public Task AddSafeDirectoryAsync(string repositoryPath) => Record($"trust {repositoryPath}");
 
-    private async Task RecordRemote(string command, Action<GitProgress> onProgress, CancellationToken cancellationToken)
-    {
-        if (NextProgress is { } step)
-        {
-            NextProgress = null;
-            onProgress(step);
-        }
-
-        await Record(command).WaitAsync(cancellationToken);
-    }
+    private Task RecordRemote(string command, CancellationToken cancellationToken) => Record(command).WaitAsync(cancellationToken);
 
     private async Task Record(string command)
     {

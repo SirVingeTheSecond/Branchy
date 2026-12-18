@@ -5,21 +5,27 @@ namespace Branchy.Tests.Fakes;
 
 public class FakeFileWatcherService : IFileWatcherService
 {
-    public event Action? Changed;
+    public event Action? Changed
+    {
+        add { }
+        remove { }
+    }
 
-    public RepositoryFolders? WatchedFolders { get; private set; }
+    public void Watch(RepositoryFolders folders)
+    {
+    }
 
-    public void Watch(RepositoryFolders folders) => WatchedFolders = folders;
+    public void Stop()
+    {
+    }
 
-    public void Stop() => WatchedFolders = null;
+    public void Pause()
+    {
+    }
 
-    public bool IsPaused { get; private set; }
-
-    public void Pause() => IsPaused = true;
-
-    public void Resume() => IsPaused = false;
-
-    public void RaiseChanged() => Changed?.Invoke();
+    public void Resume()
+    {
+    }
 
     public void Dispose()
     {
