@@ -223,10 +223,29 @@ public class GitCliServiceTests : IDisposable
         }
 
         var head = (await ReadLogAsync())[0];
-        var files = await _git.GetCommitFilesAsync(await _git.GetLocationAsync(_repository.Path), head, TestContext.Current.CancellationToken);
+        var files = await _git.GetCommitFilesAsync(await _git.GetLocationAsync(_repository.Path), head.Comparison, TestContext.Current.CancellationToken);
 
         var kindLetters = new Dictionary<FileChangeKind, string> { [FileChangeKind.Added] = "A", [FileChangeKind.Renamed] = "R" };
         files.Select(file => $"{kindLetters[file.Kind]} {file.Path} {file.OriginalPath}".Trim()).Should().Equal(expectedFile);
+    }
+
+    [Fact]
+    public async Task FileComparisons_ForStashWithUntrackedFiles_ListTrackedAndUntrackedFiles()
+    {
+        _repository.CommitFile("file.txt", "content");
+        _repository.WriteFile("file.txt", "changed");
+        _repository.WriteFile("new.txt", "new");
+        _repository.RunGit(["stash", "push", "--include-untracked"]);
+        var location = await _git.GetLocationAsync(_repository.Path);
+        var stash = (await _git.GetStashesAsync(_repository.Path, TestContext.Current.CancellationToken))[0];
+
+        var files = new List<CommitFileChange>();
+        foreach (var comparison in stash.FileComparisons)
+        {
+            files.AddRange(await _git.GetCommitFilesAsync(location, comparison, TestContext.Current.CancellationToken));
+        }
+
+        files.Select(file => (file.Kind, file.Path)).Should().Equal((FileChangeKind.Modified, "file.txt"), (FileChangeKind.Added, "new.txt"));
     }
 
     private async Task<List<Commit>> ReadLogAsync()

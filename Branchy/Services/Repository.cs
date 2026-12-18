@@ -172,12 +172,12 @@ public class Repository : IDisposable
     public Task<DiffRead> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
     {
         DiffSource.WorkingTreeFile file => GitOperation.ReadDiffAsync(_git, Location, file.Change, cancellationToken),
-        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Location, file.Commit, file.File, cancellationToken),
+        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Location, file.Comparison, file.File, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown diff source.")
     };
 
-    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(Commit commit, CancellationToken cancellationToken) =>
-        _git.GetCommitFilesAsync(Location, commit, cancellationToken);
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(CommitComparison comparison, CancellationToken cancellationToken) =>
+        _git.GetCommitFilesAsync(Location, comparison, cancellationToken);
 
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
 

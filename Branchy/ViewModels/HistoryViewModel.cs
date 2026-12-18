@@ -196,6 +196,7 @@ public partial class HistoryViewModel : ViewModelBase
     // A selected working tree row that is gone, as after a commit or at the open of a clean tree, leaves HEAD selected until the tree turns dirty again.
     // A status read and a HEAD read after a commit arrive in either order.
     // Both orders end on the new HEAD this way.
+    // A cleared selection, as while a stash is shown, stays cleared.
     private void ShowRows(HistoryLoad load)
     {
         if (Rows != load.Rows)
@@ -205,13 +206,13 @@ public partial class HistoryViewModel : ViewModelBase
             _isReplacingRows = false;
             var selected = load.Rows.FirstOrDefault(row => row.Commit.Id == _selectedId)
                 ?? (_selectedId == Commit.WorkingTreeId ? load.Rows.FirstOrDefault(row => row.Commit.Id == load.Head.CommitId) : null);
-            if (selected is null)
-            {
-                SelectedRow = load.Rows.FirstOrDefault();
-            }
-            else
+            if (selected is not null)
             {
                 SetProperty(ref _selectedRow, selected, nameof(SelectedRow));
+            }
+            else if (_selectedId is not null)
+            {
+                SelectedRow = load.Rows.FirstOrDefault();
             }
         }
 

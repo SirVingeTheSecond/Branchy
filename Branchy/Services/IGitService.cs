@@ -24,9 +24,9 @@ public interface IGitService
     // Passes each commit to onCommit on a thread of the thread pool as soon as git prints it.
     Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, Commit commit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, CommitComparison comparison, CancellationToken cancellationToken);
 
-    Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, Commit commit, CommitFileChange file, CancellationToken cancellationToken);
+    Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, CommitComparison comparison, CommitFileChange file, CancellationToken cancellationToken);
 
     Task<DiffRead> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 

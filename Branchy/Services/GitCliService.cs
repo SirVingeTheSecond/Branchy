@@ -186,29 +186,28 @@ public partial class GitCliService : IGitService
         return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
     }
 
-    // A merge lists only what the merged branch brought, as "git show --first-parent" does.
     // A combined diff of all parents would have a column of signs per parent that the diff pane does not parse.
     // Both reads go through ReadDiffAsync so that a partial clone can download the files without a timeout.
-    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, Commit commit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, CommitComparison comparison, CancellationToken cancellationToken)
     {
         var read = await ReadDiffAsync(
-            location, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(commit)], cancellationToken);
+            location, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(comparison)], cancellationToken);
         return read.IsOverLimit
-            ? throw new InvalidOperationException($"The list of the files that commit {commit.ShortId} changed is larger than the limit of {DiffRead.MaxDiffMebibytes} MiB.")
+            ? throw new InvalidOperationException($"The list of the files that commit {comparison.Id} changed is larger than the limit of {DiffRead.MaxDiffMebibytes} MiB.")
             : DiffTreeParser.Parse(read.Text);
     }
 
     // Git detects a rename only when both of its paths pass the path filter.
-    public Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, CommitComparison comparison, CommitFileChange file, CancellationToken cancellationToken) =>
         ReadDiffAsync(
             location,
-            ["diff-tree", "-p", "--no-commit-id", "-M", ContextLines, .. ComparedCommits(commit), "--", file.Path, .. file.OriginalPath is null ? Array.Empty<string>() : [file.OriginalPath]],
+            ["diff-tree", "-p", "--no-commit-id", "-M", ContextLines, .. ComparedCommits(comparison), "--", file.Path, .. file.OriginalPath is null ? Array.Empty<string>() : [file.OriginalPath]],
             cancellationToken);
 
     // A root commit and a commit at the boundary of a shallow clone have no parent.
     // "--root" compares them with the empty tree.
-    private static string[] ComparedCommits(Commit commit) =>
-        commit.ParentIds is [var firstParent, ..] ? [firstParent, commit.Id] : ["--root", commit.Id];
+    private static string[] ComparedCommits(CommitComparison comparison) =>
+        comparison.ParentId is null ? ["--root", comparison.Id] : [comparison.ParentId, comparison.Id];
 
     // A promisor remote makes the repository a partial clone.
     // Git downloads a missing file from that remote when a diff needs it.

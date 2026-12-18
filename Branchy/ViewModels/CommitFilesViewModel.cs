@@ -7,7 +7,7 @@ namespace Branchy.ViewModels;
 public partial class CommitFilesViewModel(Repository repository, ErrorBannerViewModel errorBanner) : ViewModelBase(errorBanner)
 {
     private readonly LatestRead _filesRead = new();
-    private string? _commitId;
+    private IReadOnlyList<CommitComparison> _comparisons = [];
 
     [ObservableProperty]
     public partial IReadOnlyList<CommitFileViewModel> Files { get; private set; } = [];
@@ -18,29 +18,40 @@ public partial class CommitFilesViewModel(Repository repository, ErrorBannerView
     public Task LatestLoad { get; private set; } = Task.CompletedTask;
 
     // A reload of the history selects the same commit again and keeps its files and the selected file.
-    public Task ShowAsync(Commit? commit)
+    // A stash with untracked files shows the files of two comparisons in one list.
+    public Task ShowAsync(IReadOnlyList<CommitComparison> comparisons)
     {
-        if (commit?.Id == _commitId)
+        if (comparisons.SequenceEqual(_comparisons))
         {
             return LatestLoad;
         }
 
-        _commitId = commit?.Id;
+        _comparisons = comparisons;
         Show([]);
-        if (commit is null)
+        if (comparisons.Count == 0)
         {
             _filesRead.Cancel();
             LatestLoad = Task.CompletedTask;
             return LatestLoad;
         }
 
-        LatestLoad = ReportFailuresAsync(() => _filesRead.RunAsync(
-            token => repository.GetCommitFilesAsync(commit, token),
-            files => Show([.. files.Select(file => new CommitFileViewModel(commit, file))])));
+        LatestLoad = ReportFailuresAsync(() => _filesRead.RunAsync(token => ReadFilesAsync(comparisons, token), Show));
         return LatestLoad;
     }
 
     public override void Dispose() => _filesRead.Cancel();
+
+    private async Task<IReadOnlyList<CommitFileViewModel>> ReadFilesAsync(IReadOnlyList<CommitComparison> comparisons, CancellationToken cancellationToken)
+    {
+        var files = new List<CommitFileViewModel>();
+        foreach (var comparison in comparisons)
+        {
+            var changes = await repository.GetCommitFilesAsync(comparison, cancellationToken);
+            files.AddRange(changes.Select(file => new CommitFileViewModel(comparison, file)));
+        }
+
+        return files;
+    }
 
     private void Show(IReadOnlyList<CommitFileViewModel> files)
     {

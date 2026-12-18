@@ -8,5 +8,5 @@ public abstract record DiffSource
 
     public record WorkingTreeFile(FileChange Change) : DiffSource;
 
-    public record CommitFile(Commit Commit, CommitFileChange File) : DiffSource;
+    public record CommitFile(CommitComparison Comparison, CommitFileChange File) : DiffSource;
 }
