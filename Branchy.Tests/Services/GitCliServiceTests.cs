@@ -236,6 +236,25 @@ public class GitCliServiceTests : IDisposable
         files.Select(file => $"{kindLetters[file.Kind]} {file.Path} {file.OriginalPath}".Trim()).Should().Equal(expectedFile);
     }
 
+    [Fact]
+    public async Task FileComparisons_ForStashWithUntrackedFiles_ListTrackedAndUntrackedFiles()
+    {
+        _gitRepository.CommitFile("file.txt", "content");
+        _gitRepository.WriteFile("file.txt", "changed");
+        _gitRepository.WriteFile("new.txt", "new");
+        _gitRepository.RunGit(["stash", "push", "--include-untracked"]);
+        var location = await _git.GetLocationAsync(_gitRepository.Path);
+        var stash = (await _git.GetStashesAsync(_gitRepository.Path, TestContext.Current.CancellationToken))[0];
+
+        var files = new List<CommitFileChange>();
+        foreach (var comparison in stash.FileComparisons)
+        {
+            files.AddRange(await _git.GetCommitFilesAsync(location, comparison, TestContext.Current.CancellationToken));
+        }
+
+        files.Select(file => (file.Kind, file.Path)).Should().Equal((FileChangeKind.Modified, "file.txt"), (FileChangeKind.Added, "new.txt"));
+    }
+
     private async Task<List<Commit>> ReadLogAsync()
     {
         var commits = new List<Commit>();

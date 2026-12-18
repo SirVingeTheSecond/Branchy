@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.Input;
 
@@ -54,6 +55,7 @@ public class WorkspaceViewModel : ViewModelBase
 
         Changes.PropertyChanged += OnChangesPropertyChanged;
         History.PropertyChanged += OnHistoryPropertyChanged;
+        Stashes.PropertyChanged += OnStashesPropertyChanged;
         CommitFiles.PropertyChanged += OnCommitFilesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
         repository.IsBusyChanged += OnRepositoryBusyChanged;
@@ -79,7 +81,7 @@ public class WorkspaceViewModel : ViewModelBase
 
     public CommitFilesViewModel CommitFiles { get; }
 
-    public bool IsWorkingTreeShown => History.SelectedRow is null or { Commit.IsWorkingTree: true };
+    public bool IsWorkingTreeShown => ShownComparisons().Count == 0;
 
     public DiffViewModel Diff { get; }
 
@@ -232,15 +234,47 @@ public class WorkspaceViewModel : ViewModelBase
         }
     }
 
+    // The history and the stash list share the detail panes.
+    // Selecting in one clears the other.
     private void OnHistoryPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(HistoryViewModel.SelectedRow))
         {
-            OnPropertyChanged(nameof(IsWorkingTreeShown));
-            _ = CommitFiles.ShowAsync(IsWorkingTreeShown ? null : History.SelectedRow!.Commit);
-            ShowSelectedDiff();
+            if (History.SelectedRow is not null)
+            {
+                Stashes.SelectedStash = null;
+            }
+
+            ShowSelection();
         }
     }
+
+    private void OnStashesPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(StashesViewModel.SelectedStash))
+        {
+            if (Stashes.SelectedStash is not null)
+            {
+                History.SelectedRow = null;
+            }
+
+            ShowSelection();
+        }
+    }
+
+    private void ShowSelection()
+    {
+        OnPropertyChanged(nameof(IsWorkingTreeShown));
+        _ = CommitFiles.ShowAsync(ShownComparisons());
+        ShowSelectedDiff();
+    }
+
+    private IReadOnlyList<CommitComparison> ShownComparisons() => (Stashes.SelectedStash, History.SelectedRow) switch
+    {
+        ({ } stash, _) => stash.Stash.FileComparisons,
+        (null, { Commit: { IsWorkingTree: false } commit }) => [commit.Comparison],
+        _ => []
+    };
 
     private void ShowSelectedDiff() =>
         _ = Diff.ShowAsync(IsWorkingTreeShown ? Changes.SelectedChange?.Source : CommitFiles.SelectedFile?.Source);
