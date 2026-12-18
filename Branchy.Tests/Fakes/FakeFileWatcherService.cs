@@ -11,7 +11,7 @@ public class FakeFileWatcherService : IFileWatcherService
         remove { }
     }
 
-    public void Watch(RepositoryFolders folders)
+    public void Watch(RepositoryLocation location)
     {
     }
 

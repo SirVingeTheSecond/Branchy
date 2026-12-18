@@ -41,7 +41,7 @@ public class GitCliServiceTests : IDisposable
         _repository.RunGit(["mv", "old.txt", "new.txt"]);
         var rename = (await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken)).Changes.Single();
 
-        await GitOperation.Unstage(rename).Run(_git, _repository.Path, _ => { }, TestContext.Current.CancellationToken);
+        await GitOperation.Unstage(rename).Run(_git, await _git.GetLocationAsync(_repository.Path), _ => { }, TestContext.Current.CancellationToken);
 
         var status = await _git.GetStatusAsync(_repository.Path, TestContext.Current.CancellationToken);
         status.Changes.Should().NotContain(change => change.IsStaged);
@@ -161,7 +161,7 @@ public class GitCliServiceTests : IDisposable
     {
         var folder = ArrangeHeadState(state);
 
-        var head = await _git.GetHeadAsync(await _git.GetFoldersAsync(folder), TestContext.Current.CancellationToken);
+        var head = await _git.GetHeadAsync(await _git.GetLocationAsync(folder), TestContext.Current.CancellationToken);
 
         var commitId = state == "unborn" ? null : _repository.RunGit(["-C", folder, "rev-parse", "HEAD"]).Trim();
         head.Should().Be(new RepositoryHead(branchName, commitId, operation, mergeSourceName));
@@ -223,7 +223,7 @@ public class GitCliServiceTests : IDisposable
         }
 
         var head = (await ReadLogAsync())[0];
-        var files = await _git.GetCommitFilesAsync(_repository.Path, head, TestContext.Current.CancellationToken);
+        var files = await _git.GetCommitFilesAsync(await _git.GetLocationAsync(_repository.Path), head, TestContext.Current.CancellationToken);
 
         var kindLetters = new Dictionary<FileChangeKind, string> { [FileChangeKind.Added] = "A", [FileChangeKind.Renamed] = "R" };
         files.Select(file => $"{kindLetters[file.Kind]} {file.Path} {file.OriginalPath}".Trim()).Should().Equal(expectedFile);

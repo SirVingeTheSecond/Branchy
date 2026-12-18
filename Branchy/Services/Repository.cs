@@ -27,17 +27,17 @@ public class Repository : IDisposable
 
     private int _runningOperations;
 
-    private Repository(IGitService git, RepositoryFolders folders, RepositorySnapshot snapshot)
+    private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
         _git = git;
-        Folders = folders;
+        Location = location;
         Snapshot = snapshot;
         git.CommandLogged += OnCommandLogged;
     }
 
-    public RepositoryFolders Folders { get; }
+    public RepositoryLocation Location { get; }
 
-    public string Path => Folders.WorkingTree;
+    public string Path => Location.WorkingTree;
 
     // Its handlers run for one change at a time in the order of the changes.
     public event Action? SnapshotChanged;
@@ -73,10 +73,10 @@ public class Repository : IDisposable
             throw new NotSupportedException($"Branchy needs git {MinimumGitVersion} or newer. The git on the PATH is {version}.");
         }
 
-        var folders = await git.GetFoldersAsync(folder);
-        await GitOperation.RefreshIndexUnlessLockedAsync(git, folders.WorkingTree);
-        var snapshot = await ReadSnapshotAsync(git, folders);
-        return new Repository(git, folders, snapshot);
+        var location = await git.GetLocationAsync(folder);
+        await GitOperation.RefreshIndexUnlessLockedAsync(git, location.WorkingTree);
+        var snapshot = await ReadSnapshotAsync(git, location);
+        return new Repository(git, location, snapshot);
     }
 
     public async Task RunAsync(GitOperation operation, CancellationToken cancellationToken = default)
@@ -171,20 +171,20 @@ public class Repository : IDisposable
     // A diff takes no lock so that a slow push never delays it.
     public Task<DiffRead> GetDiffAsync(DiffSource source, CancellationToken cancellationToken) => source switch
     {
-        DiffSource.WorkingTreeFile file => GitOperation.ReadDiffAsync(_git, Path, file.Change, cancellationToken),
-        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Path, file.Commit, file.File, cancellationToken),
+        DiffSource.WorkingTreeFile file => GitOperation.ReadDiffAsync(_git, Location, file.Change, cancellationToken),
+        DiffSource.CommitFile file => _git.GetCommitDiffAsync(Location, file.Commit, file.File, cancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown diff source.")
     };
 
     public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(Commit commit, CancellationToken cancellationToken) =>
-        _git.GetCommitFilesAsync(Path, commit, cancellationToken);
+        _git.GetCommitFilesAsync(Location, commit, cancellationToken);
 
     public Task<string?> GetMergeToolAsync(CancellationToken cancellationToken) => _git.GetMergeToolAsync(Path, cancellationToken);
 
     public Task<IReadOnlyList<string>> GetMergeConflictsAsync(string branchName, CancellationToken cancellationToken) =>
         _git.GetMergeConflictsAsync(Path, branchName, cancellationToken);
 
-    public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Folders);
+    public Task<string?> GetMergeMessageAsync() => _git.GetMergeMessageAsync(Location);
 
     public Task ReadLogAsync(string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         _git.ReadLogAsync(Path, headCommitId, onCommit, cancellationToken);
@@ -193,7 +193,7 @@ public class Repository : IDisposable
     {
         try
         {
-            await operation.Run(_git, Path, onProgress, cancellationToken);
+            await operation.Run(_git, Location, onProgress, cancellationToken);
         }
         catch (Exception exception)
         {
@@ -300,7 +300,7 @@ public class Repository : IDisposable
             token => _git.GetBranchesAsync(Path, token),
             branches => UpdateSnapshot(snapshot => snapshot with { Branches = branches })),
         RepositoryArea.Head => _headRead.RunAsync(
-            token => _git.GetHeadAsync(Folders, token),
+            token => _git.GetHeadAsync(Location, token),
             head => UpdateSnapshot(snapshot => snapshot with { Head = head })),
         RepositoryArea.Stashes => _stashesRead.RunAsync(
             token => _git.GetStashesAsync(Path, token),
@@ -326,12 +326,12 @@ public class Repository : IDisposable
         }
     }
 
-    private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, RepositoryFolders folders)
+    private static async Task<RepositorySnapshot> ReadSnapshotAsync(IGitService git, RepositoryLocation location)
     {
-        var status = git.GetStatusAsync(folders.WorkingTree, CancellationToken.None);
-        var branches = git.GetBranchesAsync(folders.WorkingTree, CancellationToken.None);
-        var head = git.GetHeadAsync(folders, CancellationToken.None);
-        var stashes = git.GetStashesAsync(folders.WorkingTree, CancellationToken.None);
+        var status = git.GetStatusAsync(location.WorkingTree, CancellationToken.None);
+        var branches = git.GetBranchesAsync(location.WorkingTree, CancellationToken.None);
+        var head = git.GetHeadAsync(location, CancellationToken.None);
+        var stashes = git.GetStashesAsync(location.WorkingTree, CancellationToken.None);
         return new RepositorySnapshot(await status, await branches, await head, await stashes);
     }
 

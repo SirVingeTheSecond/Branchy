@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using Branchy.Models;
@@ -55,7 +54,6 @@ public partial class GitCliService : IGitService
         [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
 
     private readonly GitRunner _runner;
-    private readonly ConcurrentDictionary<string, Task<bool>> _partialClones = new();
 
     // Without the variables of AskpassServer git asks only through a credential manager with its own window.
     public GitCliService(IReadOnlyDictionary<string, string>? askpassVariables = null)
@@ -80,7 +78,7 @@ public partial class GitCliService : IGitService
     }
 
     // Git prints one path per line in the order of the options.
-    public async Task<RepositoryFolders> GetFoldersAsync(string folder)
+    public async Task<RepositoryLocation> GetLocationAsync(string folder)
     {
         var output = await ReadAsync(
             folder,
@@ -89,7 +87,7 @@ public partial class GitCliService : IGitService
         var paths = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(Path.GetFullPath)
             .ToList();
-        return new RepositoryFolders(paths[0], paths[1], paths[2]);
+        return new RepositoryLocation(paths[0], paths[1], paths[2], await IsPartialCloneAsync(paths[0]));
     }
 
     // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
@@ -116,14 +114,14 @@ public partial class GitCliService : IGitService
     // Branchy reads the state from the git folder of the worktree the way git does in wt-status.c.
     // A linked worktree has its own HEAD and its own operation in progress.
     // A rebase detaches HEAD and names the branch it rebases in its head-name file.
-    public async Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken)
+    public async Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken)
     {
-        var path = folders.WorkingTree;
+        var path = location.WorkingTree;
         var commitId = ReadRevisionAsync(path, Repository.HeadRevision, cancellationToken);
         var branchName = ReadBranchNameAsync(path, cancellationToken);
-        var operation = await GetOperationInProgressAsync(folders.GitFolder, path, cancellationToken);
+        var operation = await GetOperationInProgressAsync(location.GitFolder, path, cancellationToken);
         var currentBranchName = await branchName;
-        var shownBranchName = operation == OperationInProgress.Rebase ? ReadRebasedBranchName(folders.GitFolder) : currentBranchName;
+        var shownBranchName = operation == OperationInProgress.Rebase ? ReadRebasedBranchName(location.GitFolder) : currentBranchName;
         if (operation != OperationInProgress.Merge)
         {
             return new RepositoryHead(shownBranchName, await commitId, operation);
@@ -169,41 +167,41 @@ public partial class GitCliService : IGitService
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
     // Every hunk gets three lines of context whatever the user's diff.context says.
     // A patch of selected lines then has context that git apply checks.
-    public Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
-        ReadDiffAsync(repositoryPath, ["diff-files", "-p", ContextLines, "--", relativePath], cancellationToken);
+    public Task<DiffRead> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+        ReadDiffAsync(location, ["diff-files", "-p", ContextLines, "--", relativePath], cancellationToken);
 
     // "diff-files" lists only tracked files.
     // "diff --no-index" compares the file with no file and works outside the index.
     // It is porcelain and its options turn off the user's diff settings that change the output.
-    public Task<DiffRead> GetUntrackedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(
-            repositoryPath,
+            location,
             ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ContextLines, "--", DiffParser.NoFile, relativePath],
             cancellationToken,
             NoIndexDifferencesExitCode);
 
-    public async Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken)
+    public async Task<DiffRead> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
     {
-        var headTree = await GetHeadTreeAsync(repositoryPath, cancellationToken);
-        return await ReadDiffAsync(repositoryPath, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
+        var headTree = await GetHeadTreeAsync(location.WorkingTree, cancellationToken);
+        return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", ContextLines, headTree, "--", relativePath], cancellationToken);
     }
 
     // A merge lists only what the merged branch brought, as "git show --first-parent" does.
     // A combined diff of all parents would have a column of signs per parent that the diff pane does not parse.
     // Both reads go through ReadDiffAsync so that a partial clone can download the files without a timeout.
-    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, Commit commit, CancellationToken cancellationToken)
     {
         var read = await ReadDiffAsync(
-            repositoryPath, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(commit)], cancellationToken);
+            location, ["diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "-M", .. ComparedCommits(commit)], cancellationToken);
         return read.IsOverLimit
             ? throw new InvalidOperationException($"The list of the files that commit {commit.ShortId} changed is larger than the limit of {DiffRead.MaxDiffMebibytes} MiB.")
             : DiffTreeParser.Parse(read.Text);
     }
 
     // Git detects a rename only when both of its paths pass the path filter.
-    public Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
         ReadDiffAsync(
-            repositoryPath,
+            location,
             ["diff-tree", "-p", "--no-commit-id", "-M", ContextLines, .. ComparedCommits(commit), "--", file.Path, .. file.OriginalPath is null ? Array.Empty<string>() : [file.OriginalPath]],
             cancellationToken);
 
@@ -214,7 +212,7 @@ public partial class GitCliService : IGitService
 
     // A promisor remote makes the repository a partial clone.
     // Git downloads a missing file from that remote when a diff needs it.
-    public async Task<bool> IsPartialCloneAsync(string repositoryPath)
+    private async Task<bool> IsPartialCloneAsync(string repositoryPath)
     {
         var promisors = await RunReadAsync(
             repositoryPath, ["config", "--get-regexp", @"^remote\..*\.promisor$"], CancellationToken.None, NoMatchingConfigExitCode);
@@ -341,11 +339,11 @@ public partial class GitCliService : IGitService
         WriteAsync(repositoryPath, ["merge", "--no-edit", branchName]);
 
     // A merge that ends while the file is read leaves no message.
-    public async Task<string?> GetMergeMessageAsync(RepositoryFolders folders)
+    public async Task<string?> GetMergeMessageAsync(RepositoryLocation location)
     {
         try
         {
-            return await File.ReadAllTextAsync(Path.Combine(folders.GitFolder, MergeMessageFile));
+            return await File.ReadAllTextAsync(Path.Combine(location.GitFolder, MergeMessageFile));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -413,15 +411,14 @@ public partial class GitCliService : IGitService
 
     // A diff in a partial clone may download the file and gets no timeout.
     private async Task<DiffRead> ReadDiffAsync(
-        string repositoryPath,
+        RepositoryLocation location,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken,
         params int[] otherSuccessExitCodes)
     {
-        var isPartialClone = await _partialClones.GetOrAdd(repositoryPath, IsPartialCloneAsync);
-        var command = new GitCommand(repositoryPath, arguments)
+        var command = new GitCommand(location.WorkingTree, arguments)
         {
-            Timeout = isPartialClone ? null : GitRunner.ReadTimeout,
+            Timeout = location.IsPartialClone ? null : GitRunner.ReadTimeout,
             OutputLimit = DiffRead.MaxDiffLength,
             SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
         };

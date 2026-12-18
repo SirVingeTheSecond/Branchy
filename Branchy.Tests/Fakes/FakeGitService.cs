@@ -42,10 +42,10 @@ public class FakeGitService : IGitService
 
     public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
 
-    public async Task<RepositoryFolders> GetFoldersAsync(string folder)
+    public async Task<RepositoryLocation> GetLocationAsync(string folder)
     {
         var gitFolder = Path.Combine(folder, ".git");
-        return new RepositoryFolders(await FailOrReturn(folder), gitFolder, gitFolder);
+        return new RepositoryLocation(await FailOrReturn(folder), gitFolder, gitFolder, IsPartialClone: false);
     }
 
     public Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken)
@@ -65,23 +65,23 @@ public class FakeGitService : IGitService
     public Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
-    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, Commit commit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CommitFileChange>>([]);
 
-    public Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, Commit commit, CommitFileChange file, CancellationToken cancellationToken) =>
         Task.FromResult(new DiffRead(Diff, IsOverLimit: false));
 
-    public Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken) => Task.FromResult(Head);
+    public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) => Task.FromResult(Head);
 
     public Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<StashEntry>>([]);
 
-    public async Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+    public async Task<DiffRead> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
 
-    public async Task<DiffRead> GetUntrackedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+    public async Task<DiffRead> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         new(await HeldOrCurrentDiff(cancellationToken), IsOverLimit: false);
 
-    public Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken) =>
+    public Task<DiffRead> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         Task.FromResult(new DiffRead(string.Empty, IsOverLimit: false));
 
     public Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
@@ -143,7 +143,7 @@ public class FakeGitService : IGitService
 
     public Task MergeAsync(string repositoryPath, string branchName) => Record($"merge {branchName}");
 
-    public Task<string?> GetMergeMessageAsync(RepositoryFolders folders) => Task.FromResult<string?>(null);
+    public Task<string?> GetMergeMessageAsync(RepositoryLocation location) => Task.FromResult<string?>(null);
 
     public Task AbortAsync(string repositoryPath, OperationInProgress operation) => Record($"abort {operation}");
 

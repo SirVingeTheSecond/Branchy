@@ -7,7 +7,7 @@ public class GitOperation
 {
     private const string StashKeptAfterConflict = "The stash is kept. Drop it once the conflicts are resolved.";
 
-    private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> run)
+    private GitOperation(string name, RepositoryArea changes, RepositoryLocks locks, Func<IGitService, RepositoryLocation, Action<GitProgress>, CancellationToken, Task> run)
     {
         Name = name;
         Changes = changes;
@@ -23,44 +23,44 @@ public class GitOperation
 
     // Only a remote command stops on the cancellation.
     // A local write runs to its end so that it never leaves the index half written.
-    public Func<IGitService, string, Action<GitProgress>, CancellationToken, Task> Run { get; }
+    public Func<IGitService, RepositoryLocation, Action<GitProgress>, CancellationToken, Task> Run { get; }
 
     public static GitOperation Stage(FileChange change) =>
-        IndexWrite("Staging", RepositoryArea.Status, (git, path) => git.StageAsync(path, change.Path));
+        IndexWrite("Staging", RepositoryArea.Status, (git, location) => git.StageAsync(location.WorkingTree, change.Path));
 
     // A staged rename is unstaged from both of its paths.
     // Unstaging only the new path would leave the deletion of the old one staged.
     public static GitOperation Unstage(FileChange change) =>
-        IndexWrite("Unstaging", RepositoryArea.Status, (git, path) => git.UnstageAsync(
-            path, change.OriginalPath is null ? [change.Path] : [change.Path, change.OriginalPath]));
+        IndexWrite("Unstaging", RepositoryArea.Status, (git, location) => git.UnstageAsync(
+            location.WorkingTree, change.OriginalPath is null ? [change.Path] : [change.Path, change.OriginalPath]));
 
     public static GitOperation StageAll { get; } =
-        IndexWrite("Staging all", RepositoryArea.Status, (git, path) => git.StageAllAsync(path));
+        IndexWrite("Staging all", RepositoryArea.Status, (git, location) => git.StageAllAsync(location.WorkingTree));
 
     // "git reset" without paths also ends a merge, cherry-pick or revert that stopped on a conflict.
     public static GitOperation UnstageAll { get; } =
-        IndexWrite("Unstaging all", RepositoryArea.Status | RepositoryArea.Head, (git, path) => git.UnstageAllAsync(path));
+        IndexWrite("Unstaging all", RepositoryArea.Status | RepositoryArea.Head, (git, location) => git.UnstageAllAsync(location.WorkingTree));
 
     public static GitOperation Discard(FileChange change) =>
-        IndexWrite("Discarding", RepositoryArea.Status, (git, path) => change.Kind == FileChangeKind.Untracked
-            ? git.DeleteUntrackedAsync(path, change.Path)
-            : git.RestoreAsync(path, change.Path));
+        IndexWrite("Discarding", RepositoryArea.Status, (git, location) => change.Kind == FileChangeKind.Untracked
+            ? git.DeleteUntrackedAsync(location.WorkingTree, change.Path)
+            : git.RestoreAsync(location.WorkingTree, change.Path));
 
     // A side without a version of the file deleted it and "git rm" records that deletion.
     // SourceGit resolves a conflict the same way.
     public static GitOperation TakeSide(FileChange change, ConflictSide side)
     {
         var conflict = change.Conflict ?? throw new ArgumentException($"{change.Path} has no conflict.", nameof(change));
-        return IndexWrite(side == ConflictSide.Ours ? "Taking ours" : "Taking theirs", RepositoryArea.Status, async (git, path) =>
+        return IndexWrite(side == ConflictSide.Ours ? "Taking ours" : "Taking theirs", RepositoryArea.Status, async (git, location) =>
         {
             if (ConflictSides.Of(conflict).Has(side))
             {
-                await git.CheckoutSideAsync(path, change.Path, side);
-                await git.StageAsync(path, change.Path);
+                await git.CheckoutSideAsync(location.WorkingTree, change.Path, side);
+                await git.StageAsync(location.WorkingTree, change.Path);
             }
             else
             {
-                await git.RemoveAsync(path, change.Path);
+                await git.RemoveAsync(location.WorkingTree, change.Path);
             }
         });
     }
@@ -68,7 +68,7 @@ public class GitOperation
     // Git stages the file after the tool exits.
     // The index lock therefore stays taken for as long as the tool is open.
     public static GitOperation ResolveInMergeTool(FileChange change) =>
-        IndexWrite("Resolving in merge tool", RepositoryArea.Status, (git, path) => git.RunMergeToolAsync(path, change.Path));
+        IndexWrite("Resolving in merge tool", RepositoryArea.Status, (git, location) => git.RunMergeToolAsync(location.WorkingTree, change.Path));
 
     public static GitOperation StageLines(FileChange change, string shownDiff, LineSelection selection) =>
         LineWrite(
@@ -90,56 +90,56 @@ public class GitOperation
 
     // The first commit of a repository creates its branch.
     public static GitOperation Commit(string message) =>
-        IndexWrite("Committing", RepositoryArea.All, (git, path) => git.CommitAsync(path, message));
+        IndexWrite("Committing", RepositoryArea.All, (git, location) => git.CommitAsync(location.WorkingTree, message));
 
     public static GitOperation Switch(string localBranchName) =>
-        IndexWrite("Switching branch", RepositoryArea.All, (git, path) => git.SwitchAsync(path, localBranchName));
+        IndexWrite("Switching branch", RepositoryArea.All, (git, location) => git.SwitchAsync(location.WorkingTree, localBranchName));
 
     public static GitOperation CreateBranch(string localBranchName, string startPoint) =>
-        IndexWrite("Creating branch", RepositoryArea.Branches, (git, path) => git.CreateBranchAsync(path, localBranchName, startPoint));
+        IndexWrite("Creating branch", RepositoryArea.Branches, (git, location) => git.CreateBranchAsync(location.WorkingTree, localBranchName, startPoint));
 
     public static GitOperation SwitchToNewBranch(string localBranchName, string startPoint) =>
-        IndexWrite("Creating branch", RepositoryArea.All, (git, path) => git.SwitchToNewBranchAsync(path, localBranchName, startPoint));
+        IndexWrite("Creating branch", RepositoryArea.All, (git, location) => git.SwitchToNewBranchAsync(location.WorkingTree, localBranchName, startPoint));
 
     // A rename of the current branch changes the branch name HEAD shows.
     public static GitOperation RenameBranch(string localBranchName, string newLocalBranchName) =>
         IndexWrite(
             "Renaming branch",
             RepositoryArea.Branches | RepositoryArea.Head,
-            (git, path) => git.RenameBranchAsync(path, localBranchName, newLocalBranchName));
+            (git, location) => git.RenameBranchAsync(location.WorkingTree, localBranchName, newLocalBranchName));
 
     public static GitOperation DeleteBranch(string localBranchName) =>
-        IndexWrite("Deleting branch", RepositoryArea.Branches, (git, path) => git.DeleteBranchAsync(path, localBranchName));
+        IndexWrite("Deleting branch", RepositoryArea.Branches, (git, location) => git.DeleteBranchAsync(location.WorkingTree, localBranchName));
 
     public static GitOperation ForceDeleteBranch(string localBranchName) =>
-        IndexWrite("Deleting branch", RepositoryArea.Branches, (git, path) => git.ForceDeleteBranchAsync(path, localBranchName));
+        IndexWrite("Deleting branch", RepositoryArea.Branches, (git, location) => git.ForceDeleteBranchAsync(location.WorkingTree, localBranchName));
 
     public static GitOperation Merge(string branchName) =>
-        IndexWrite("Merging", RepositoryArea.All, (git, path) => git.MergeAsync(path, branchName));
+        IndexWrite("Merging", RepositoryArea.All, (git, location) => git.MergeAsync(location.WorkingTree, branchName));
 
     public static GitOperation Abort(OperationInProgress operation) =>
-        IndexWrite("Aborting", RepositoryArea.All, (git, path) => git.AbortAsync(path, operation));
+        IndexWrite("Aborting", RepositoryArea.All, (git, location) => git.AbortAsync(location.WorkingTree, operation));
 
     // A merge is concluded by Commit instead.
     public static GitOperation Continue(OperationInProgress operation) =>
-        IndexWrite("Continuing", RepositoryArea.All, (git, path) => git.ContinueAsync(path, operation));
+        IndexWrite("Continuing", RepositoryArea.All, (git, location) => git.ContinueAsync(location.WorkingTree, operation));
 
     public static GitOperation Stash(StashRequest request) =>
-        IndexWrite("Stashing", RepositoryArea.Status | RepositoryArea.Stashes, (git, path) => git.StashAsync(path, request));
+        IndexWrite("Stashing", RepositoryArea.Status | RepositoryArea.Stashes, (git, location) => git.StashAsync(location.WorkingTree, request));
 
     // Apply leaves the list as it is.
     // It still reads the list so that a refusal of StashWrite shows the list as it is now.
     public static GitOperation ApplyStash(StashEntry stash) =>
-        StashWrite("Applying stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, (git, path) => git.ApplyStashAsync(path, stash.Index));
+        StashWrite("Applying stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, (git, location) => git.ApplyStashAsync(location.WorkingTree, stash.Index));
 
     // Git keeps the stash after a pop that stops on a conflict.
     // The pop starts no operation in progress and Repository therefore throws its failure.
     public static GitOperation PopStash(StashEntry stash) =>
-        StashWrite("Popping stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, async (git, path) =>
+        StashWrite("Popping stash", RepositoryArea.Status | RepositoryArea.Stashes, stash, async (git, location) =>
         {
             try
             {
-                await git.PopStashAsync(path, stash.Index);
+                await git.PopStashAsync(location.WorkingTree, stash.Index);
             }
             catch (GitException exception) when (exception.Kind == GitErrorKind.Conflict)
             {
@@ -148,7 +148,7 @@ public class GitOperation
         });
 
     public static GitOperation DropStash(StashEntry stash) =>
-        StashWrite("Dropping stash", RepositoryArea.Stashes, stash, (git, path) => git.DropStashAsync(path, stash.Index));
+        StashWrite("Dropping stash", RepositoryArea.Stashes, stash, (git, location) => git.DropStashAsync(location.WorkingTree, stash.Index));
 
     // Pull and push move the remote branches as well.
     // A pull merges into the working tree and the index.
@@ -157,7 +157,7 @@ public class GitOperation
             "Pulling",
             RepositoryArea.All,
             RepositoryLocks.Remote | RepositoryLocks.Index,
-            (git, path, onProgress, cancellationToken) => git.PullAsync(path, onProgress, cancellationToken));
+            (git, location, onProgress, cancellationToken) => git.PullAsync(location.WorkingTree, onProgress, cancellationToken));
 
     // A push leaves the index and HEAD alone.
     // Staging and committing therefore go ahead while it waits for the network.
@@ -166,7 +166,7 @@ public class GitOperation
             "Pushing",
             RepositoryArea.Status | RepositoryArea.Branches,
             RepositoryLocks.Remote,
-            (git, path, onProgress, cancellationToken) => git.PushAsync(path, onProgress, cancellationToken));
+            (git, location, onProgress, cancellationToken) => git.PushAsync(location.WorkingTree, onProgress, cancellationToken));
 
     // A fetch moves only the remote branches and the counts of commits ahead and behind.
     public static GitOperation Fetch { get; } =
@@ -174,35 +174,35 @@ public class GitOperation
             "Fetching",
             RepositoryArea.Status | RepositoryArea.Branches,
             RepositoryLocks.Remote,
-            (git, path, onProgress, cancellationToken) => git.FetchAsync(path, onProgress, cancellationToken));
+            (git, location, onProgress, cancellationToken) => git.FetchAsync(location.WorkingTree, onProgress, cancellationToken));
 
     public static GitOperation DeleteRemoteBranch(string remoteName, string localBranchName) =>
         new(
             "Deleting remote branch",
             RepositoryArea.Status | RepositoryArea.Branches,
             RepositoryLocks.Remote,
-            (git, path, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(path, remoteName, localBranchName, onProgress, cancellationToken));
+            (git, location, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(location.WorkingTree, remoteName, localBranchName, onProgress, cancellationToken));
 
     public static GitOperation RefreshIndex { get; } =
-        IndexWrite("Refreshing", RepositoryArea.All, RefreshIndexUnlessLockedAsync);
+        IndexWrite("Refreshing", RepositoryArea.All, (git, location) => RefreshIndexUnlessLockedAsync(git, location.WorkingTree));
 
-    private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, string, Task> run) =>
-        new(name, changes, RepositoryLocks.Index, (git, path, _, _) => run(git, path));
+    private static GitOperation IndexWrite(string name, RepositoryArea changes, Func<IGitService, RepositoryLocation, Task> run) =>
+        new(name, changes, RepositoryLocks.Index, (git, location, _, _) => run(git, location));
 
     // A stash made in a terminal after the last read moves every older stash down a row.
     // Its stash@{N} would then name another stash and a drop would delete the wrong one.
     // The list is read again under the index lock and the stash has to be at its row still.
     // "rev-parse --verify --quiet stash@{N}" would exit with 128 and no message for a row past the end of the list.
-    private static GitOperation StashWrite(string name, RepositoryArea changes, StashEntry stash, Func<IGitService, string, Task> run) =>
-        IndexWrite(name, changes, async (git, path) =>
+    private static GitOperation StashWrite(string name, RepositoryArea changes, StashEntry stash, Func<IGitService, RepositoryLocation, Task> run) =>
+        IndexWrite(name, changes, async (git, location) =>
         {
-            var stashes = await git.GetStashesAsync(path, CancellationToken.None);
+            var stashes = await git.GetStashesAsync(location.WorkingTree, CancellationToken.None);
             if (stashes.ElementAtOrDefault(stash.Index)?.Id != stash.Id)
             {
                 throw new InvalidOperationException("The stash list changed. Select the stash again.");
             }
 
-            await run(git, path);
+            await run(git, location);
         });
 
     // A diff that changed after it was shown would make the selection point at other lines.
@@ -210,9 +210,9 @@ public class GitOperation
     // A selection of every changed line runs the operation on the whole file, as lazygit does.
     // An added, deleted or mode-changed file then keeps its real state.
     private static GitOperation LineWrite(string name, LineChange lines, LinePatch patch) =>
-        IndexWrite(name, RepositoryArea.Status, async (git, path) =>
+        IndexWrite(name, RepositoryArea.Status, async (git, location) =>
         {
-            var current = await ReadDiffAsync(git, path, lines.Change, CancellationToken.None);
+            var current = await ReadDiffAsync(git, location, lines.Change, CancellationToken.None);
             if (current.Text != lines.ShownDiff)
             {
                 throw new InvalidOperationException($"The diff of {lines.Change.Path} changed after it was shown. Select the lines again.");
@@ -221,23 +221,23 @@ public class GitOperation
             var diff = DiffParser.Parse(lines.ShownDiff).Single();
             if (lines.Selection.CoversEveryChangedLineOf(diff))
             {
-                await patch.WholeFile.Run(git, path, _ => { }, CancellationToken.None);
+                await patch.WholeFile.Run(git, location, _ => { }, CancellationToken.None);
                 return;
             }
 
-            await patch.Apply(git, path, patch.Build(lines.Change.Path, diff, lines.Selection));
+            await patch.Apply(git, location.WorkingTree, patch.Build(lines.Change.Path, diff, lines.Selection));
         });
 
-    public static Task<DiffRead> ReadDiffAsync(IGitService git, string repositoryPath, FileChange change, CancellationToken cancellationToken)
+    public static Task<DiffRead> ReadDiffAsync(IGitService git, RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
     {
         if (change.IsStaged)
         {
-            return git.GetStagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+            return git.GetStagedDiffAsync(location, change.Path, cancellationToken);
         }
 
         return change.Kind == FileChangeKind.Untracked
-            ? git.GetUntrackedDiffAsync(repositoryPath, change.Path, cancellationToken)
-            : git.GetUnstagedDiffAsync(repositoryPath, change.Path, cancellationToken);
+            ? git.GetUntrackedDiffAsync(location, change.Path, cancellationToken)
+            : git.GetUnstagedDiffAsync(location, change.Path, cancellationToken);
     }
 
     // Saving file times only makes later reads faster.

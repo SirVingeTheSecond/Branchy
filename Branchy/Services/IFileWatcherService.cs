@@ -6,7 +6,7 @@ public interface IFileWatcherService : IDisposable
 {
     event Action? Changed;
 
-    void Watch(RepositoryFolders folders);
+    void Watch(RepositoryLocation location);
 
     void Stop();
 

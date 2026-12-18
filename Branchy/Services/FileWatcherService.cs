@@ -33,24 +33,24 @@ public class FileWatcherService : IFileWatcherService
     public event Action? Changed;
 
     // The FileSystemWatcher constructor throws an ArgumentException that names a missing folder.
-    public void Watch(RepositoryFolders folders)
+    public void Watch(RepositoryLocation location)
     {
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             StopWatching();
 
-            _indexLockPath = Path.Combine(folders.GitFolder, IndexLockFile);
+            _indexLockPath = Path.Combine(location.GitFolder, IndexLockFile);
             _debounceTimer = new Timer(_ => OnQuiet());
             try
             {
                 // In most repositories the git folder is inside the working tree.
                 // The working tree watcher therefore skips it and the git folder watchers filter it.
-                _watchers.Add(CreateWatcher(folders.WorkingTree, relativePath => FirstEntryOf(relativePath) != GitEntry));
-                _watchers.Add(CreateWatcher(folders.GitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedWorktreeEntries)));
-                if (folders.GitFolder != folders.CommonGitFolder)
+                _watchers.Add(CreateWatcher(location.WorkingTree, relativePath => FirstEntryOf(relativePath) != GitEntry));
+                _watchers.Add(CreateWatcher(location.GitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedWorktreeEntries)));
+                if (location.GitFolder != location.CommonGitFolder)
                 {
-                    _watchers.Add(CreateWatcher(folders.CommonGitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedSharedEntries)));
+                    _watchers.Add(CreateWatcher(location.CommonGitFolder, relativePath => IsWatchedGitEntry(relativePath, WatchedSharedEntries)));
                 }
             }
             catch

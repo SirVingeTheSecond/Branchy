@@ -62,7 +62,7 @@ public class WorkspaceViewModel : ViewModelBase
         repository.LocalOperationNameChanged += OnLocalOperationNameChanged;
         _localStatus.TextChanged += OnStatusChanged;
         fileWatcher.Changed += OnFolderChanged;
-        fileWatcher.Watch(repository.Folders);
+        fileWatcher.Watch(repository.Location);
 
         // The changes select the first conflicted file before the workspace listens to the selection.
         ShowSelectedDiff();

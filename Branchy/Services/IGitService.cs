@@ -11,28 +11,28 @@ public interface IGitService
 
     Task<Version> GetVersionAsync();
 
-    Task<RepositoryFolders> GetFoldersAsync(string folder);
+    Task<RepositoryLocation> GetLocationAsync(string folder);
 
     Task<RepositoryStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Branch>> GetBranchesAsync(string repositoryPath, CancellationToken cancellationToken);
 
-    Task<RepositoryHead> GetHeadAsync(RepositoryFolders folders, CancellationToken cancellationToken);
+    Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<StashEntry>> GetStashesAsync(string repositoryPath, CancellationToken cancellationToken);
 
     // Passes each commit to onCommit on a thread of the thread pool as soon as git prints it.
     Task ReadLogAsync(string repositoryPath, string? headCommitId, Action<Commit> onCommit, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(string repositoryPath, Commit commit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CommitFileChange>> GetCommitFilesAsync(RepositoryLocation location, Commit commit, CancellationToken cancellationToken);
 
-    Task<DiffRead> GetCommitDiffAsync(string repositoryPath, Commit commit, CommitFileChange file, CancellationToken cancellationToken);
+    Task<DiffRead> GetCommitDiffAsync(RepositoryLocation location, Commit commit, CommitFileChange file, CancellationToken cancellationToken);
 
-    Task<DiffRead> GetUnstagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+    Task<DiffRead> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
-    Task<DiffRead> GetUntrackedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+    Task<DiffRead> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
-    Task<DiffRead> GetStagedDiffAsync(string repositoryPath, string relativePath, CancellationToken cancellationToken);
+    Task<DiffRead> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
 
     Task PullAsync(string repositoryPath, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 
@@ -86,7 +86,7 @@ public interface IGitService
 
     Task MergeAsync(string repositoryPath, string branchName);
 
-    Task<string?> GetMergeMessageAsync(RepositoryFolders folders);
+    Task<string?> GetMergeMessageAsync(RepositoryLocation location);
 
     Task AbortAsync(string repositoryPath, OperationInProgress operation);
 
