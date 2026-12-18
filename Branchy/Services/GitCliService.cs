@@ -401,8 +401,10 @@ public partial class GitCliService : IGitService
     // A status with "--no-optional-locks" never saves new times.
     // "-q" and "--unmerged" keep the refresh from failing on a changed or conflicted file.
     // Branchy runs it on its own and leaves it out of the command log.
+    // It tries the index lock once and skips the retries of RunWriteAsync.
+    // The caller goes ahead without the new times when the lock is taken.
     public Task RefreshIndexAsync(string repositoryPath) =>
-        RunWriteAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
+        _runner.RunAsync(new GitCommand(repositoryPath, ["update-index", "-q", "--unmerged", "--refresh"]), CancellationToken.None);
 
     // Git refuses to run inside a repository it does not trust yet.
     // It changes the global settings and no repository's command log shows it.
