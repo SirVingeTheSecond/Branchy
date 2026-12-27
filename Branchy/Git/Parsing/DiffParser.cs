@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // Lines split on the line feed only so that a carriage return at the end of a line stays in its text.
 public static partial class DiffParser

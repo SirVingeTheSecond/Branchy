@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
+using Branchy.Git.Parsing;
 using Branchy.Models;
-using Branchy.Services;
 
 namespace Branchy.Git;
 

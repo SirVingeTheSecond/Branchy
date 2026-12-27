@@ -1,9 +1,9 @@
+using Branchy.Git.Parsing;
 using Branchy.Models;
-using Branchy.Services;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git.Parsing;
 
 public class StatusParserTests
 {

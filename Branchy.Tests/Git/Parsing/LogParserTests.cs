@@ -1,8 +1,8 @@
-using Branchy.Services;
+using Branchy.Git.Parsing;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git.Parsing;
 
 public class LogParserTests
 {

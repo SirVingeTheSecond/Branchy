@@ -1,5 +1,5 @@
+using Branchy.Git.Parsing;
 using Branchy.Models;
-using Branchy.Services;
 
 namespace Branchy.Git;
 

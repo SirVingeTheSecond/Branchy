@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // In the XY field X is the index and Y the working tree.
 // A file changed in both such as "MM" therefore becomes one staged and one unstaged FileChange.

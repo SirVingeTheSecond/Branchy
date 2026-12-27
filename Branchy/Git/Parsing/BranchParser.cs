@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // A NUL byte separates the fields because a branch name can contain any other separator such as "|".
 public static class BranchParser

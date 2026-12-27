@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // A line reads like "Receiving objects:  45% (9/20), 1.20 MiB | 2.00 MiB/s".
 public static partial class ProgressParser

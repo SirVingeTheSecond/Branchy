@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // A line feed can separate the fields because the subject is last and is always one line.
 public static class StashParser

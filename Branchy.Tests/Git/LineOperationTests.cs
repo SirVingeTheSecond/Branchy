@@ -1,6 +1,6 @@
 using Branchy.Git;
+using Branchy.Git.Parsing;
 using Branchy.Models;
-using Branchy.Services;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;

@@ -1,7 +1,6 @@
-using Branchy.Git;
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // A NUL byte separates the fields because a subject or an author name can contain any other separator.
 // A line is one commit because the subject "%s" has no line feed.

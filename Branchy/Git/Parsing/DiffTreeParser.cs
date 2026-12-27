@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git.Parsing;
 
 // Each file is its status letters and its path, each ended by a NUL byte.
 // A rename has a score after its R and both its old and its new path.
