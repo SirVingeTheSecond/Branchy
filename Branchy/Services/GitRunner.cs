@@ -132,17 +132,10 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
             : ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
         var errorTask = ReadErrorAsync(process.StandardError, command.OnErrorLine);
 
-        // Standard input is always closed so that git never waits for it.
-        if (command.StandardInput is not null)
-        {
-            await process.StandardInput.WriteAsync(command.StandardInput.AsMemory(), cancellationToken);
-        }
-
-        process.StandardInput.Close();
-
         int exitCode;
         try
         {
+            await WriteInputAsync(process.StandardInput, command.StandardInput, stop.Token);
             exitCode = await process.WaitForExitAsync(stop.Token);
 
             // A process that git left running can keep the pipes open after git has exited.
@@ -162,6 +155,25 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         // Git can write its last output and exit before the read passes the limit.
         var output = await outputTask;
         return new GitResult(exitCode, output, await errorTask) { IsOverLimit = outputLimitReached.IsCancellationRequested };
+    }
+
+    // Standard input is closed after the input so that git never waits for more.
+    private static async Task WriteInputAsync(StreamWriter writer, string? input, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (input is not null)
+            {
+                await writer.WriteAsync(input.AsMemory(), cancellationToken);
+            }
+
+            writer.Close();
+        }
+        catch (IOException)
+        {
+            // Git exited or closed its input before it read everything.
+            // Its exit code and its error say whether that was a failure.
+        }
     }
 
     private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
