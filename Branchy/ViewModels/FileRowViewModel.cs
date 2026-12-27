@@ -4,13 +4,11 @@ namespace Branchy.ViewModels;
 
 public abstract class FileRowViewModel
 {
-    // Git separates the folders of a path with a forward slash on every platform.
-    private const char PathSeparator = '/';
-
     protected FileRowViewModel(string path, string kindLetter)
     {
         Path = path;
-        var lastSeparator = path.LastIndexOf(PathSeparator);
+        // The path of a nested working tree ends with a separator that belongs to its name.
+        var lastSeparator = path.TrimEnd(GitPath.Separator).LastIndexOf(GitPath.Separator);
         FileName = path[(lastSeparator + 1)..];
         Folder = lastSeparator < 0 ? string.Empty : path[..lastSeparator];
         KindLetter = kindLetter;

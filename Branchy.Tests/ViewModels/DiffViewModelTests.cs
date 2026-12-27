@@ -42,6 +42,30 @@ public class DiffViewModelTests : IDisposable
         _context.ErrorBanner.Message.Should().Be(expectedError);
     }
 
+    // Git lists a nested repository or a linked worktree as an untracked folder and cannot diff or clean it.
+    [Fact]
+    public Task SelectedChange_WithANestedWorkingTreeWhileAnotherDiffIsRead_IsNamedWithoutADiffOrDiscard() => UIThread.Run(async () =>
+    {
+        var nested = new FileChange("tools/nested/", FileChangeKind.Untracked, IsStaged: false);
+        _context.Git.Status = _context.Git.Status with { Changes = [FirstFile, nested] };
+        using var workspace = await _context.OpenWorkspaceAsync();
+        var firstDiff = new TaskCompletionSource<string>();
+        _context.Git.NextDiffHold = firstDiff;
+        workspace.Changes.SelectedUnstagedChange = workspace.Changes.UnstagedChanges[0];
+        var row = workspace.Changes.UnstagedChanges[1];
+
+        workspace.Changes.SelectedUnstagedChange = row;
+        firstDiff.SetResult("diff --git a/first.txt b/first.txt\n--- a/first.txt\n+++ b/first.txt\n@@ -1 +1 @@\n-old\n+new\n");
+        await Task.Yield();
+
+        (row.FileName, row.Folder).Should().Be(("nested/", "tools"));
+        workspace.Diff.NotShownReason.Should().Be("This folder is a working tree of its own.");
+        workspace.Diff.Rows.Should().BeEmpty();
+        workspace.Changes.DiscardCommand.CanExecute(null).Should().BeFalse();
+        _context.Git.ReadWorkingTreeDiffs.Should().Equal("first.txt");
+        _context.ErrorBanner.Message.Should().BeNull();
+    });
+
     // The command that changes the shown side is asked with every row selected.
     [Theory]
     [InlineData("modified file", true)]

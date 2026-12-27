@@ -99,6 +99,15 @@ public partial class DiffViewModel : ViewModelBase
             return;
         }
 
+        // Git has no diff of a folder.
+        if (source is DiffSource.WorkingTreeFile { Change.IsNestedWorkingTree: true })
+        {
+            _diffRead.Cancel();
+            Show(shown: null);
+            NotShownReason = "This folder is a working tree of its own.";
+            return;
+        }
+
         try
         {
             await _diffRead.RunAsync(token => _repository.GetDiffAsync(source, token), output => ShowOutput(source, output));

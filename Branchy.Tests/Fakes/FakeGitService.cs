@@ -22,6 +22,8 @@ public class FakeGitService : IGitService
 
     public List<string> Commands { get; } = [];
 
+    public List<string> ReadWorkingTreeDiffs { get; } = [];
+
     public Exception? NextFailure { get; set; }
 
     public TaskCompletionSource? NextCommandHold { get; set; }
@@ -76,10 +78,10 @@ public class FakeGitService : IGitService
     public Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stash>>([]);
 
     public async Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        new(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
+        new(await HeldOrCurrentDiffAsync(relativePath, cancellationToken), IsOverLimit: false);
 
     public async Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        new(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
+        new(await HeldOrCurrentDiffAsync(relativePath, cancellationToken), IsOverLimit: false);
 
     public Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         Task.FromResult(new DiffOutput(string.Empty, IsOverLimit: false));
@@ -192,8 +194,9 @@ public class FakeGitService : IGitService
         return Task.FromResult(result);
     }
 
-    private Task<string> HeldOrCurrentDiffAsync(CancellationToken cancellationToken)
+    private Task<string> HeldOrCurrentDiffAsync(string relativePath, CancellationToken cancellationToken)
     {
+        ReadWorkingTreeDiffs.Add(relativePath);
         if (NextDiffHold is not { } hold)
         {
             return Task.FromResult(Diff);

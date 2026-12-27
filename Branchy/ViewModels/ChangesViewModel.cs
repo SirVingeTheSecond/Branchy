@@ -20,7 +20,9 @@ public partial class ChangesViewModel : ViewModelBase
         _confirm = confirm;
         StageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Stage(SelectedUnstagedChange!.Change)), () => SelectedUnstagedChange is not null);
         UnstageCommand = CreateCommand(() => repository.RunAsync(GitOperation.Unstage(SelectedStagedChange!.Change)), () => SelectedStagedChange is not null);
-        DiscardCommand = CreateCommand(DiscardAsync, () => SelectedUnstagedChange is not null);
+
+        // Deleting a nested repository would delete its history as well.
+        DiscardCommand = CreateCommand(DiscardAsync, () => SelectedUnstagedChange is { Change.IsNestedWorkingTree: false });
         StageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.StageAll), () => !HasConflicts);
         UnstageAllCommand = CreateCommand(() => repository.RunAsync(GitOperation.UnstageAll));
         TakeOursCommand = CreateCommand(() => TakeSideAsync(ConflictSide.Ours), () => SelectedConflictedChange is not null);
