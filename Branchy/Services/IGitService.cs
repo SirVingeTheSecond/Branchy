@@ -28,11 +28,7 @@ public interface IGitService
 
     Task<DiffOutput> GetCommitDiffAsync(RepositoryLocation location, CommitComparison comparison, CommitFileChange file, CancellationToken cancellationToken);
 
-    Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
-
-    Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
-
-    Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken);
+    Task<DiffOutput> GetWorkingTreeDiffAsync(RepositoryLocation location, FileChange change, CancellationToken cancellationToken);
 
     Task PullAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken);
 

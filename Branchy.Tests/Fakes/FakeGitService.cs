@@ -77,14 +77,11 @@ public class FakeGitService : IGitService
 
     public Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Stash>>([]);
 
-    public async Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        new(await HeldOrCurrentDiffAsync(relativePath, cancellationToken), IsOverLimit: false);
-
-    public async Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        new(await HeldOrCurrentDiffAsync(relativePath, cancellationToken), IsOverLimit: false);
-
-    public Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
-        Task.FromResult(new DiffOutput(string.Empty, IsOverLimit: false));
+    public async Task<DiffOutput> GetWorkingTreeDiffAsync(RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
+    {
+        ReadWorkingTreeDiffs.Add(change.Path);
+        return new DiffOutput(await HeldOrCurrentDiffAsync(cancellationToken), IsOverLimit: false);
+    }
 
     public Task PullAsync(string workingTree, Action<GitProgress> onProgress, CancellationToken cancellationToken) =>
         RecordRemoteAsync("pull", cancellationToken);
@@ -194,9 +191,8 @@ public class FakeGitService : IGitService
         return Task.FromResult(result);
     }
 
-    private Task<string> HeldOrCurrentDiffAsync(string relativePath, CancellationToken cancellationToken)
+    private Task<string> HeldOrCurrentDiffAsync(CancellationToken cancellationToken)
     {
-        ReadWorkingTreeDiffs.Add(relativePath);
         if (NextDiffHold is not { } hold)
         {
             return Task.FromResult(Diff);

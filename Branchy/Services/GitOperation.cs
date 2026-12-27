@@ -200,7 +200,7 @@ public class GitOperation
     private static GitOperation LineWrite(string name, ShownLineSelection shown, LinePatch patch) =>
         IndexWrite(name, RepositoryAreas.Status, async (git, location) =>
         {
-            var current = await GetWorkingTreeDiffAsync(git, location, shown.Change, CancellationToken.None);
+            var current = await git.GetWorkingTreeDiffAsync(location, shown.Change, CancellationToken.None);
             if (current.Text != shown.ShownDiff)
             {
                 throw new InvalidOperationException($"The diff of {shown.Change.Path} changed after it was shown. Select the lines again.");
@@ -215,18 +215,6 @@ public class GitOperation
 
             await patch.Apply(git, location.WorkingTree, patch.Build(shown.Change.Path, diff, shown.Selection));
         });
-
-    public static Task<DiffOutput> GetWorkingTreeDiffAsync(IGitService git, RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
-    {
-        if (change.IsStaged)
-        {
-            return git.GetStagedDiffAsync(location, change.Path, cancellationToken);
-        }
-
-        return change.Kind == FileChangeKind.Untracked
-            ? git.GetUntrackedDiffAsync(location, change.Path, cancellationToken)
-            : git.GetUnstagedDiffAsync(location, change.Path, cancellationToken);
-    }
 
     private record ShownLineSelection(FileChange Change, string ShownDiff, LineSelection Selection);
 

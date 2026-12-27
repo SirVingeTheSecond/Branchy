@@ -102,6 +102,12 @@ public class DiffViewModelTests : IDisposable
         workspace.Diff.Selection.SelectAll();
         var command = isStaged ? workspace.Diff.UnstageLinesCommand : workspace.Diff.StageLinesCommand;
         _context.ErrorBanner.Message.Should().BeNull();
+        // An empty diff would disable the command as well.
+        if (fileKind == "untracked file")
+        {
+            workspace.Diff.Rows.Should().NotBeEmpty();
+        }
+
         command.CanExecute(null).Should().Be(isEnabled);
     });
 

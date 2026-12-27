@@ -129,24 +129,36 @@ public partial class GitCliService : IGitService
             },
             cancellationToken);
 
+    public Task<DiffOutput> GetWorkingTreeDiffAsync(RepositoryLocation location, FileChange change, CancellationToken cancellationToken)
+    {
+        if (change.IsStaged)
+        {
+            return ReadStagedDiffAsync(location, change.Path, cancellationToken);
+        }
+
+        return change.Kind == FileChangeKind.Untracked
+            ? ReadUntrackedDiffAsync(location, change.Path, cancellationToken)
+            : ReadUnstagedDiffAsync(location, change.Path, cancellationToken);
+    }
+
     // The plumbing commands "diff-files" and "diff-index" ignore the user's diff settings such as diff.noprefix or a diff tool.
     // Porcelain "git diff" would also take the index lock to rewrite file times that are out of date.
     // Every hunk gets three lines of context whatever the user's diff.context says.
     // A patch of selected lines then has context that git apply checks.
-    public Task<DiffOutput> GetUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+    private Task<DiffOutput> ReadUnstagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(location, ["diff-files", "-p", ThreeContextLinesOption, "--", relativePath], cancellationToken);
 
     // "diff-files" lists only tracked files.
     // "diff --no-index" compares the file with no file and works outside the index.
     // It is porcelain and its options turn off the user's diff settings that change the output.
-    public Task<DiffOutput> GetUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
+    private Task<DiffOutput> ReadUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(
             location,
             ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ThreeContextLinesOption, "--", DiffParser.NoFile, relativePath],
             cancellationToken,
             NoIndexDifferencesExitCode);
 
-    public async Task<DiffOutput> GetStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
+    private async Task<DiffOutput> ReadStagedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken)
     {
         var headTree = await ReadHeadTreeAsync(location.WorkingTree, cancellationToken);
         return await ReadDiffAsync(location, ["diff-index", "--cached", "-p", ThreeContextLinesOption, headTree, "--", relativePath], cancellationToken);
