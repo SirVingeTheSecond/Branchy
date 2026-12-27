@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Branchy.ViewModels"
+        xmlns:vm="clr-namespace:Branchy.ViewModels"
         x:Class="Branchy.Views.CommandLogWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Command log - Branchy"

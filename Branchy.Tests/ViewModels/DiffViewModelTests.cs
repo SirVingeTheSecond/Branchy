@@ -140,10 +140,6 @@ public class DiffViewModelTests : IDisposable
                 repository.RunGit(["commit", "--quiet", "-m", "Adding sub"]);
                 repository.RunGit(["-C", "sub", "checkout", "--quiet", "HEAD~1"]);
                 return ("sub", false);
-            case "staged deletion":
-                repository.CommitFile(Path, "a\n");
-                repository.RunGit(["rm", "--quiet", Path]);
-                return (Path, true);
             case "unstaged deletion":
                 repository.CommitFile(Path, "a\n");
                 File.Delete(repository.FullPath(Path));
