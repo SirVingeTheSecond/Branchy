@@ -32,6 +32,9 @@ public partial class GitException : Exception
         (GitErrorKind.NotARepository, new Regex("not a git repository")),
         (GitErrorKind.IndexLocked, IndexLockPattern()),
         (GitErrorKind.Conflict, new Regex($"^{ConflictPrefix} ", RegexOptions.Multiline)),
+        // Git can report untracked files and local changes together.
+        // Both texts contain "would be overwritten by".
+        (GitErrorKind.UntrackedFilesInTheWay, UntrackedFilesHeadingPattern()),
         (GitErrorKind.LocalChangesWouldBeOverwritten, new Regex("would be overwritten by (merge|checkout)")),
         // A pull from a remote that fetches every tag prints "[rejected]" for a tag it may not move.
         // Only the two reasons below mean that the remote branch has commits the local one lacks.
@@ -98,8 +101,16 @@ public partial class GitException : Exception
     private static IEnumerable<string> ConflictLines(string standardOutput) =>
         LinesOf(standardOutput).Where(line => line.StartsWith(ConflictPrefix, StringComparison.Ordinal));
 
-    private static IEnumerable<string> UntrackedFilesInTheWay(string standardError) =>
-        UntrackedFileInTheWayPattern().Matches(standardError).Select(match => match.Groups[1].Value);
+    // The first character of a listed line is the tab.
+    // A file name can start with a space.
+    private static IEnumerable<string> UntrackedFilesInTheWay(string standardError)
+    {
+        var listed = UntrackedFilesHeadingPattern().Matches(standardError)
+            .SelectMany(match => match.Groups[1].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            .Select(line => line[1..]);
+        var named = UntrackedFileInTheWayPattern().Matches(standardError).Select(match => match.Groups[1].Value);
+        return listed.Concat(named);
+    }
 
     private static string FirstErrorLine(string standardError)
     {
@@ -125,7 +136,11 @@ public partial class GitException : Exception
     [GeneratedRegex("Unable to create '(.+index\\.lock)'")]
     private static partial Regex IndexLockPattern();
 
-    // Git names each file on a line of its own without an "error:" prefix.
+    // A merge and a switch list the files or folders under a heading with a tab before each.
+    [GeneratedRegex(@"^error: (?:The following untracked working tree files would be (?:overwritten|removed) by .+|Updating the following directories would lose untracked files in them):\n((?:\t.+\n)+)", RegexOptions.Multiline)]
+    private static partial Regex UntrackedFilesHeadingPattern();
+
+    // A stash names each file on a line of its own without an "error:" prefix.
     [GeneratedRegex("^(.+) already exists, no checkout$", RegexOptions.Multiline)]
     private static partial Regex UntrackedFileInTheWayPattern();
 
