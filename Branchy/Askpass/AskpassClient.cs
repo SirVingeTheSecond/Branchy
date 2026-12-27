@@ -1,7 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 
-namespace Branchy.Services;
+namespace Branchy.Askpass;
 
 public static class AskpassClient
 {

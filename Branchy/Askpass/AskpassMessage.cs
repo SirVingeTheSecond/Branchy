@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace Branchy.Services;
+namespace Branchy.Askpass;
 
 public static class AskpassMessage
 {

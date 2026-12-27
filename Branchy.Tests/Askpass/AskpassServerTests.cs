@@ -1,9 +1,10 @@
+using Branchy.Askpass;
 using Branchy.Services;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Askpass;
 
 // Runs real git with the Branchy executable from the test output as its askpass program.
 // "credential fill" asks for a user name and a password when no credential helper answers.

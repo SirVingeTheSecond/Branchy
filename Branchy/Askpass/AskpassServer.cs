@@ -1,6 +1,7 @@
 using System.IO.Pipes;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Askpass;
 
 // Git and ssh start Branchy.exe as their askpass program with the prompt as the only argument.
 // That second Branchy passes the prompt over a named pipe to this server and prints the answer for git.

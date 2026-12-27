@@ -1,8 +1,8 @@
-using Branchy.Services;
+using Branchy.Askpass;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Askpass;
 
 public class AskpassPromptTests
 {

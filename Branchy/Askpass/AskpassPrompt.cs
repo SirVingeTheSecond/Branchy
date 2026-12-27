@@ -1,4 +1,4 @@
-namespace Branchy.Services;
+namespace Branchy.Askpass;
 
 public enum AskpassPromptKind
 {
