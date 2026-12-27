@@ -6,12 +6,6 @@ namespace Branchy.Services;
 
 public partial class GitCliService : IGitService
 {
-    // "rev-parse --verify --quiet" exits with 1 when the revision does not exist, such as HEAD before the first commit.
-    private const int MissingObjectExitCode = 1;
-
-    // "symbolic-ref --quiet" exits with 1 when HEAD names a commit instead of a branch.
-    private const int NotSymbolicRefExitCode = 1;
-
     // "config --get-regexp" exits with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
 
@@ -35,18 +29,6 @@ public partial class GitCliService : IGitService
 
     private const string StandardInputFile = "-";
 
-    private const string MergeMessageFile = "MERGE_MSG";
-
-    private const string RebaseHeadNameFile = "head-name";
-
-    // "git am" uses the folder of an apply rebase and marks it with this file.
-    private const string AmMarkerFile = "applying";
-
-    // The first line of the todo file of the sequencer starts with the command of the next commit.
-    private const string SequencerTodoFile = "todo";
-    private static readonly string[] CherryPickTodoCommands = ["pick", "p"];
-    private const string RevertTodoCommand = "revert";
-
     // Six retries from 50 milliseconds wait about three seconds in all.
     private const int LockRetries = 6;
     private static readonly TimeSpan FirstLockRetryDelay = TimeSpan.FromMilliseconds(50);
@@ -54,11 +36,13 @@ public partial class GitCliService : IGitService
         [.. Enumerable.Range(0, LockRetries).Select(retry => FirstLockRetryDelay * (1 << retry))];
 
     private readonly GitRunner _runner;
+    private readonly HeadReader _headReader;
 
     // Without the variables of AskpassServer git asks only through a credential manager with its own window.
     public GitCliService(IReadOnlyDictionary<string, string>? askpassVariables = null)
     {
         _runner = new GitRunner(askpassVariables ?? ReadOnlyDictionary<string, string>.Empty);
+        _headReader = new HeadReader(_runner);
     }
 
     public event Action<CommandLogEntry>? CommandLogged
@@ -70,7 +54,7 @@ public partial class GitCliService : IGitService
     // Git runs in the temporary folder because the version does not depend on a repository.
     public async Task<Version> GetVersionAsync()
     {
-        var output = await ReadOutputAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
+        var output = await _runner.ReadOutputAsync(Path.GetTempPath(), ["--version"], CancellationToken.None);
         var match = VersionPattern().Match(output);
         return match.Success
             ? new Version(int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value))
@@ -80,7 +64,7 @@ public partial class GitCliService : IGitService
     // Git prints one path per line in the order of the options.
     public async Task<RepositoryLocation> GetLocationAsync(string folder)
     {
-        var output = await ReadOutputAsync(
+        var output = await _runner.ReadOutputAsync(
             folder,
             ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"],
             CancellationToken.None);
@@ -93,7 +77,7 @@ public partial class GitCliService : IGitService
     // "--no-optional-locks" keeps the frequent status reads from taking the index lock that a git command in a terminal needs.
     public async Task<RepositoryStatus> GetStatusAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var output = await ReadOutputAsync(
+        var output = await _runner.ReadOutputAsync(
             workingTree,
             ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"],
             cancellationToken);
@@ -104,38 +88,20 @@ public partial class GitCliService : IGitService
     // "for-each-ref" lists only real branches.
     public async Task<IReadOnlyList<Branch>> GetBranchesAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var output = await ReadOutputAsync(
+        var output = await _runner.ReadOutputAsync(
             workingTree,
             ["for-each-ref", .. BranchParser.Arguments],
             cancellationToken);
         return BranchParser.Parse(output);
     }
 
-    // Branchy reads the state from the git folder of the worktree the way git does in wt-status.c.
-    // A linked worktree has its own HEAD and its own operation in progress.
-    // A rebase detaches HEAD and names the branch it rebases in its head-name file.
-    public async Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken)
-    {
-        var workingTree = location.WorkingTree;
-        var commitId = ReadRevisionAsync(workingTree, Repository.HeadRevision, cancellationToken);
-        var branchName = ReadBranchNameAsync(workingTree, cancellationToken);
-        var operation = await ReadOperationInProgressAsync(location.GitFolder, workingTree, cancellationToken);
-        var currentBranchName = await branchName;
-        var shownBranchName = operation == OperationInProgress.Rebase ? ReadRebasedBranchName(location.GitFolder) : currentBranchName;
-        if (operation != OperationInProgress.Merge)
-        {
-            return new RepositoryHead(shownBranchName, await commitId, operation);
-        }
-
-        // A merge that ends between the two reads leaves no MERGE_HEAD and no merge.
-        var mergeSourceName = await ReadMergeSourceNameAsync(workingTree, cancellationToken);
-        return new RepositoryHead(shownBranchName, await commitId, mergeSourceName is null ? OperationInProgress.None : operation, mergeSourceName);
-    }
+    public Task<RepositoryHead> GetHeadAsync(RepositoryLocation location, CancellationToken cancellationToken) =>
+        _headReader.ReadAsync(location, cancellationToken);
 
     // "--no-show-signature" keeps a user's log.showSignature from adding signature lines to the entries.
     public async Task<IReadOnlyList<Stash>> GetStashesAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var output = await ReadOutputAsync(
+        var output = await _runner.ReadOutputAsync(
             workingTree,
             ["stash", "list", "-z", "--no-show-signature", StashParser.FormatOption],
             cancellationToken);
@@ -213,7 +179,7 @@ public partial class GitCliService : IGitService
     // Git downloads a missing file from that remote when a diff needs it.
     private async Task<bool> IsPartialCloneAsync(string workingTree)
     {
-        var promisors = await RunReadAsync(
+        var promisors = await _runner.RunReadAsync(
             workingTree, ["config", "--get-regexp", @"^remote\..*\.promisor$"], CancellationToken.None, NoMatchingConfigExitCode);
         return promisors.ExitCode == GitRunner.SuccessExitCode;
     }
@@ -265,7 +231,7 @@ public partial class GitCliService : IGitService
     // It runs in the repository because it expands "@{-1}" to the branch checked out before the current one.
     public async Task<string?> FormatBranchNameAsync(string workingTree, string typedName)
     {
-        var result = await RunReadAsync(
+        var result = await _runner.RunReadAsync(
             workingTree, ["check-ref-format", "--branch", typedName], CancellationToken.None, InvalidBranchNameExitCode);
         return result.ExitCode == GitRunner.SuccessExitCode ? result.StandardOutput.Trim() : null;
     }
@@ -308,7 +274,7 @@ public partial class GitCliService : IGitService
     // An empty merge.tool counts as none because git would then guess a tool.
     public async Task<string?> GetMergeToolAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var result = await RunReadAsync(workingTree, ["config", "--get", "merge.tool"], cancellationToken, MissingConfigExitCode);
+        var result = await _runner.RunReadAsync(workingTree, ["config", "--get", "merge.tool"], cancellationToken, MissingConfigExitCode);
         var mergeTool = result.StandardOutput.Trim();
         return result.ExitCode == GitRunner.SuccessExitCode && mergeTool.Length > 0 ? mergeTool : null;
     }
@@ -322,7 +288,7 @@ public partial class GitCliService : IGitService
     // GitHub Desktop asks merge-tree the same way before a merge.
     public async Task<IReadOnlyList<string>> GetMergeConflictsAsync(string workingTree, string branchName, CancellationToken cancellationToken)
     {
-        var result = await RunReadAsync(
+        var result = await _runner.RunReadAsync(
             workingTree,
             ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", Repository.HeadRevision, branchName],
             cancellationToken,
@@ -337,18 +303,7 @@ public partial class GitCliService : IGitService
     public Task MergeAsync(string workingTree, string branchName) =>
         WriteAsync(workingTree, ["merge", "--no-edit", branchName]);
 
-    // A merge that ends while the file is read leaves no message.
-    public async Task<string?> GetMergeMessageAsync(RepositoryLocation location)
-    {
-        try
-        {
-            return await File.ReadAllTextAsync(Path.Combine(location.GitFolder, MergeMessageFile));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    public Task<string?> GetMergeMessageAsync(RepositoryLocation location) => _headReader.ReadMergeMessageAsync(location);
 
     public Task AbortAsync(string workingTree, OperationInProgress operation) =>
         WriteAsync(workingTree, [CommandOf(operation), "--abort"]);
@@ -430,132 +385,26 @@ public partial class GitCliService : IGitService
         {
             Timeout = location.IsPartialClone ? null : GitRunner.ReadTimeout,
             OutputLimit = DiffOutput.MaxDiffLength,
-            SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
+            SuccessExitCodes = GitRunner.SuccessExitCodesWith(otherSuccessExitCodes)
         };
         var result = await _runner.RunAsync(command, cancellationToken);
         return new DiffOutput(result.StandardOutput, result.IsOverLimit);
     }
 
     // Before the first commit HEAD has no tree.
-    // The staged files are then compared with the empty tree, whose id git computes for the repository's hash.
+    // The staged files are then compared with the empty tree.
+    // Git computes its id for the hash of the repository.
     private async Task<string> ReadHeadTreeAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var head = await RunReadAsync(
-            workingTree, ["rev-parse", "--verify", "--quiet", $"{Repository.HeadRevision}^{{tree}}"], cancellationToken, MissingObjectExitCode);
-        if (head.ExitCode == GitRunner.SuccessExitCode)
+        var headTree = await _runner.ReadRevisionAsync(workingTree, $"{Repository.HeadRevision}^{{tree}}", cancellationToken);
+        if (headTree is not null)
         {
-            return head.StandardOutput.Trim();
+            return headTree;
         }
 
-        var emptyTree = await ReadOutputAsync(workingTree, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
+        var emptyTree = await _runner.ReadOutputAsync(workingTree, ["hash-object", "-t", "tree", "--stdin"], cancellationToken);
         return emptyTree.Trim();
     }
-
-    // SourceGit names the merged branch from MERGE_HEAD as well.
-    // "for-each-ref" lists refs/heads before refs/remotes and a local branch therefore wins over a remote one at the same commit.
-    // BranchParser leaves out refs/remotes/origin/HEAD that would read "origin".
-    private async Task<string?> ReadMergeSourceNameAsync(string workingTree, CancellationToken cancellationToken)
-    {
-        var mergeHead = await ReadRevisionAsync(workingTree, OperationInProgressEntries.MergeHead, cancellationToken);
-        if (mergeHead is null)
-        {
-            return null;
-        }
-
-        var branches = await ReadOutputAsync(
-            workingTree,
-            ["for-each-ref", $"--points-at={mergeHead}", .. BranchParser.Arguments],
-            cancellationToken);
-        return BranchParser.Parse(branches).FirstOrDefault()?.Name ?? mergeHead[..RepositoryHead.ShortCommitIdLength];
-    }
-
-    // Several states can exist at once and the first match wins in the order of git's git-prompt.sh.
-    // A rebase that stops at a merge commit also leaves MERGE_HEAD and continues with "rebase --continue".
-    // CHERRY_PICK_HEAD and REVERT_HEAD are asked from git because with reftable they are not files.
-    private async Task<OperationInProgress> ReadOperationInProgressAsync(string gitFolder, string workingTree, CancellationToken cancellationToken)
-    {
-        if (IsRebasing(gitFolder))
-        {
-            return OperationInProgress.Rebase;
-        }
-
-        if (File.Exists(Path.Combine(gitFolder, OperationInProgressEntries.MergeHead)))
-        {
-            return OperationInProgress.Merge;
-        }
-
-        if (await ReadRevisionAsync(workingTree, OperationInProgressEntries.CherryPickHead, cancellationToken) is not null)
-        {
-            return OperationInProgress.CherryPick;
-        }
-
-        if (await ReadRevisionAsync(workingTree, OperationInProgressEntries.RevertHead, cancellationToken) is not null)
-        {
-            return OperationInProgress.Revert;
-        }
-
-        return ReadSequencerOperation(gitFolder);
-    }
-
-    // After the user commits a resolved conflict in a cherry-pick or revert of several commits the head ref is gone.
-    // The commits still to go keep the operation in progress.
-    // Git's git-prompt.sh reads them from the todo file the same way.
-    private static OperationInProgress ReadSequencerOperation(string gitFolder)
-    {
-        var todo = ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.Sequencer, SequencerTodoFile));
-        var command = todo?.Split([' ', '\t'], 2)[0];
-        if (command is null)
-        {
-            return OperationInProgress.None;
-        }
-
-        if (CherryPickTodoCommands.Contains(command))
-        {
-            return OperationInProgress.CherryPick;
-        }
-
-        return command == RevertTodoCommand ? OperationInProgress.Revert : OperationInProgress.None;
-    }
-
-    private static bool IsRebasing(string gitFolder)
-    {
-        var applyFolder = Path.Combine(gitFolder, OperationInProgressEntries.RebaseApply);
-        var isApplyRebase = Directory.Exists(applyFolder) && !File.Exists(Path.Combine(applyFolder, AmMarkerFile));
-        return isApplyRebase || Directory.Exists(Path.Combine(gitFolder, OperationInProgressEntries.RebaseMerge));
-    }
-
-    // A rebase of a detached HEAD writes "detached HEAD" instead of a branch.
-    private static string? ReadRebasedBranchName(string gitFolder)
-    {
-        var headName = ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.RebaseMerge, RebaseHeadNameFile))
-            ?? ReadFirstLineOrNull(Path.Combine(gitFolder, OperationInProgressEntries.RebaseApply, RebaseHeadNameFile));
-        return BranchNameOf(headName);
-    }
-
-    // Git writes these files while an operation starts and deletes them when it ends.
-    // A file that is missing, held open or about to be deleted reads as no file.
-    // The change of the file makes the watcher read the head again.
-    private static string? ReadFirstLineOrNull(string file)
-    {
-        try
-        {
-            return File.ReadLines(file).FirstOrDefault()?.Trim();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    // "--short" would shorten main to "heads/main" when a tag is also called main.
-    private async Task<string?> ReadBranchNameAsync(string workingTree, CancellationToken cancellationToken)
-    {
-        var branch = await RunReadAsync(workingTree, ["symbolic-ref", "--quiet", Repository.HeadRevision], cancellationToken, NotSymbolicRefExitCode);
-        return branch.ExitCode == GitRunner.SuccessExitCode ? BranchNameOf(branch.StandardOutput.Trim()) : null;
-    }
-
-    private static string? BranchNameOf(string? refName) =>
-        refName is not null && refName.StartsWith(BranchParser.LocalRefPrefix, StringComparison.Ordinal) ? refName[BranchParser.LocalRefPrefix.Length..] : null;
 
     private static string CommandOf(OperationInProgress operation) => operation switch
     {
@@ -574,30 +423,6 @@ public partial class GitCliService : IGitService
     };
 
     private static string StashRevision(int stashIndex) => $"stash@{{{stashIndex}}}";
-
-    private async Task<string?> ReadRevisionAsync(string workingTree, string revision, CancellationToken cancellationToken)
-    {
-        var result = await RunReadAsync(workingTree, ["rev-parse", "--verify", "--quiet", revision], cancellationToken, MissingObjectExitCode);
-        return result.ExitCode == GitRunner.SuccessExitCode ? result.StandardOutput.Trim() : null;
-    }
-
-    private async Task<string> ReadOutputAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-        (await RunReadAsync(workingDirectory, arguments, cancellationToken)).StandardOutput;
-
-    private Task<GitResult> RunReadAsync(
-        string workingDirectory,
-        IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken,
-        params int[] otherSuccessExitCodes) =>
-        _runner.RunAsync(
-            new GitCommand(workingDirectory, arguments)
-            {
-                Timeout = GitRunner.ReadTimeout,
-                SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
-            },
-            cancellationToken);
-
-    private static HashSet<int> SuccessExitCodesWith(int[] otherSuccessExitCodes) => [GitRunner.SuccessExitCode, .. otherSuccessExitCodes];
 
     private Task WriteAsync(string workingDirectory, IReadOnlyList<string> arguments, string? standardInput = null) =>
         RunWriteAsync(new GitCommand(workingDirectory, arguments) { StandardInput = standardInput, IsLogged = true }, CancellationToken.None);

@@ -9,6 +9,9 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {
     public const int SuccessExitCode = 0;
 
+    // "rev-parse --verify --quiet" exits with 1 when the revision does not exist, such as HEAD before the first commit.
+    private const int MissingObjectExitCode = 1;
+
     // A command that writes gets no timeout.
     // Pull and push wait for the network and no established git client limits them.
     public static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
@@ -43,6 +46,30 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     };
 
     public event Action<CommandLogEntry>? CommandLogged;
+
+    public async Task<string?> ReadRevisionAsync(string workingTree, string revision, CancellationToken cancellationToken)
+    {
+        var result = await RunReadAsync(workingTree, ["rev-parse", "--verify", "--quiet", revision], cancellationToken, MissingObjectExitCode);
+        return result.ExitCode == SuccessExitCode ? result.StandardOutput.Trim() : null;
+    }
+
+    public async Task<string> ReadOutputAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        (await RunReadAsync(workingDirectory, arguments, cancellationToken)).StandardOutput;
+
+    public Task<GitResult> RunReadAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken,
+        params int[] otherSuccessExitCodes) =>
+        RunAsync(
+            new GitCommand(workingDirectory, arguments)
+            {
+                Timeout = ReadTimeout,
+                SuccessExitCodes = SuccessExitCodesWith(otherSuccessExitCodes)
+            },
+            cancellationToken);
+
+    public static HashSet<int> SuccessExitCodesWith(int[] otherSuccessExitCodes) => [SuccessExitCode, .. otherSuccessExitCodes];
 
     public async Task<GitResult> RunAsync(GitCommand command, CancellationToken cancellationToken = default)
     {
@@ -128,9 +155,9 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         using var outputLimitReached = new CancellationTokenSource();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, outputLimitReached.Token);
         var outputTask = command.OnOutputLine is { } onOutputLine
-            ? Task.Run(() => ReadOutputLinesAsync(process.StandardOutput, onOutputLine, stop))
-            : ReadOutputAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
-        var errorTask = ReadErrorAsync(process.StandardError, command.OnErrorLine);
+            ? Task.Run(() => ReadOutputPipeLinesAsync(process.StandardOutput, onOutputLine, stop))
+            : ReadOutputPipeAsync(process.StandardOutput, command.OutputLimit, outputLimitReached);
+        var errorTask = ReadErrorPipeAsync(process.StandardError, command.OnErrorLine);
 
         int exitCode;
         try
@@ -176,7 +203,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         }
     }
 
-    private static async Task<string> ReadOutputAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
+    private static async Task<string> ReadOutputPipeAsync(StreamReader reader, int? limit, CancellationTokenSource limitReached)
     {
         var all = new StringBuilder();
         var buffer = new char[ReadBufferLength];
@@ -197,7 +224,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
     // The thread pool runs onLine so that a caller on the UI thread does not handle every line of a long output.
     // A line ends at a line feed only because a carriage return can be part of a commit subject.
     // A failure of onLine stops git so that git does not block on a pipe nobody reads.
-    private static async Task<string> ReadOutputLinesAsync(StreamReader reader, Action<string> onLine, CancellationTokenSource stop)
+    private static async Task<string> ReadOutputPipeLinesAsync(StreamReader reader, Action<string> onLine, CancellationTokenSource stop)
     {
         var line = new StringBuilder();
         var buffer = new char[ReadBufferLength];
@@ -220,7 +247,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
         return string.Empty;
     }
 
-    private static async Task<string> ReadErrorAsync(StreamReader reader, Action<string>? onLine)
+    private static async Task<string> ReadErrorPipeAsync(StreamReader reader, Action<string>? onLine)
     {
         var all = new StringBuilder();
         var line = new StringBuilder();
