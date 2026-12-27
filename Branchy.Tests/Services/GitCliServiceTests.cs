@@ -153,11 +153,15 @@ public class GitCliServiceTests : IDisposable
     [InlineData("merge", "main", OperationInProgress.Merge, "other")]
     [InlineData("merge from pull", "main", OperationInProgress.Merge, "origin/main")]
     [InlineData("rebase", "main", OperationInProgress.Rebase)]
+    [InlineData("rebase with the apply backend", "main", OperationInProgress.Rebase)]
+    [InlineData("rebase that stops at a merge commit", "main", OperationInProgress.Rebase)]
     [InlineData("rebase of a detached HEAD", null, OperationInProgress.Rebase)]
+    [InlineData("am", "main", OperationInProgress.None)]
     [InlineData("cherry-pick", "main", OperationInProgress.CherryPick)]
     [InlineData("cherry-pick with reftable", "main", OperationInProgress.CherryPick)]
     [InlineData("cherry-pick of two commits after the first is committed", "main", OperationInProgress.CherryPick)]
     [InlineData("revert", "main", OperationInProgress.Revert)]
+    [InlineData("revert of two commits after the first is committed", "main", OperationInProgress.Revert)]
     [InlineData("linked worktree beside a merge in the main worktree", "linked", OperationInProgress.None)]
     [InlineData("merge in a linked worktree", "linked", OperationInProgress.Merge, "other")]
     public async Task GetHeadAsync_InEachOperationState_ReturnsItsBranchCommitAndOperation(
@@ -287,6 +291,18 @@ public class GitCliServiceTests : IDisposable
                 ArrangePullOfOtherAsOriginMain();
                 _gitRepository.StopOnConflict(_gitRepository.Path, "pull", "--no-rebase");
                 return _gitRepository.Path;
+            case "rebase with the apply backend":
+                _gitRepository.StopOnConflict(_gitRepository.Path, "rebase", "--apply", "other");
+                return _gitRepository.Path;
+            case "rebase that stops at a merge commit":
+                _gitRepository.StopOnConflict(_gitRepository.Path, "merge", "other");
+                _gitRepository.CommitFile("file.txt", "resolved");
+                _gitRepository.StopOnConflict(_gitRepository.Path, "rebase", "--rebase-merges", "--no-ff", "HEAD~2");
+                return _gitRepository.Path;
+            case "am":
+                _gitRepository.WriteFile("other.patch", _gitRepository.RunGit(["format-patch", "-1", "--stdout", "other"]));
+                _gitRepository.StopOnConflict(_gitRepository.Path, "am", "other.patch");
+                return _gitRepository.Path;
             case "rebase of a detached HEAD":
                 _gitRepository.RunGit(["switch", "--detach"]);
                 _gitRepository.StopOnConflict(_gitRepository.Path, "rebase", "other");
@@ -304,6 +320,11 @@ public class GitCliServiceTests : IDisposable
                 return _gitRepository.Path;
             case "revert":
                 _gitRepository.StopOnConflict(_gitRepository.Path, "revert", "--no-edit", "HEAD~1");
+                return _gitRepository.Path;
+            case "revert of two commits after the first is committed":
+                _gitRepository.CommitFile("file.txt", "second");
+                _gitRepository.StopOnConflict(_gitRepository.Path, "revert", "--no-edit", "HEAD~1", "HEAD");
+                _gitRepository.CommitFile("file.txt", "resolved");
                 return _gitRepository.Path;
             case "linked worktree beside a merge in the main worktree":
                 var linked = AddLinkedWorktreeOnBranchLinked();
