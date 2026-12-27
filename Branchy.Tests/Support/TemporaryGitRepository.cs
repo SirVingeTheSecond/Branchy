@@ -4,11 +4,9 @@ using FluentAssertions;
 
 namespace Branchy.Tests.Support;
 
-/// <summary>
-/// A real git repository in a temporary folder.
-/// The folder and every linked worktree are deleted when the test ends.
-/// It sets its own user name and email so a commit never depends on the machine's global git config.
-/// </summary>
+// A real git repository in a temporary folder.
+// The folder and every linked worktree are deleted when the test ends.
+// It sets its own user name and email so a commit never depends on the machine's global git config.
 public class TemporaryGitRepository : IDisposable
 {
     public TemporaryGitRepository(bool isBare = false)
@@ -42,10 +40,8 @@ public class TemporaryGitRepository : IDisposable
         RunGit(["commit", "-m", $"Adding {relativePath}"]);
     }
 
-    /// <summary>
-    /// Commits file.txt and then a different line of it on main and on a new branch "other".
-    /// A merge, rebase or cherry-pick of other into main then stops on a conflict.
-    /// </summary>
+    // Commits file.txt and then a different line of it on main and on a new branch "other".
+    // A merge, rebase or cherry-pick of other into main then stops on a conflict.
     public void CommitConflictingBranches()
     {
         CommitFile("file.txt", "base");
@@ -55,11 +51,9 @@ public class TemporaryGitRepository : IDisposable
         CommitFile("file.txt", "main");
     }
 
-    /// <summary>
-    /// Makes the commit of other the main of the bare remote as origin and deletes the local branch other.
-    /// The fetch also creates origin/HEAD at that commit.
-    /// Only the remote branches then point at the commit a pull of main merges.
-    /// </summary>
+    // Makes the commit of other the main of the bare remote as origin and deletes the local branch other.
+    // The fetch also creates origin/HEAD at that commit.
+    // Only the remote branches then point at the commit a pull of main merges.
     public void MoveOtherToOriginMain(TemporaryGitRepository remote)
     {
         RunGit(["push", "--quiet", remote.Path, "other:main"]);
@@ -69,19 +63,14 @@ public class TemporaryGitRepository : IDisposable
         RunGit(["branch", "--quiet", "--set-upstream-to=origin/main"]);
     }
 
-    /// <summary>
-    /// Runs a git command in the folder that is expected to stop on a conflict.
-    /// Git then exits with 1.
-    /// </summary>
+    // Runs a git command in the folder that is expected to stop on a conflict.
     public void StopOnConflict(string folder, params string[] arguments)
     {
         var run = () => RunGit(["-C", folder, .. arguments]);
         run.Should().Throw<InvalidOperationException>();
     }
 
-    /// <summary>
-    /// Adds a linked worktree on a new branch in another temporary folder and returns that folder.
-    /// </summary>
+    // Adds a linked worktree on a new branch in another temporary folder and returns that folder.
     public string AddLinkedWorktree()
     {
         var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"branchy-linked-{Guid.NewGuid():N}");

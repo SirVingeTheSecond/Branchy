@@ -6,10 +6,8 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-/// <summary>
-/// Resolves real conflicts that a merge of the branch "other" into main stopped on.
-/// Main is our side and other is their side.
-/// </summary>
+// Resolves real conflicts that a merge of the branch "other" into main stopped on.
+// Main is our side and other is their side.
 public class ConflictOperationTests : IDisposable
 {
     private const string Path = "f.txt";

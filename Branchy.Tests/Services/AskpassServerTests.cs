@@ -5,10 +5,8 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-/// <summary>
-/// Runs real git with the Branchy executable from the test output as its askpass program.
-/// "credential fill" asks for a user name and a password when no credential helper answers.
-/// </summary>
+// Runs real git with the Branchy executable from the test output as its askpass program.
+// "credential fill" asks for a user name and a password when no credential helper answers.
 public class AskpassServerTests : IDisposable
 {
     private const string CredentialRequest = "protocol=https\nhost=example.invalid\n\n";

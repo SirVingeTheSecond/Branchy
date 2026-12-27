@@ -6,9 +6,7 @@ using Xunit;
 
 namespace Branchy.Tests.Services;
 
-/// <summary>
-/// Stages, unstages and discards selected lines with the real git in temporary repositories.
-/// </summary>
+// Stages, unstages and discards selected lines with the real git in temporary repositories.
 public class LineOperationTests : IDisposable
 {
     private const string DefaultPath = "file.txt";
@@ -26,11 +24,11 @@ public class LineOperationTests : IDisposable
         Discard
     }
 
-    /// <param name="Head">The committed file, or null for a repository without a commit.</param>
-    /// <param name="ExpectedIndex">The staged file afterwards, or null when the index has no such file.</param>
-    /// <param name="Selected">Each selected line as its first character and its text without a carriage return.
-    /// A hunk header is "@@" and the index of its hunk.</param>
-    /// <param name="Settings">Git settings of the repository such as "core.autocrlf=true".</param>
+    // Head is null for a repository without a commit.
+    // ExpectedIndex is null when the index has no such file afterwards.
+    // Selected has the first character and the text of each line without a carriage return.
+    // It names a hunk header as "@@" and the index of its hunk.
+    // Settings are git settings of the repository such as "core.autocrlf=true".
     public record Case(
         string? Head,
         string Index,

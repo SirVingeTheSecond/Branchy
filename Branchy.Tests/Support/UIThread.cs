@@ -2,10 +2,8 @@ using System.Threading.Channels;
 
 namespace Branchy.Tests.Support;
 
-/// <summary>
-/// Runs a test body on one thread whose synchronization context runs every continuation on that thread.
-/// The code of the app then runs one piece at a time as it does on the UI thread.
-/// </summary>
+// Runs a test body on one thread whose synchronization context runs every continuation on that thread.
+// The code of the app then runs one piece at a time as it does on the UI thread.
 public static class UIThread
 {
     public static Task Run(Func<Task> body)

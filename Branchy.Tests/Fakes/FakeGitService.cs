@@ -3,11 +3,9 @@ using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
 
-/// <summary>
-/// Returns the status a test sets and records the commands it receives.
-/// A test can make the next command fail or hold it until the test releases it.
-/// It can hold the next diff in the same way.
-/// </summary>
+// Returns the status a test sets and records the commands it receives.
+// A test can make the next command fail or hold it until the test releases it.
+// It can hold the next diff in the same way.
 public class FakeGitService : IGitService
 {
     private static readonly string HeadCommitId = new('a', 40);
@@ -36,10 +34,8 @@ public class FakeGitService : IGitService
 
     public TaskCompletionSource<string>? NextDiffHold { get; set; }
 
-    /// <summary>
-    /// The next status read waits for this status and ignores its cancellation.
-    /// It stands for a git status that finishes after a newer one.
-    /// </summary>
+    // The next status read waits for this status and ignores its cancellation.
+    // It stands for a git status that finishes after a newer one.
     public TaskCompletionSource<RepositoryStatus>? NextStatusHold { get; set; }
 
     public Task<Version> GetVersionAsync() => Task.FromResult(GitVersion);
