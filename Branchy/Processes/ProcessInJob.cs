@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Branchy.Services;
+namespace Branchy.Processes;
 
 // Every process that a process in a job starts joins the same job.
 // Process.Start cannot start a process in a job.

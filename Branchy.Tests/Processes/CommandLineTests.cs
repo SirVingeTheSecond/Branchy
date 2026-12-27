@@ -1,8 +1,8 @@
-using Branchy.Services;
+using Branchy.Processes;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Processes;
 
 public class CommandLineTests
 {

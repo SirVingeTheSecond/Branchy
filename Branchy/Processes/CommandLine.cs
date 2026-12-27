@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Branchy.Services;
+namespace Branchy.Processes;
 
 // Windows passes one string to a process.
 // The C runtime of the process splits it into arguments.

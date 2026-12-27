@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Branchy.Services;
+namespace Branchy.Processes;
 
 public static partial class Kernel32
 {
