@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.History;
 
 // The algorithm is SourceGit's CommitGraph.Generate (src/Models/CommitGraph.cs, MIT license).
 // SourceGit draws polylines over many rows in one control.

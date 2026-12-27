@@ -1,10 +1,10 @@
+using Branchy.History;
 using Branchy.Models;
-using Branchy.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.History;
 
 public class CommitPagerTests
 {

@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.History;
 
 // Git Extensions publishes after 100 commits and then every 500 milliseconds.
 // The time is checked only when a commit arrives.

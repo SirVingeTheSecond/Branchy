@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Collections;
 using Branchy.Git;
+using Branchy.History;
 using Branchy.Models;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
