@@ -71,7 +71,7 @@ public class Repository : IDisposable
         }
 
         var location = await git.GetLocationAsync(folder);
-        await GitOperation.RefreshIndexUnlessLockedAsync(git, location.WorkingTree);
+        await git.RefreshIndexAsync(location.WorkingTree);
         var snapshot = await ReadSnapshotAsync(git, location);
         return new Repository(git, location, snapshot);
     }

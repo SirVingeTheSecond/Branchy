@@ -172,7 +172,7 @@ public class GitOperation
             (git, location, onProgress, cancellationToken) => git.DeleteRemoteBranchAsync(location.WorkingTree, remoteName, localBranchName, onProgress, cancellationToken));
 
     public static GitOperation RefreshIndex { get; } =
-        IndexWrite("Refreshing", RepositoryAreas.All, (git, location) => RefreshIndexUnlessLockedAsync(git, location.WorkingTree));
+        IndexWrite("Refreshing", RepositoryAreas.All, (git, location) => git.RefreshIndexAsync(location.WorkingTree));
 
     private static GitOperation IndexWrite(string name, RepositoryAreas changedAreas, Func<IGitService, RepositoryLocation, Task> run) =>
         new(name, changedAreas, RepositoryLocks.Index, (git, location, _, _) => run(git, location));
@@ -226,19 +226,6 @@ public class GitOperation
         return change.Kind == FileChangeKind.Untracked
             ? git.GetUntrackedDiffAsync(location, change.Path, cancellationToken)
             : git.GetUnstagedDiffAsync(location, change.Path, cancellationToken);
-    }
-
-    // Saving file times only makes later reads faster.
-    // When another git keeps the index locked the reads go ahead without it.
-    public static async Task RefreshIndexUnlessLockedAsync(IGitService git, string workingTree)
-    {
-        try
-        {
-            await git.RefreshIndexAsync(workingTree);
-        }
-        catch (GitException exception) when (exception.Kind == GitErrorKind.IndexLocked)
-        {
-        }
     }
 
     private record ShownLineSelection(FileChange Change, string ShownDiff, LineSelection Selection);

@@ -106,6 +106,7 @@ public interface IGitService
 
     Task DropStashAsync(string workingTree, int stashIndex);
 
+    // Ignores a failure of git because the reads after it work without the saved file times.
     Task RefreshIndexAsync(string workingTree);
 
     Task AddSafeDirectoryAsync(string repositoryPath);

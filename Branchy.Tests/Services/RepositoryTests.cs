@@ -88,6 +88,21 @@ public class RepositoryTests
         commandsWhileStageRuns.Should().Equal("stage all", "push");
     });
 
+    // The changed file time makes git write the index and it fails without a message.
+    [Fact]
+    public Task OpenAsync_WhileAnotherGitHasTheIndexLocked_ReadsTheRepository() => UIThread.Run(async () =>
+    {
+        using var temporary = new TemporaryGitRepository();
+        temporary.CommitFile("file.txt", "content");
+        File.SetLastWriteTimeUtc(temporary.FullPath("file.txt"), DateTime.UtcNow.AddMinutes(-5));
+        temporary.WriteFile(".git/index.lock", string.Empty);
+
+        using var repository = await Repository.OpenAsync(new GitCliService(), temporary.Path);
+
+        repository.Snapshot.Head.BranchName.Should().Be("main");
+        repository.Snapshot.Status.Changes.Should().BeEmpty();
+    });
+
     // "@{-1}" names "other" after the switch back to main.
     [Theory]
     [InlineData("feature/x", true)]
