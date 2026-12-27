@@ -1,5 +1,5 @@
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 
 namespace Branchy.Tests.Fakes;
 

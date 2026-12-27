@@ -1,7 +1,7 @@
-using Branchy.Git;
 using Branchy.Models;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Raises Changed on the synchronization context that created the service.
 public class FileWatcherService : IFileWatcherService

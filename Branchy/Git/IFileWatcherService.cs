@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public interface IFileWatcherService : IDisposable
 {
