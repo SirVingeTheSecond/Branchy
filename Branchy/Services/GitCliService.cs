@@ -25,6 +25,9 @@ public partial class GitCliService : IGitService
     // "diff --no-index" exits with 1 when the files differ.
     private const int NoIndexDifferencesExitCode = 1;
 
+    // Git reads this name as no file on every platform.
+    private const string NoFile = "/dev/null";
+
     private const string NoWhitespaceWarningsOption = "--whitespace=nowarn";
 
     private const string StandardInputFile = "-";
@@ -154,7 +157,7 @@ public partial class GitCliService : IGitService
     private Task<DiffOutput> ReadUntrackedDiffAsync(RepositoryLocation location, string relativePath, CancellationToken cancellationToken) =>
         ReadDiffAsync(
             location,
-            ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ThreeContextLinesOption, "--", DiffParser.NoFile, relativePath],
+            ["diff", "--no-index", "--no-color", "--no-ext-diff", "--default-prefix", ThreeContextLinesOption, "--", NoFile, relativePath],
             cancellationToken,
             NoIndexDifferencesExitCode);
 

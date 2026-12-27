@@ -8,12 +8,6 @@ public static partial class DiffParser
 {
     private const string FileStart = "diff --git ";
     private const string HunkStart = "@@ ";
-    private const string OldPathPrefix = "--- ";
-    private const string NewPathPrefix = "+++ ";
-
-    // Git reads this name as no file on every platform.
-    public const string NoFile = "/dev/null";
-
     private const string BinaryStart = "Binary files ";
     private const string BinaryEnd = " differ";
     private const string SubmoduleMode = " 160000";
@@ -21,15 +15,6 @@ public static partial class DiffParser
     private const string ModeWord = "mode ";
     // Git prints only "* Unmerged path <path>" for an unmerged path that one side has no version of.
     private static readonly string[] CombinedStarts = ["diff --cc ", "diff --combined ", "* Unmerged path "];
-
-    // Every path in a header starts with "a/" or "b/".
-    private const int PathPrefixLength = 2;
-
-    // Between the two paths of "diff --git a/<path> b/<path>".
-    private const string PathSeparator = " b/";
-
-    // Git adds a tab after a path in a "---" or "+++" line when the path has a space.
-    private const char PathEnd = '\t';
 
     private const char NoNewlinePrefix = '\\';
 
@@ -68,19 +53,18 @@ public static partial class DiffParser
             headerLines.Add(lines.Take());
         }
 
-        var path = PathOf(headerLines);
         var hunks = new List<DiffHunk>();
         while (!lines.IsAtEnd && IsHunkStart(lines.Current))
         {
-            hunks.Add(ReadHunk(lines, path));
+            hunks.Add(ReadHunk(lines));
         }
 
         if (!lines.IsAtEnd && !IsFileStart(lines.Current))
         {
-            throw UnknownLine(lines, path);
+            throw UnknownLine(lines);
         }
 
-        return new FileDiff(path, headerLines, FileKindOf(headerLines), hunks);
+        return new FileDiff(headerLines, FileKindOf(headerLines), hunks);
     }
 
     private static FileDiffKind FileKindOf(List<string> headerLines)
@@ -108,12 +92,12 @@ public static partial class DiffParser
     private static bool IsBinaryLine(string line) =>
         line.StartsWith(BinaryStart, StringComparison.Ordinal) && line.EndsWith(BinaryEnd, StringComparison.Ordinal);
 
-    private static DiffHunk ReadHunk(LineCursor lines, string path)
+    private static DiffHunk ReadHunk(LineCursor lines)
     {
         var header = HunkHeaderPattern().Match(lines.Current);
         if (!header.Success)
         {
-            throw UnknownLine(lines, path);
+            throw UnknownLine(lines);
         }
 
         lines.Take();
@@ -132,12 +116,12 @@ public static partial class DiffParser
             }
 
             var line = lines.IsAtEnd ? string.Empty : lines.Current;
-            var kind = LineKindOf(line) ?? throw CountMismatch(lines, path);
+            var kind = LineKindOf(line) ?? throw CountMismatch(lines);
             oldLeft -= kind == DiffLineKind.Added ? 0 : 1;
             newLeft -= kind == DiffLineKind.Removed ? 0 : 1;
             if (oldLeft < 0 || newLeft < 0)
             {
-                throw CountMismatch(lines, path);
+                throw CountMismatch(lines);
             }
 
             lines.Take();
@@ -162,49 +146,11 @@ public static partial class DiffParser
 
     private static DiffLineKind? LineKindOf(string line) => line.Length == 0 ? null : DiffLinePrefix.KindOf(line[0]);
 
-    // The "---" and "+++" lines name the file without doubt.
-    // A binary file or a change of mode only has none and the "diff --git" line is used.
-    private static string PathOf(List<string> headerLines)
-    {
-        var newPath = PathAfter(headerLines, NewPathPrefix);
-        if (newPath is not null && newPath != NoFile)
-        {
-            return GitQuotedPath.Unquote(newPath)[PathPrefixLength..];
-        }
+    private static FormatException UnknownLine(LineCursor lines) =>
+        new($"Line {lines.Number} of the diff is not a diff line: {lines.Current}");
 
-        var oldPath = PathAfter(headerLines, OldPathPrefix);
-        if (oldPath is not null && oldPath != NoFile)
-        {
-            return GitQuotedPath.Unquote(oldPath)[PathPrefixLength..];
-        }
-
-        var start = headerLines[0];
-        var combinedStart = CombinedStarts.FirstOrDefault(combined => start.StartsWith(combined, StringComparison.Ordinal));
-        return combinedStart is null
-            ? PathOfFileStart(start[FileStart.Length..])
-            : GitQuotedPath.Unquote(start[combinedStart.Length..]);
-    }
-
-    // Without a rename both paths of "a/<path> b/<path>" are the same and take equal halves of the text.
-    private static string PathOfFileStart(string paths)
-    {
-        if (paths.StartsWith('"'))
-        {
-            return GitQuotedPath.Unquote(paths)[PathPrefixLength..];
-        }
-
-        var pathLength = (paths.Length - PathPrefixLength - PathSeparator.Length) / 2;
-        return paths.Substring(PathPrefixLength, pathLength);
-    }
-
-    private static string? PathAfter(List<string> headerLines, string prefix) =>
-        headerLines.FirstOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..].TrimEnd(PathEnd);
-
-    private static FormatException UnknownLine(LineCursor lines, string path) =>
-        new($"Line {lines.Number} of the diff of {path} is not a diff line: {lines.Current}");
-
-    private static FormatException CountMismatch(LineCursor lines, string path) =>
-        new($"Line {lines.Number} of the diff of {path} does not match the line counts of its hunk header.");
+    private static FormatException CountMismatch(LineCursor lines) =>
+        new($"Line {lines.Number} of the diff does not match the line counts of its hunk header.");
 
     [GeneratedRegex(@"^@@ -(?<oldStart>\d+)(,(?<oldCount>\d+))? \+(?<newStart>\d+)(,(?<newCount>\d+))? @@ ?(?<heading>.*)$")]
     private static partial Regex HunkHeaderPattern();

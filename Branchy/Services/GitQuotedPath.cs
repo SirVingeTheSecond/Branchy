@@ -13,54 +13,18 @@ public static class GitQuotedPath
     private const char DeleteCharacter = '\x7f';
     private const char FirstPrintableCharacter = ' ';
 
-    private static readonly Dictionary<char, char> CharactersByEscapeLetter = new()
+    private static readonly Dictionary<char, char> EscapeLettersByCharacter = new()
     {
-        ['a'] = '\a',
-        ['b'] = '\b',
-        ['t'] = '\t',
-        ['n'] = '\n',
-        ['v'] = '\v',
-        ['f'] = '\f',
-        ['r'] = '\r',
+        ['\a'] = 'a',
+        ['\b'] = 'b',
+        ['\t'] = 't',
+        ['\n'] = 'n',
+        ['\v'] = 'v',
+        ['\f'] = 'f',
+        ['\r'] = 'r',
         [QuoteMark] = QuoteMark,
         [Escape] = Escape
     };
-
-    private static readonly Dictionary<char, char> EscapeLettersByCharacter =
-        CharactersByEscapeLetter.ToDictionary(pair => pair.Value, pair => pair.Key);
-
-    // A quoted path ends at its closing quote even when text follows it.
-    public static string Unquote(string text)
-    {
-        if (!text.StartsWith(QuoteMark))
-        {
-            return text;
-        }
-
-        var bytes = new List<byte>();
-        var position = 1;
-        while (text[position] != QuoteMark)
-        {
-            if (text[position] != Escape)
-            {
-                Rune.DecodeFromUtf16(text.AsSpan(position), out var character, out var length);
-                bytes.AddRange(Encoding.UTF8.GetBytes(character.ToString()));
-                position += length;
-            }
-            else if (char.IsAsciiDigit(text[position + 1]))
-            {
-                bytes.Add(Convert.ToByte(text.Substring(position + 1, OctalDigits), OctalBase));
-                position += 1 + OctalDigits;
-            }
-            else
-            {
-                bytes.Add((byte)CharactersByEscapeLetter[text[position + 1]]);
-                position += 2;
-            }
-        }
-
-        return Encoding.UTF8.GetString([.. bytes]);
-    }
 
     // A character above 127 stays as it is, the way git writes it with core.quotePath set to false.
     public static string Quote(string path)

@@ -50,4 +50,4 @@ public enum FileDiffKind
     Submodule
 }
 
-public record FileDiff(string Path, IReadOnlyList<string> HeaderLines, FileDiffKind Kind, IReadOnlyList<DiffHunk> Hunks);
+public record FileDiff(IReadOnlyList<string> HeaderLines, FileDiffKind Kind, IReadOnlyList<DiffHunk> Hunks);
