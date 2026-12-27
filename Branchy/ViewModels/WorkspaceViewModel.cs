@@ -58,7 +58,7 @@ public class WorkspaceViewModel : ViewModelBase
         Stashes.PropertyChanged += OnStashesPropertyChanged;
         CommitFiles.PropertyChanged += OnCommitFilesPropertyChanged;
         repository.SnapshotChanged += OnSnapshotChanged;
-        repository.IsBusyChanged += OnRepositoryBusyChanged;
+        repository.IsIndexInUseChanged += OnIsIndexInUseChanged;
         repository.ProgressChanged += OnProgressChanged;
         repository.LocalOperationNameChanged += OnLocalOperationNameChanged;
         _localRunningText.TextChanged += OnProgressTextChanged;
@@ -135,7 +135,7 @@ public class WorkspaceViewModel : ViewModelBase
         _fileWatcher.Changed -= OnFilesChanged;
         _backgroundRefresher.Dispose();
         Repository.SnapshotChanged -= OnSnapshotChanged;
-        Repository.IsBusyChanged -= OnRepositoryBusyChanged;
+        Repository.IsIndexInUseChanged -= OnIsIndexInUseChanged;
         Repository.ProgressChanged -= OnProgressChanged;
         Repository.LocalOperationNameChanged -= OnLocalOperationNameChanged;
         _localRunningText.TextChanged -= OnProgressTextChanged;
@@ -164,12 +164,13 @@ public class WorkspaceViewModel : ViewModelBase
 
     private void OnFilesChanged() => _backgroundRefresher.Request();
 
-    // Branchy reads the areas its own command changed before the command counts as finished.
+    // A command that uses the index reads the areas it changed again before it releases the index.
     // The watcher therefore ignores changes for that time.
     // A change made outside Branchy in that moment waits for the next change to be seen.
-    private void OnRepositoryBusyChanged()
+    // A push and a fetch can take minutes and the watcher keeps running beside them.
+    private void OnIsIndexInUseChanged()
     {
-        if (Repository.IsBusy)
+        if (Repository.IsIndexInUse)
         {
             _fileWatcher.Pause();
         }

@@ -5,6 +5,8 @@ namespace Branchy.Tests.Fakes;
 
 public class FakeFileWatcherService : IFileWatcherService
 {
+    public bool IsPaused { get; private set; }
+
     public event Action? Changed
     {
         add { }
@@ -19,13 +21,9 @@ public class FakeFileWatcherService : IFileWatcherService
     {
     }
 
-    public void Pause()
-    {
-    }
+    public void Pause() => IsPaused = true;
 
-    public void Resume()
-    {
-    }
+    public void Resume() => IsPaused = false;
 
     public void Dispose()
     {

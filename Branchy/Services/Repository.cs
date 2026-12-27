@@ -25,8 +25,6 @@ public class Repository : IDisposable
 
     private bool _refreshIndexOnNextRefresh;
 
-    private int _runningOperationCount;
-
     private Repository(IGitService git, RepositoryLocation location, RepositorySnapshot snapshot)
     {
         _git = git;
@@ -40,7 +38,7 @@ public class Repository : IDisposable
     // Its handlers run for one change at a time in the order of the changes.
     public event Action? SnapshotChanged;
 
-    public event Action? IsBusyChanged;
+    public event Action? IsIndexInUseChanged;
 
     public event Action? ProgressChanged;
 
@@ -50,7 +48,8 @@ public class Repository : IDisposable
 
     public RepositorySnapshot Snapshot { get; private set; }
 
-    public bool IsBusy { get; private set; }
+    // One operation at a time has the index lock.
+    public bool IsIndexInUse { get; private set; }
 
     public OperationProgress? Progress { get; private set; }
 
@@ -84,7 +83,12 @@ public class Repository : IDisposable
         // The remote lock lets one remote operation run at a time.
         // An index command that runs beside it sets only its own name and never replaces that progress.
         var showsProgress = operation.Locks.HasFlag(RepositoryLocks.Remote);
-        ChangeRunningOperationCount(1);
+        var usesIndex = operation.Locks.HasFlag(RepositoryLocks.Index);
+        if (usesIndex)
+        {
+            SetIsIndexInUse(true);
+        }
+
         _pendingRereads.Add(operation.ChangedAreas);
 
         if (showsProgress)
@@ -118,7 +122,11 @@ public class Repository : IDisposable
             }
 
             _pendingRereads.Remove(operation.ChangedAreas);
-            ChangeRunningOperationCount(-1);
+            if (usesIndex)
+            {
+                SetIsIndexInUse(false);
+            }
+
             foreach (var semaphore in locks)
             {
                 semaphore.Release();
@@ -258,15 +266,10 @@ public class Repository : IDisposable
         LocalOperationNameChanged?.Invoke();
     }
 
-    private void ChangeRunningOperationCount(int change)
+    private void SetIsIndexInUse(bool isInUse)
     {
-        _runningOperationCount += change;
-        var isBusy = _runningOperationCount > 0;
-        if (isBusy != IsBusy)
-        {
-            IsBusy = isBusy;
-            IsBusyChanged?.Invoke();
-        }
+        IsIndexInUse = isInUse;
+        IsIndexInUseChanged?.Invoke();
     }
 
     private Task ReadAsync(RepositoryAreas areas) => Task.WhenAll(AreasIn(areas).Select(ReadAreaAsync));

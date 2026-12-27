@@ -9,10 +9,11 @@ namespace Branchy.Tests.ViewModels;
 
 public class ViewModelTestContext
 {
-    private readonly FakeFileWatcherService _fileWatcher = new();
     private readonly FakeTimeProvider _time = new();
 
     public FakeGitService Git { get; } = new();
+
+    public FakeFileWatcherService FileWatcher { get; } = new();
 
     public FakeSettingsService Settings { get; } = new();
 
@@ -34,11 +35,11 @@ public class ViewModelTestContext
     public async Task<WorkspaceViewModel> OpenWorkspaceAsync(IGitService git, string folder)
     {
         var repository = await Repository.OpenAsync(git, folder);
-        return new WorkspaceViewModel(repository, _fileWatcher, Dialogs, _time, ErrorBanner);
+        return new WorkspaceViewModel(repository, FileWatcher, Dialogs, _time, ErrorBanner);
     }
 
     public MainWindowViewModel CreateMainWindowViewModel() =>
-        new(Git, _fileWatcher, Settings, Dialogs, _time, ErrorBanner);
+        new(Git, FileWatcher, Settings, Dialogs, _time, ErrorBanner);
 
     // The message box reads MERGE_MSG after the head read that found the merge.
     // The diff of the first conflict is read after the workspace opens.
