@@ -1,4 +1,4 @@
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 [Flags]
 public enum RepositoryAreas

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Git quotes a path with a double quote, a backslash, a control character or, with core.quotePath, a byte above 127.
 // It writes a character with a letter escape such as \t with that escape and any other such byte as a backslash and three octal digits.

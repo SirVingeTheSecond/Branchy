@@ -1,3 +1,4 @@
+using Branchy.Git;
 using Branchy.Models;
 
 namespace Branchy.Services;

@@ -1,6 +1,6 @@
 using System.Globalization;
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 
 namespace Branchy.ViewModels;
 

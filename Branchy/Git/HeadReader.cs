@@ -1,6 +1,7 @@
 using Branchy.Models;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Reads the branch, the commit and the operation in progress with its merge message.
 public class HeadReader(GitRunner runner)

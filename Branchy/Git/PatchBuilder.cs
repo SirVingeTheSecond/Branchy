@@ -1,7 +1,7 @@
 using System.Text;
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // The line rules are git-gui's apply_or_revert_range_or_line in git-gui/lib/diff.tcl.
 // A hunk without a selected line is left out, as GitHub Desktop does.

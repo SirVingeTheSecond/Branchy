@@ -1,11 +1,11 @@
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git;
 
 public class RepositoryTests
 {

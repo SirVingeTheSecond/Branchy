@@ -1,4 +1,4 @@
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public record GitCommand(string WorkingDirectory, IReadOnlyList<string> Arguments)
 {

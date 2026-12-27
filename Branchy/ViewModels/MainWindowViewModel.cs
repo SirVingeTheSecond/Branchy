@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Branchy.Git;
 using Branchy.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;

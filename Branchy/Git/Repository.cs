@@ -1,6 +1,7 @@
 using Branchy.Models;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Two git processes of Branchy never write the index or the remote branches at the same time.
 // A write reads the areas it changed again before it releases its locks.

@@ -1,4 +1,4 @@
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Git fails when another git has created the lock file of a file it writes.
 // These locks make Branchy's own commands wait for each other instead.

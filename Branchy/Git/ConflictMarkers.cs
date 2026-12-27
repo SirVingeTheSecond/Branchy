@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Git writes the markers with its default size of 7.
 // git-gui asks before it stages a file that still has them.

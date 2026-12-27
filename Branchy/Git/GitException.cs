@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public enum GitErrorKind
 {

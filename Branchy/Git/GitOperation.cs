@@ -1,6 +1,7 @@
 using Branchy.Models;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Every git command of Branchy that changes a repository is created here with the areas it changes and the locks it waits for.
 public class GitOperation

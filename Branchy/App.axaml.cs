@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Branchy.Askpass;
+using Branchy.Git;
 using Branchy.Services;
 using Branchy.ViewModels;
 using Branchy.Views;

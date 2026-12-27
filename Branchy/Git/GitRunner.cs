@@ -4,7 +4,7 @@ using System.Text;
 using Branchy.Models;
 using Branchy.Processes;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 {

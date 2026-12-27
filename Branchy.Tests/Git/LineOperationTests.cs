@@ -1,10 +1,11 @@
+using Branchy.Git;
 using Branchy.Models;
 using Branchy.Services;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git;
 
 // Stages, unstages and discards selected lines with the real git in temporary repositories.
 public class LineOperationTests : IDisposable

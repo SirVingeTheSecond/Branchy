@@ -1,10 +1,10 @@
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git;
 
 // Resolves real conflicts that a merge of the branch "other" into main stopped on.
 // Main is our side and other is their side.

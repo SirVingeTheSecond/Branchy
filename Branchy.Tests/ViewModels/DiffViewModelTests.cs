@@ -1,6 +1,6 @@
 using System.Text;
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 using Branchy.Tests.Support;
 using Branchy.ViewModels;
 using FluentAssertions;

@@ -1,4 +1,4 @@
-using Branchy.Services;
+using Branchy.Git;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;

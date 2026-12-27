@@ -1,9 +1,9 @@
-using Branchy.Services;
+using Branchy.Git;
 using Branchy.Tests.Support;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git;
 
 public class GitRunnerTests
 {

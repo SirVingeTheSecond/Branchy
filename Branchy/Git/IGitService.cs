@@ -1,6 +1,6 @@
 using Branchy.Models;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 // Every method throws a GitException when git fails.
 // A cancellation kills git and every process git started.

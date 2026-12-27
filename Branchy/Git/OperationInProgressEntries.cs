@@ -1,4 +1,4 @@
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public static class OperationInProgressEntries
 {

@@ -1,5 +1,5 @@
+using Branchy.Git;
 using Branchy.Models;
-using Branchy.Services;
 using Branchy.Tests.Fakes;
 using Branchy.ViewModels;
 using Microsoft.Extensions.Time.Testing;

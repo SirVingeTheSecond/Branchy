@@ -1,8 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using Branchy.Models;
+using Branchy.Services;
 
-namespace Branchy.Services;
+namespace Branchy.Git;
 
 public partial class GitCliService : IGitService
 {

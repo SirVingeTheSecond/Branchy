@@ -1,8 +1,8 @@
-using Branchy.Services;
+using Branchy.Git;
 using FluentAssertions;
 using Xunit;
 
-namespace Branchy.Tests.Services;
+namespace Branchy.Tests.Git;
 
 public class GitExceptionTests
 {
