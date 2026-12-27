@@ -124,7 +124,7 @@ public partial class BranchesViewModel : ViewModelBase
         catch (GitException exception) when (exception.Kind == GitErrorKind.BranchNotFullyMerged)
         {
             var forceQuestion = new Confirmation(
-                $"{localName} has commits that no other branch has. Delete it and those commits anyway?", "Delete anyway");
+                $"{localName} is not fully merged. Commits that are on no other branch are lost. Delete it anyway?", "Delete anyway");
             if (await _confirm(forceQuestion))
             {
                 await _repository.RunAsync(GitOperation.ForceDeleteBranch(localName));

@@ -88,7 +88,7 @@ public partial class GitException : Exception
         GitErrorKind.PushRejected => "The remote has commits this branch does not have. Pull first, then push.",
         GitErrorKind.NothingToCommit => "Nothing is staged to commit.",
         GitErrorKind.AuthenticationFailed => "Git could not sign in to the remote.",
-        GitErrorKind.BranchNotFullyMerged => "The branch has commits that no other branch has.",
+        GitErrorKind.BranchNotFullyMerged => "The branch is not fully merged.",
         GitErrorKind.UntrackedFilesInTheWay =>
             $"Untracked files are in the way: {string.Join(", ", UntrackedFilesInTheWay(standardError))}. Move or delete them first.",
         GitErrorKind.Unknown => FirstErrorLine(standardError),
