@@ -6,20 +6,12 @@ namespace Branchy.Services;
 
 public partial class GitCliService : IGitService
 {
-    // "config --get-regexp" exits with 1 when no setting matches.
+    // "config --get" and "config --get-regexp" exit with 1 when no setting matches.
     private const int NoMatchingConfigExitCode = 1;
-
-    // "check-ref-format --branch" exits with 128 when the name is not a valid branch name.
-    private const int InvalidBranchNameExitCode = 128;
-
-    // "config --get" exits with 1 when the setting is not set.
-    private const int MissingConfigExitCode = 1;
-
-    // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
-    private const int MergeConflictsExitCode = 1;
 
     // Git Extensions stops at the same number.
     private const int MaxLogCommits = 100_000;
+
     private const string ThreeContextLinesOption = "-U3";
 
     // "diff --no-index" exits with 1 when the files differ.
@@ -28,9 +20,15 @@ public partial class GitCliService : IGitService
     // Git reads this name as no file on every platform.
     private const string NoFile = "/dev/null";
 
+    // "check-ref-format --branch" exits with 128 when the name is not a valid branch name.
+    private const int InvalidBranchNameExitCode = 128;
+
     private const string NoWhitespaceWarningsOption = "--whitespace=nowarn";
 
     private const string StandardInputFile = "-";
+
+    // "merge-tree --write-tree" exits with 1 when the merge has conflicts.
+    private const int MergeConflictsExitCode = 1;
 
     // Six retries from 50 milliseconds wait about three seconds in all.
     private const int LockRetries = 6;
@@ -289,7 +287,7 @@ public partial class GitCliService : IGitService
     // An empty merge.tool counts as none because git would then guess a tool.
     public async Task<string?> GetMergeToolAsync(string workingTree, CancellationToken cancellationToken)
     {
-        var result = await _runner.RunReadAsync(workingTree, ["config", "--get", "merge.tool"], cancellationToken, MissingConfigExitCode);
+        var result = await _runner.RunReadAsync(workingTree, ["config", "--get", "merge.tool"], cancellationToken, NoMatchingConfigExitCode);
         var mergeTool = result.StandardOutput.Trim();
         return result.ExitCode == GitRunner.SuccessExitCode && mergeTool.Length > 0 ? mergeTool : null;
     }

@@ -13,7 +13,7 @@ public class JsonSettingsService : ISettingsService
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public const string UnreadableSuffix = ".bad";
+    private const string UnreadableSuffix = ".bad";
 
     private readonly string _settingsFile;
     private readonly StoredSettings _settings;

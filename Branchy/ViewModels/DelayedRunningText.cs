@@ -4,7 +4,7 @@ namespace Branchy.ViewModels;
 // Every member runs on the UI thread.
 public class DelayedRunningText(TimeProvider time) : IDisposable
 {
-    public static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
 
     private CancellationTokenSource? _pendingShow;
 

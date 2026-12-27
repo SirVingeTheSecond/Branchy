@@ -7,7 +7,7 @@ namespace Branchy.ViewModels;
 
 public partial class CommandLogViewModel : ObservableObject, IDisposable
 {
-    public const int MaxEntries = 200;
+    private const int MaxEntries = 200;
 
     private readonly Repository _repository;
 

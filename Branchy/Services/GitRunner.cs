@@ -25,7 +25,7 @@ public class GitRunner(IReadOnlyDictionary<string, string> askpassVariables)
 
     // A git hook or a terminal that starts Branchy can leave these set.
     // Git would then read another repository or index than the one Branchy opened.
-    public static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+    private static readonly string[] InheritedVariablesToRemove = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
     private static readonly IReadOnlyDictionary<string, string> GitVariables = new Dictionary<string, string>
     {

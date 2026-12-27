@@ -5,7 +5,7 @@ namespace Branchy.Services;
 // Raises Changed on the synchronization context that created the service.
 public class FileWatcherService : IFileWatcherService
 {
-    public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(300);
 
     // A git command keeps index.lock for seconds at most.
     // An index.lock older than this was left behind by a git that crashed.

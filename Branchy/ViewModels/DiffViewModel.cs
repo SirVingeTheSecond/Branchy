@@ -11,7 +11,7 @@ public partial class DiffViewModel : ViewModelBase
 {
     public const int MaxChangedLines = 10_000;
 
-    public const int MaxLineLength = 5_000;
+    private const int MaxLineLength = 5_000;
 
     // The UTF-8 decoder of GitRunner turns each invalid byte into this character.
     private const char ReplacementCharacter = '\uFFFD';

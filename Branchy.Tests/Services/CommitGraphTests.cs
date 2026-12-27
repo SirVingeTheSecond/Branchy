@@ -30,7 +30,8 @@ public class CommitGraphTests
     }
 
     // Eight tips use all eight colors.
-    // The root ends the lane of color 3, and the next tip must reuse that color before the queue starts over at 0.
+    // The root ends the lane of color 3.
+    // The next tip must reuse that color before the queue starts over at 0.
     [Fact]
     public void Add_AfterALaneEnds_GivesTheNextNewLaneItsColor()
     {
@@ -43,8 +44,9 @@ public class CommitGraphTests
         rows[^1].DotColor.Should().Be(rows[^2].DotColor);
     }
 
-    // Each tip opens its own lane, and the root of the first tip ends lane 0.
-    // Every other lane then moves one lane to the left, and the first lane beyond the stored ones moves into the last stored lane.
+    // Each tip opens its own lane.
+    // The root of the first tip ends lane 0 and every other lane moves one lane to the left.
+    // The first lane beyond the stored ones moves into the last stored lane.
     [Fact]
     public void Add_WithMoreLanesThanStored_StartsTheLaneFromBeyondAtTheMark()
     {
